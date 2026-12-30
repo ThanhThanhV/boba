@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=barista63" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=barista63" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=barista63" />
-  <link rel="stylesheet" href="style.css?v=barista63" />
+  <link rel="stylesheet" href="style.css?v=barista64" />
 </head>
 <body>
 
@@ -55,6 +55,7 @@
         <button class="btn-soft" id="btnStartHelp" style="margin:0;padding:9px 4px;font-size:12px;">❓ Cách chơi</button>
         <button class="btn-soft" id="btnStartSettings" style="margin:0;padding:9px 4px;font-size:12px;">⚙️ Cài đặt</button>
       </div>
+      <div class="start-locked" id="startLocked" hidden></div>
     </div>
   </div>
 
@@ -267,6 +268,17 @@
         <rect x="11" y="20" width="14" height="4" rx="2" fill="#e55039"/>
         <circle cx="18" cy="24" r="3" fill="#ffd43b" stroke="#8a5632" stroke-width="1"/>
       </g>
+      <!-- 5C festival reward: bunting & sign (shown with the festival keepsake) -->
+      <g id="festivalBunting" style="display:none">
+        <path d="M8,10 Q110,34 220,12 Q330,34 432,10" fill="none" stroke="#8a5632" stroke-width="1.6"/>
+        <g stroke="#8a5632" stroke-width="0.8">
+          <path d="M30,15 l8,0 l-4,10 z" fill="#ff8fa3"/><path d="M70,22 l8,0 l-4,10 z" fill="#ffd43b"/>
+          <path d="M110,24 l8,0 l-4,10 z" fill="#74c0fc"/><path d="M150,21 l8,0 l-4,10 z" fill="#8ce99a"/>
+          <path d="M190,15 l8,0 l-4,10 z" fill="#ff8fa3"/><path d="M240,15 l8,0 l-4,10 z" fill="#ffd43b"/>
+          <path d="M280,21 l8,0 l-4,10 z" fill="#74c0fc"/><path d="M320,24 l8,0 l-4,10 z" fill="#8ce99a"/>
+          <path d="M360,22 l8,0 l-4,10 z" fill="#ff8fa3"/><path d="M400,15 l8,0 l-4,10 z" fill="#ffd43b"/>
+        </g>
+      </g>
     </svg>
 
     <div class="counter-content">
@@ -275,6 +287,7 @@
           <div class="patience-bar" id="patienceBar"></div>
         </div>
         <img class="customer-img" id="customerImg" src="assets/cust_cat.png" alt="Khách hàng" />
+        <img class="customer-partner-img" id="customerPartnerImg" hidden alt="" />
       </div>
 
       <div class="order-ticket" id="orderTicket">
@@ -290,6 +303,7 @@
     </div>
 
     <div class="counter-ledge">
+      <span id="taleCloth" hidden aria-hidden="true"></span>
       <span class="studio-mascot-badge" id="studioMascotBadge" style="display:none;" title="Linh vật Studio"></span>
       <span class="soulmate-rack" id="soulmateMascotRack" style="display:none;" title="Linh vật Tri Kỷ (+3% boa mỗi món)"></span>
       <span id="taleCounter" hidden></span>
@@ -406,13 +420,22 @@
       </g>
 
       <!-- Left Decorative Mini Wall Frame & Straw Jar -->
-      <g transform="translate(16, 152)">
+      <g id="menuStandDecor" transform="translate(16, 152)">
         <rect x="0" y="54" width="66" height="44" rx="8" fill="#8b5a34" opacity="0.16"/>
         <!-- Wooden Menu Stand on counter left -->
         <rect x="6" y="48" width="44" height="50" rx="5" fill="#425446" stroke="#7a4c2a" stroke-width="3"/>
         <line x1="15" y1="62" x2="41" y2="62" stroke="#ffe7a8" stroke-width="2.5" stroke-linecap="round"/>
         <line x1="15" y1="73" x2="36" y2="73" stroke="#f7b7c8" stroke-width="2.5" stroke-linecap="round"/>
         <line x1="15" y1="84" x2="39" y2="84" stroke="#a6e3a1" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+
+      <!-- 5E Lv.50 signboard (shown together with the counter trophy) -->
+      <g id="gradSignboard" style="display:none" transform="translate(8, 160)">
+        <line x1="22" y1="0" x2="22" y2="8" stroke="#7a4c2a" stroke-width="2"/>
+        <line x1="72" y1="0" x2="72" y2="8" stroke="#7a4c2a" stroke-width="2"/>
+        <rect x="0" y="8" width="94" height="30" rx="6" fill="#f5c542" stroke="#9e6808" stroke-width="2.5"/>
+        <text x="47" y="21" text-anchor="middle" font-size="9.5" font-weight="900" fill="#543104">🏆 BARISTA LV.50</text>
+        <text class="grad-board-drink" x="47" y="33" text-anchor="middle" font-size="7.5" font-weight="700" fill="#6b4124"></text>
       </g>
 
       <!-- Oak Barista Workbench Top -->
@@ -426,6 +449,8 @@
         <path d="M0,320 Q110,315 260,324 T440,318" fill="none"/>
       </g>
     </svg>
+    <!-- 5D project emblems on the back wall: own layer, outside branch/studio colour filters -->
+    <svg class="proj-wall-svg" id="projWallSvg" viewBox="0 0 440 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
     <div class="pour-guide" id="pourGuide">
       👇 <b>Nhấn giữ</b> nút vòi bên dưới để rót tới vạch xanh!
     </div>
@@ -439,11 +464,11 @@
     <div class="snack-tray-bar" id="snackTrayBar" style="display:none;"></div>
 
     <div class="side-controls">
-      <button class="shake-btn" id="btnShake">
+      <button class="shake-btn" id="btnShake" data-kbd="Space">
         <span style="font-size:18px;line-height:1;">🌀</span>
         <span id="shakeBtnText">LẮC 0/3</span>
       </button>
-      <button class="serve-btn" id="btnServe" disabled>
+      <button class="serve-btn" id="btnServe" data-kbd="Enter" disabled>
         <span style="font-size:20px;line-height:1;">🛎️</span>
         <span>GIAO LY</span>
       </button>
@@ -468,10 +493,10 @@
 
     <div class="dock-row-label">
       <div class="dock-label-left">
-        <span>✨ Khay topping</span>
+        <span>🧋 Khay topping</span>
         <div class="tray-pager" id="toppingTrayPager"></div>
       </div>
-      <span id="iceCountText">Đá: 0 viên</span>
+      <span id="iceCountText">Đá: 0 lần</span>
     </div>
     <div class="toppings-row" id="toppingsRow"></div>
   </footer>
@@ -481,6 +506,7 @@
     <div class="modal-box">
       <h2 id="daySummaryTitle">🌅 Kết thúc Ngày 1!</h2>
       <p id="dayUnlockNote">Mở khóa nguyên liệu mới cho ngày mai!</p>
+      <div class="unlock-news" id="dayUnlockNews" hidden></div>
       <div class="score-breakdown" id="dayBreakdown"></div>
       <button class="next-goal-btn" id="btnDayNextGoal" style="display:none;"></button>
       <button class="journal-link" id="dayTale" hidden></button>
@@ -567,7 +593,7 @@
     <section class="modal-box" role="dialog" aria-labelledby="challengesTitle">
       <h2 id="challengesTitle">🏆 30 Màn Thử Thách</h2>
       <p id="challengesSub" style="font-size:11px;margin-bottom:8px;">Không hao kho · Không mất ca Sự nghiệp · Thưởng lần đầu Xu, XP & 🎟️ Tem!</p>
-      <div class="list-col" id="challengesList" style="max-height:340px;"></div>
+      <div class="list-col" id="challengesList"></div>
       <button class="btn-soft" id="btnCloseChallenges">Đóng</button>
     </section>
   </div>
@@ -587,7 +613,7 @@
     <div class="modal-box">
       <h2 id="dayReviewsTitle">📝 Đánh Giá Ngày 1</h2>
       <p style="font-size:11px;margin-bottom:8px;">Chi tiết đánh giá của khách hôm nay (tự làm mới khi sang ngày mới).</p>
-      <div class="list-col" id="dayReviewsList" style="max-height:340px;"></div>
+      <div class="list-col" id="dayReviewsList"></div>
       <button class="btn-soft" data-close-modal>← Quay lại Báo Cáo Ngày</button>
     </div>
   </div>
@@ -638,7 +664,7 @@
       <button class="journal-link" id="btnQuestJournal">📔 Sổ quán</button>
       <div class="rank-card" id="rankSummaryCard"></div>
       <div class="xp-card" id="baristaXpCard"></div>
-      <div class="list-col" id="questsList" style="margin:8px 0 12px;max-height:270px;"></div>
+      <div class="list-col" id="questsList" style="margin:8px 0 12px;"></div>
       <button class="btn-soft" data-close-modal>Đóng</button>
     </div>
   </div>
@@ -646,7 +672,7 @@
   <!-- MODAL: RECIPE BOOK, R&D LAB & CUSTOMER HEARTS -->
   <div class="modal-overlay" id="recipesModal">
     <div class="modal-box">
-      <h2>📖 Sổ Quán Boba Paws</h2>
+      <h2>📖 Sổ Công Thức & Khách Quen</h2>
       <div class="shop-tabs" style="grid-template-columns:1fr 1fr 1fr;">
         <button class="shop-tab active" data-book-tab="recipes">🧋 Công thức</button>
         <button class="shop-tab" data-book-tab="rnd">🧪 R&D</button>
@@ -681,6 +707,7 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
         <button class="btn-soft" id="btnToggleMusic" style="padding:8px;font-size:12px;">🎵 Nhạc: Bật</button>
         <button class="btn-soft" id="btnToggleSound" style="padding:8px;font-size:12px;">🔊 SFX: Bật</button>
+        <button class="btn-soft" id="btnToggleMotion" style="grid-column:1 / -1;padding:8px;font-size:12px;">✨ Hiệu ứng: Tự động</button>
       </div>
       <button class="btn-soft" id="btnSettingsHelp" style="margin-bottom:10px;padding:8px;font-size:12.5px;">❓ Xem Hướng Dẫn Cách Chơi</button>
 
@@ -724,7 +751,14 @@
           <div class="howto-num">3</div>
           <div>
             <div class="ht">🔥 Giữ chuỗi 3⭐ & 🕵️ Giải Đơn Ẩn Ý</div>
-            <div class="hd">3 ly đạt 3⭐ liên tiếp kích hoạt <b>FEVER ×1,6 tiền boa</b>! Từ Ngày 3 sẽ có Khách Ẩn Ý tự suy luận món thưởng +15 🪙.</div>
+            <div class="hd">3 ly đạt 3⭐ liên tiếp kích hoạt <b>FEVER ×1,6 tiền boa</b>! Khách mới đến dần: VIP từ Ngày 3, Khách Ẩn Ý (tự đoán món, +15 🪙) từ Ngày 4.</div>
+          </div>
+        </div>
+        <div class="howto-step kbd-only">
+          <div class="howto-num"><svg class="kbd-icon" viewBox="0 0 24 16" aria-hidden="true"><rect x="1" y="1.5" width="22" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 6h2M9 6h2M13 6h2M17 6h2M5 9.5h2M17 9.5h2M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+          <div>
+            <div class="ht">Phím tắt trên máy tính</div>
+            <div class="hd">Giữ <b>1–5</b> để rót vòi tương ứng · <b>Q W E R T</b> thêm đá/topping · <b>Z X C</b> thêm bánh · <b>Space</b> lắc · <b>Enter</b> giao ly · <b>H</b> mở gợi ý đơn ẩn ý · <b>[ ]</b> đổi khay vòi.</div>
           </div>
         </div>
         <div class="howto-step">

@@ -10,6 +10,20 @@ window.BaristaGraduation = (() => {
 
   const count = (n) => (Number.isSafeInteger(n) && n > 0 ? Math.min(n, 99999999) : 0);
 
+  // Post-Lv.50 living rewards: small on purpose (well under 1% of a late-game shift's profit, no XP).
+  const HOUSE_SIG_TIP = 6;      // 3 stars on the house signature drink
+  const PARTNER_TIP = 5;        // 2+ stars for the honorary partner
+  const PARTNER_PATIENCE = 1.15;
+  const PARTNER_QUOTES = {
+    cat: ['Meo~ Tớ ghé ủng hộ quán của Barista Huyền Thoại đây!', 'Chuông may mắn của tớ reo vang từ lúc bạn tốt nghiệp đó!'],
+    bear: ['Gấu Bơ tới chung vui nè! Cho tớ một ly thật đặc biệt nhé.', 'Từ ngày bạn lên Lv.50, quán thơm mùi Matcha hơn hẳn!'],
+    fox: ['Cáo Kính ghi chép: quán này xứng đáng 5 sao. Pha cho tớ nhé!', 'Tớ dẫn cả đám bạn tới khoe Barista tốt nghiệp đây!'],
+    bunny: ['Thỏ Bông mang hoa tới chúc mừng nè! Pha cho tớ một ly nha~', 'Tớ kể với cả xóm về Lễ Tốt Nghiệp của bạn rồi đó!'],
+    corgi: ['Gâu! Corgi Phô Mai tới cổ vũ chủ quán Huyền Thoại!', 'Tớ chạy một mạch tới đây chỉ để uống ly của bạn đó!'],
+    capybara: ['Capybara thong thả ghé quán… ly của bạn làm ngày dài dịu lại.', 'Ngồi đây ngắm bạn pha là thấy bình yên rồi~']
+  };
+  const HOUSE_SIG_QUOTE = 'Cho mình đúng Món Đại Diện của quán nhé!';
+
   function getLevel(p) {
     return window.BaristaXP ? window.BaristaXP.getLevelInfo(p?.baristaXp || 0).level : 1;
   }
@@ -180,7 +194,38 @@ window.BaristaGraduation = (() => {
     </section>`;
   }
 
+  // Picks the queue slot for the post-Lv.50 honorary visit. Pure and deterministic (no RNG),
+  // so non-graduated days and the economy audit stay identical.
+  // slots[i].special marks VIP / mystery / critic / postcard slots that must not be replaced.
+  function pickShiftAppearance(p, slots, opts = {}) {
+    if (!p?.graduation?.graduated || !Array.isArray(slots)) return null;
+    const sig = !!opts.sigAvailable, partner = !!opts.partnerAvailable;
+    if (!sig && !partner) return null;
+    const pid = partner ? p.graduation.partnerId : null;
+    // Like the normal queue, avoid the same guest twice in a row when the partner drops by.
+    const nextToPartner = (i) => !!pid && (slots[i - 1]?.custId === pid || slots[i + 1]?.custId === pid);
+    let slot = -1;
+    for (let i = slots.length - 1; i >= 1; i--) {
+      if (slots[i]?.special) continue;
+      if (slot < 0) slot = i;
+      if (!nextToPartner(i)) { slot = i; break; }
+    }
+    return slot < 0 ? null : { slot, sigDrinkId: sig ? p.graduation.sigDrinkId : null, partnerId: pid };
+  }
+
+  function partnerQuote(custId, day) {
+    const q = PARTNER_QUOTES[custId];
+    return q ? q[count(day) % q.length] : HOUSE_SIG_QUOTE;
+  }
+
+  // Bonus coins for serving the honorary visit; 0 for any normal order.
+  function visitBonus(order, stars) {
+    return (order?.isHouseSignature && stars === 3 ? HOUSE_SIG_TIP : 0) + (order?.isGradPartner && stars >= 2 ? PARTNER_TIP : 0);
+  }
+
   return {
+    HOUSE_SIG_TIP, PARTNER_TIP, PARTNER_PATIENCE, HOUSE_SIG_QUOTE,
+    pickShiftAppearance, partnerQuote, visitBonus,
     PREVIEW_LV, SUMMARY_LV, DRINK_LV, PARTNER_LV, READY_LV, GRAD_LV,
     clean, sync, markCelebrated, recordPostShift, setSignatureDrink, setPartner, toggleTrophy, render
   };

@@ -145,3 +145,32 @@ test('5E celebration fires exactly once and survives a save round-trip', () => {
   const reloaded = { ...p, graduation: G.clean(JSON.parse(JSON.stringify(p.graduation))) };
   assert.equal(G.markCelebrated(reloaded), false, 'not again after reload');
 });
+
+test('5E post-Lv.50 visit: deterministic slot, never replaces special orders, only after graduating', () => {
+  const p = gradProfile(49);
+  const slots = [{ special: false }, { special: false }, { special: true }, { special: false }, { special: true }];
+  assert.equal(G.pickShiftAppearance(p, slots, { sigAvailable: true, partnerAvailable: true }), null, 'not before Lv.50');
+  p.baristaXp = lvXp(50);
+  G.sync(p);
+  Object.assign(p.graduation, { sigDrinkId: 'matcha_latte', partnerId: 'bear' });
+  const pick = G.pickShiftAppearance(p, slots, { sigAvailable: true, partnerAvailable: true });
+  assert.deepEqual({ ...pick }, { slot: 3, sigDrinkId: 'matcha_latte', partnerId: 'bear' });
+  assert.equal(G.pickShiftAppearance(p, slots, { sigAvailable: false, partnerAvailable: true }).sigDrinkId, null, 'drink missing ingredients');
+  assert.equal(G.pickShiftAppearance(p, slots, { sigAvailable: false, partnerAvailable: false }), null);
+  assert.equal(G.pickShiftAppearance(p, [{ special: false }, { special: true }], { sigAvailable: true }), null, 'slot 0 is never used');
+  const lined = [{}, { custId: 'cat' }, { custId: 'fox' }, { custId: 'bear' }, { custId: 'cat' }];
+  assert.equal(G.pickShiftAppearance(p, lined, { sigAvailable: true, partnerAvailable: true }).slot, 3, 'skips a slot right next to the partner');
+  assert.equal(G.pickShiftAppearance(p, lined, { sigAvailable: true, partnerAvailable: false }).slot, 4, 'adjacency only matters for the partner');
+  assert.equal(G.pickShiftAppearance(p, [{ custId: 'bear' }, {}], { partnerAvailable: true }).slot, 1, 'falls back to the last free slot');
+  assert.ok(G.partnerQuote('bear', 7).length > 10);
+});
+
+test('5E visit bonus is tiny and only for the honorary order', () => {
+  assert.equal(G.visitBonus({}, 3), 0);
+  assert.equal(G.visitBonus({ isHouseSignature: true }, 2), 0);
+  assert.equal(G.visitBonus({ isHouseSignature: true }, 3), G.HOUSE_SIG_TIP);
+  assert.equal(G.visitBonus({ isGradPartner: true }, 1), 0);
+  assert.equal(G.visitBonus({ isGradPartner: true }, 2), G.PARTNER_TIP);
+  assert.equal(G.visitBonus({ isGradPartner: true, isHouseSignature: true }, 3), 11);
+  assert.ok(G.HOUSE_SIG_TIP + G.PARTNER_TIP <= 12);
+});

@@ -31,7 +31,8 @@ for(const [key,s] of Object.entries(W.series)){
         berry:t.reqTop==='berry',
         citrus:t.reqTop==='citrus',
         boba:t.reqTop==='boba'?Array(16).fill({}):[],
-        shakes:t.reqShake?3:0
+        shakes:t.reqShake?3:0,
+        iceScoops:t.recipe.ice
       };
       const no=c=>assert.equal(W.finish(p,t,3,c).ok,false);
       if(r.snack){
@@ -42,6 +43,7 @@ for(const [key,s] of Object.entries(W.series)){
       if(r.mode==='lab'){
         no({...cup,cream:false,berry:false,citrus:false,boba:[]});
         if(r.reqShake) no({...cup,shakes:0});
+        if(Number.isInteger(r.reqIce)) no({...cup,iceScoops:r.reqIce+1});
       }
       if(r.seq){
         assert.ok(options[answer].includes(cup.layers.map(l=>data.LIQUIDS[l.liquid].short).join(' → ')));
@@ -89,4 +91,50 @@ test('invalid, duplicate and unordered variant ids never grant a prize',()=>{
     assert.equal(state.other,undefined);
   }
   assert.equal(W.current(player(),'__proto__'),null);
+});
+
+test('lab variants: exactly two real criteria, each wrong choice breaks one of them',()=>{
+  const all=[...data.RECIPES,...data.TRIPLE_LAYER_RECIPES];
+  for(const r of W.series.lab.rounds){
+    const base=all.find(x=>x.id===r.base);
+    assert.ok(!base.toppings.includes(r.reqTop),r.id+' topping is new');
+    const change=r.reqShake ? !base.needsShake : Number.isInteger(r.reqIce) && r.reqIce!==base.ice;
+    assert.ok(change,r.id+' second criterion changes the base');
+    assert.ok(!(r.reqShake && Number.isInteger(r.reqIce)),r.id+' only two criteria');
+    const {options,answer}=W.choices(r);
+    const wrong=options.filter((_,i)=>i!==answer);
+    assert.equal(wrong.filter(o=>!o.includes(data.TOPPINGS[r.reqTop].name)).length,1,r.id+' one wrong topping option');
+  }
+});
+
+test('lab signature is sanitised, capped and only available after 4/4',()=>{
+  const p={baristaXp:76199,workshop:W.clean()};
+  assert.equal(W.setLabSign(p,'Bé Na'),false,'locked before 4/4');
+  p.workshop.lab.done=W.series.lab.rounds.map(r=>r.id);
+  assert.equal(W.setLabSign(p,'<script>alert(1)</script> Na'),true);
+  assert.ok(!/[<>"&]/.test(p.workshop.labSign));
+  assert.ok(Array.from(p.workshop.labSign).length<=W.SIGN_MAX);
+  W.setLabSign(p,'Một cái tên rất rất dài vượt quá hai mươi ký tự');
+  const len=Array.from(p.workshop.labSign).length;
+  assert.ok(len<=W.SIGN_MAX && len>=W.SIGN_MAX-1,'capped (a trailing space may be trimmed)');
+  W.setLabSign(p,'  Chủ   quán  Mèo ');
+  assert.equal(p.workshop.labSign,'Chủ quán Mèo');
+  const again=W.clean(JSON.parse(JSON.stringify(p.workshop)));
+  assert.equal(again.labSign,'Chủ quán Mèo');
+  assert.equal(W.clean({}).labSign,'','old saves default to empty');
+  const html=W.render(p);
+  assert.ok(html.includes('Trang công thức') && html.includes('Chủ quán Mèo'));
+});
+
+test('festival: both friends matter — drink picker and snack picker are different regulars',()=>{
+  const p={baristaXp:76199,workshop:W.clean()};
+  for(const r of W.series.festival.rounds){
+    const {answer}=W.choices(r);
+    const t=W.ticket(p,'festival',r.id,answer);
+    assert.ok(t.customer && t.partnerCustomer && t.customer.id!==t.partnerCustomer.id, r.id+' two guests');
+    for(const c of [t.customer,t.partnerCustomer]) assert.ok(r.hint.includes(c.name.split(' ')[0]), r.id+' hint names '+c.name);
+    p.workshop.festival.done.push(r.id);
+  }
+  p.workshop=W.clean(JSON.parse(JSON.stringify(p.workshop)));
+  assert.ok(W.render(p).includes('festival-photo'),'group photo after 4/4');
 });

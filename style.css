@@ -177,9 +177,6 @@ html, body {
 .trip-labels { display:grid; gap:5px; grid-template-columns:repeat(4,1fr); margin-bottom:8px; }
 .trip-labels span { margin:0 auto 4px; }
 #journalModal .journal-tabs { display:grid; grid-template-columns:repeat(3,1fr); } /* 9 tabs = 3×3, no orphan row */
-@media(max-width:390px) {
-  .counter-ledge:has(#gardenTray:not([hidden])) .soulmate-rack { font-size:10px; left:134px; padding:1px 2px; }
-}
 #gardenTray { position:absolute; right:3px; bottom:0; pointer-events:none; font-size:12px; line-height:1;
   background:#ffefc6; border-radius:50%; border-bottom:4px solid #b37441; padding:0 6px; }
 .workshop { margin:10px 0; padding:12px; background:#e9f4db; color:#30573d; border-radius:16px; }
@@ -839,9 +836,14 @@ html, body {
 .serve-btn:active:not(:disabled):not(.locked) { transform: translateY(2px); box-shadow: 0 2px 0 #23612e; }
 .serve-btn:disabled,
 .serve-btn.locked {
-  opacity: 0.45;
+  opacity: 1;
   cursor: not-allowed;
-  filter: grayscale(0.45);
+  filter: none;
+  background: linear-gradient(180deg, #b9c4b4 0%, #97a491 100%);
+  border-color: #76836f;
+  box-shadow: 0 3px 0 #5f6b5a;
+  color: #f7f9f3;
+  text-shadow: 0 1px 1px rgba(40, 52, 36, 0.55);
 }
 .serve-btn.ready-pulse {
   animation: readyGlow 1.1s infinite alternate;
@@ -1267,6 +1269,44 @@ html, body {
   gap: 8px;
   margin: 10px 0 14px;
   text-align: left;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b98854 #f5e5ce;
+}
+.list-col > * {
+  flex-shrink: 0;
+}
+
+/* Flex-column layout for all list-based modals so footer buttons never overlap overflowing cards */
+#dayReviewsModal .modal-box,
+#challengesModal .modal-box,
+#questsModal .modal-box,
+#shopModal .modal-box,
+#recipesModal .modal-box,
+#helpModal .modal-box {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 88%;
+}
+#dayReviewsModal .modal-box > *,
+#challengesModal .modal-box > *,
+#questsModal .modal-box > *,
+#shopModal .modal-box > *,
+#recipesModal .modal-box > *,
+#helpModal .modal-box > * {
+  flex-shrink: 0;
+}
+#dayReviewsModal .list-col,
+#challengesModal .list-col,
+#questsModal .list-col,
+#shopModal .list-col,
+#recipesModal .list-col,
+#helpModal .list-col {
+  flex: 1 1 auto;
+  min-height: 110px;
+  padding-right: 2px;
 }
 
 .shop-item {
@@ -1865,6 +1905,9 @@ html, body {
 .stock-tag.empty {
   background: rgba(201, 43, 43, 0.96);
   animation: stockEmptyPulse 1.1s ease-in-out infinite;
+}
+.stock-tag.idle {
+  background: rgba(110, 92, 76, 0.82);
 }
 .stock-tag.unlimited {
   background: rgba(38, 128, 178, 0.88);
@@ -3210,4 +3253,340 @@ html, body {
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
+}
+
+/* ===== Counter ledge layout (ft-ledge) =====
+   .game-frame is a fixed 430px design scaled as a whole, so one flex row fits every screen.
+   Hidden badges ([hidden] / display:none) drop out of the row and the rest spread evenly. */
+.counter-ledge {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-evenly;
+  gap: 3px;
+  padding: 0 34px 3px 4px;
+  box-sizing: border-box;
+}
+.counter-ledge > span {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  z-index: 3;
+}
+.counter-ledge > #taleCloth {
+  position: absolute !important;
+  left: 0 !important; right: 0 !important; bottom: 0 !important;
+  height: 16px; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(45deg,transparent 0 5px,#ffffff38 5px 8px),var(--dye);
+}
+.counter-ledge > #taleCounter { order: 1; width: auto; padding: 0 5px; }
+.counter-ledge > #taleCounter[data-stage="3"] { width: auto; height: auto; padding: 0; border: 0; background: none; }
+.counter-ledge > #taleCounter .mini { position: static; width: 46px; display: block; }
+.counter-ledge > #taleCounter .mini img { height: 24px; }
+.counter-ledge > .studio-mascot-badge { order: 2; font-size: 16px; }
+.counter-ledge > .soulmate-rack { order: 3; font-size: 10.5px; gap: 0; padding: 1px 4px; }
+.counter-ledge > .grad-trophy { order: 4; font-size: 9.5px; padding: 1px 5px; }
+.counter-ledge > .project-showcase { order: 5; font-size: 10px; gap: 2px; padding: 1px 3px; }
+.counter-ledge > .workshop-showcase { order: 6; font-size: 10.5px; gap: 1px; padding: 1px 4px; }
+.counter-ledge > #gardenTray { order: 7; font-size: 10.5px; padding: 0 4px; }
+.counter-ledge > .counter-bell { position: absolute; right: 6px; top: -10px; }
+.grad-sig-badge { display:inline-block; margin-right:4px; padding:1px 6px; border-radius:99px; font-size:9px; font-weight:900;
+  background:linear-gradient(180deg,#fff5c0,#f5c542); color:#543104; border:1px solid #9e6808; vertical-align:middle; }
+.lab-sheet { margin:8px 0; padding:10px 12px; background:#fffdf4; color:#4a2f1a; border:1px dashed #b88a4a; border-radius:10px;
+  background-image:repeating-linear-gradient(0deg,transparent 0 17px,#e9dcc0 17px 18px); }
+.lab-sheet ol { margin:6px 0; padding-left:18px; font-size:12px; line-height:18px; }
+.lab-sign { font-size:12px; text-align:right; }
+.lab-sign i { font-family:cursive, serif; font-size:15px; color:#7a3d18; }
+.lab-sign-edit { display:flex; gap:6px; margin-top:6px; }
+.lab-sign-edit input { flex:1 1 auto; min-width:0; width:auto; padding:6px 8px; border:1px solid #c9a06a; border-radius:8px; font:inherit; font-size:12px; }
+/* Journal buttons are full-width by default; the sign button must leave room for the name field. */
+.lab-sheet .lab-sign-edit > button { flex:0 0 auto; width:auto; min-width:0; margin:0; padding:6px 12px; white-space:nowrap; }
+.customer-partner-img { position:absolute; right:-14px; bottom:0; width:64px; height:64px; object-fit:contain;
+  object-position:bottom center; z-index:0; pointer-events:none; filter:drop-shadow(0 3px 4px rgba(58,32,14,.25)); }
+.customer-box > .customer-img { position:relative; z-index:1; }
+.festival-photo { margin:8px auto; padding:8px 8px 4px; background:#fff; border-radius:4px; transform:rotate(1.5deg);
+  box-shadow:0 3px 9px #48230940; max-width:300px; }
+.festival-photo div { display:grid; grid-template-columns:repeat(6,1fr); align-items:end;
+  background:radial-gradient(ellipse at bottom,#fff2ce,#f6b9c7); border-radius:2px; padding:6px 2px 0; }
+.festival-photo img { width:100%; height:52px; object-fit:contain; object-position:bottom; }
+.festival-photo figcaption { text-align:center; font-size:12px; font-weight:800; color:#5a3418; padding-top:4px; }
+/* ===== Reduced motion (ft-motion): stop looping/flashing animations, keep gameplay signals as static outlines ===== */
+html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+html.reduced-motion .liquid-btn.needed-hint, html.reduced-motion .top-btn.needed-hint { outline: 3px solid #4ab359; outline-offset: 1px; }
+html.reduced-motion .serve-btn.ready-pulse { outline: 3px solid #ffd43b; outline-offset: 1px; }
+html.reduced-motion .patience-wrap.urgent { outline: 2px solid #c92a2a; }
+/* ===== Keyboard hints (ft-keys): only on devices with a precise pointer + hover (desktop) ===== */
+.kbd-only { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 500px) {
+  .kbd-only { display: flex; }
+  .liquid-btn[data-kbd], .top-btn[data-kbd], .shake-btn[data-kbd], .serve-btn[data-kbd], .snack-btn[data-kbd] { position: relative; }
+  .liquid-btn[data-kbd]::before, .top-btn[data-kbd]::before, .shake-btn[data-kbd]::before, .serve-btn[data-kbd]::before, .snack-btn[data-kbd]::before {
+    content: attr(data-kbd); position: absolute; top: 2px; left: 3px; z-index: 5; pointer-events: none;
+    min-width: 12px; padding: 0 3px; border-radius: 4px; font: 800 9px/13px system-ui, sans-serif;
+    color: #5a3214; background: rgba(255, 250, 238, 0.92); border: 1px solid #c9a06a; text-align: center;
+  }
+}
+/* ===== 5D project art (ft-5d-art) ===== */
+.proj-wall-svg { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; filter:none !important; }
+.proj-emblem.is-preview { opacity:0.85; }
+.proj-emblem.is-preview > rect:first-child { stroke-dasharray:4 3; }
+.proj-visual { display:flex; gap:8px; align-items:center; margin:6px 0; }
+.proj-thumb-wrap { display:flex; flex-direction:column; align-items:center; flex:0 0 auto; font-size:9.5px; color:#7a5a3c; }
+.proj-thumb-wrap.empty { width:66px; height:50px; justify-content:center; border:1.5px dashed #d4b48a; border-radius:8px; }
+.proj-thumb { width:66px; height:51px; }
+.proj-preview-row { display:flex; flex-wrap:wrap; gap:4px; }
+.proj-preview-btn { font:inherit; font-size:10.5px; padding:4px 7px; border-radius:99px; border:1px solid var(--tint, #c9a06a);
+  background:#fffaf0; color:#5a3418; cursor:pointer; }
+/* Shake/serve have a centred icon: keep their key badge in the corner, off the icon. */
+@media (hover: hover) and (pointer: fine) {
+  .shake-btn[data-kbd]::before, .serve-btn[data-kbd]::before { top: -6px; left: -4px; }
+}
+/* HUD with large late-game numbers (fitHudPills) */
+.hud-left.hud-tight { gap: 2px; }
+.hud-left.hud-tight .day-pill { padding: 4px 6px; font-size: 10.5px; }
+.hud-left.hud-tight .cust-pill { padding: 3px 4px; font-size: 10px; }
+.hud-left.hud-tight .coin-pill, .hud-left.hud-tight .rep-pill { padding: 3px 5px 3px 3px; font-size: 10.5px; }
+.proj-preview-btn.is-on { background: var(--tint, #8a5a2b); color: #fff; font-weight: 800; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+/* ===== Low-severity UI polish (Gemini UI review) ===== */
+/* 16: white text on light tints (orange, pink) needs a shadow to stay readable */
+.proj-tints button[aria-pressed="true"], .proj-preview-btn.is-on { text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45); }
+/* 20: white on light green main buttons; darker placeholder in the save-code box */
+.btn-main { text-shadow: 0 1px 1px rgba(20, 70, 28, 0.6); }
+.save-textarea::placeholder { color: #8a6a4c; opacity: 1; }
+/* 20: show that the journal list scrolls (bottom edge fades only while more content is hidden) */
+#journalContent.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), rgba(0, 0, 0, 0.15));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), rgba(0, 0, 0, 0.15));
+}
+/* 17: keyboard step icon as large as the step numbers */
+.howto-step.kbd-only .howto-num .kbd-icon { width: 20px; height: 14px; display: block; }
+/* 19: patience bar always drawn above tall ears / hats */
+.customer-box .patience-wrap { position: relative; z-index: 3; }
+
+/* One-tap restock (new-player friendly) */
+.quick-restock {
+  margin: 4px 0 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #eef8e6;
+  border: 1.5px solid #8cc46b;
+}
+.quick-restock-btn {
+  width: 100%;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(180deg, #ffd35c, #f0a92b);
+  color: #4a2a0a;
+  font-weight: 900;
+  font-size: 14px;
+  box-shadow: 0 3px 0 #b97814;
+  cursor: pointer;
+}
+.quick-restock-note {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #3c5a2a;
+  text-align: center;
+}
+
+/* Progressive unlocks */
+.start-locked {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1.5px dashed #c9a27a;
+  background: rgba(255, 248, 236, 0.75);
+  color: #7a5534;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.45;
+}
+.unlock-news {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff6d6, #ffe9a8);
+  border: 1.5px solid #e0b040;
+  color: #5a3a0a;
+  font-size: 12px;
+  text-align: left;
+  line-height: 1.5;
+}
+.unlock-news > b { display: block; text-align: center; margin-bottom: 2px; }
+.just-unlocked {
+  animation: justUnlockedGlow 1.4s ease-in-out infinite;
+}
+@keyframes justUnlockedGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 196, 0, 0.0); }
+  50% { box-shadow: 0 0 0 4px rgba(255, 196, 0, 0.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .just-unlocked { animation: none; box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.75); }
+}
+html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.75); }
+/* Customers not met yet stay a silhouette until the shop earns them */
+.heart-row.locked img { filter: brightness(0) opacity(0.32); }
+.pour-guide .guide-news {
+  display: block;
+  margin: -1px -3px 4px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: #fff0b8;
+  color: #6b3f00;
+  font-size: 10.5px;
+}
+
+/* Order ticket: badges + name may take two lines instead of cutting the drink name to "Cà ...",
+   and a crowded ticket shrinks its quote rather than overflowing the counter at the top and bottom. */
+.ticket-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+}
+.order-ticket {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 8px);
+}
+.order-ticket > .ticket-head,
+.order-ticket > .checklist,
+.order-ticket > .oos-tip { flex-shrink: 0; }
+.order-ticket > .ticket-quote { flex-shrink: 0; }
+.order-ticket > .checklist { min-height: 0; overflow: hidden; flex-shrink: 1; }
+/* Long floating messages (task done, level up, "ly chưa đầy"): a solid pill above the guide bubble */
+.feedback-float.long {
+  top: 8px;
+  z-index: 20;
+  width: max-content;
+  max-width: 82%;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(74, 40, 16, 0.9);
+  color: #fff8d4;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(40, 20, 6, 0.3);
+}
+
+/* Restock: the whole sheet scrolls as one (the item list used to be squeezed to a sliver on short
+   screens under the weather, rules, wallet and forecast boxes); "Mở Quán" stays pinned at the bottom. */
+.restock-modal-box { overflow-y: auto; }
+.restock-modal-box .restock-list { max-height: none; min-height: 0; overflow: visible; flex-shrink: 0; }
+.restock-modal-box #btnConfirmOpenDay {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  box-shadow: 0 4px 0 #266b32, 0 -10px 0 2px var(--cream);
+}
+
+.nowrap { white-space: nowrap; }
+.unlock-news { text-align: center; }
+.unlock-news > b { display: inline; margin: 0; }
+/* Day report: the next-day button stays visible on short screens */
+#dayModal #btnStartNextDay {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  box-shadow: 0 4px 0 #266b32, 0 -10px 0 2px var(--cream);
+}
+/* Slim scrollbars that don't cut into the rounded modal corners */
+.modal-box { scrollbar-width: thin; scrollbar-color: #c9a27a transparent; }
+.modal-box::-webkit-scrollbar { width: 6px; }
+.modal-box::-webkit-scrollbar-thumb { background: #c9a27a; border-radius: 6px; }
+.modal-box::-webkit-scrollbar-track { background: transparent; margin: 14px 0; }
+/* Disabled primary buttons must look disabled (bailout gate on the restock sheet) */
+.btn-main:disabled {
+  background: #cfc6b8;
+  color: #6d6257;
+  box-shadow: 0 4px 0 #a39784;
+  text-shadow: none;
+  cursor: not-allowed;
+}
+/* Locked challenge stages: the lock must be visible on the cream button */
+#challengesModal button:disabled { color: #8a6a4a; opacity: 1; filter: grayscale(0.4); }
+.challenge-row.locked .shop-buy:disabled { opacity: 1; }
+.shop-tab[data-quest-tab].has-claim { position: relative; }
+.shop-tab[data-quest-tab].has-claim::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e03131;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+/* Pinned buttons: a cream band above and below hides the list scrolling underneath (incl. the modal's
+   bottom padding, which used to show a sliver of the next card under the button). */
+.restock-modal-box #btnConfirmOpenDay,
+#dayModal #btnStartNextDay {
+  box-shadow: 0 4px 0 #266b32, 0 -10px 0 2px var(--cream), 0 14px 0 8px var(--cream);
+}
+.restock-modal-box #btnConfirmOpenDay:disabled {
+  box-shadow: 0 4px 0 #a39784, 0 -10px 0 2px var(--cream), 0 14px 0 8px var(--cream);
+}
+/* Floating long messages: fully opaque so text behind never shows through */
+.feedback-float.long { background: #4a2810; }
+/* Scrolling lists keep a little room for the scrollbar */
+.list-col { scrollbar-gutter: stable; }
+/* The button after a pinned one paints above the pinned button's cream band once scrolled to the end */
+#btnRestockOpenShop, #btnDayOpenShop { position: relative; z-index: 4; }
+/* Journal stats: a loss must not look like a profit */
+.log-metrics .loss { background: #fdeaea; border-color: #e3a3a3; }
+.log-metrics .loss b { color: #b42318; }
+/* Short cheers (PERFECT!, SHAKEN PERFECT!) pop in the open space above the cup, clear of the
+   guide bubble (top-left) and the combo/FEVER pill (top-right). Long messages stay at the top. */
+.feedback-float:not(.long) { top: 27%; white-space: nowrap; }
+.btn-main:disabled { border-color: #b5aa98; }
+/* On jars and bins the hand is smaller, so it and its label cover as little of the section title as possible */
+.tut-pointer.on-lid .tut-hand-svg { width: 36px; height: 36px; }
+.tut-pointer.on-lid .tut-action-tag { font-size: 10px; padding: 2px 8px; border-width: 2px; }
+
+/* Locked shop buttons: grey instead of faded, so the coin icon stays visible */
+.shop-buy:disabled:not(.owned) { opacity: 1; background: #eee6da; border-color: #c4b49f; color: #8a7a68; }
+/* Desktop key hint inside a text button (riddle hint) */
+.kbd-inline { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 500px) {
+  .kbd-only.kbd-inline { display: inline-flex; }
+}
+.kbd-inline { padding: 0 4px; margin-left: 3px; border: 1px solid #b08a5a; border-radius: 4px;
+  background: #fffaf0; font-size: 9px; font-weight: 900; color: #6b4124; }
+
+/* Crowded ticket: smaller chips and quote so everything, including the notes in brackets, fits */
+.order-ticket.compact { padding: 5px 8px; }
+.order-ticket.compact .ticket-head { margin-bottom: 2px; padding-bottom: 2px; }
+.order-ticket.compact .ticket-title { font-size: 12px; }
+.order-ticket.compact .ticket-quote { font-size: 10px; margin-bottom: 3px; line-height: 1.2; }
+.order-ticket.compact .checklist { gap: 3px; }
+.order-ticket.compact .check-chip { font-size: 9.5px; padding: 1px 5px; }
+/* Out of stock: the red button takes the trash button's place so the column keeps its height */
+.side-controls.oos #btnTrash { display: none; }
+/* Long messages appear above the cup (clear of the guide bubble) and fade with only a short drift,
+   so the counter edge never clips them */
+.feedback-float.long { top: 24%; }
+.feedback-float.long.pop { animation: popFeedLong 1.6s ease-out forwards; }
+@keyframes popFeedLong {
+  0% { transform: translate(-50%, 6px) scale(0.9); opacity: 0; }
+  15% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  80% { transform: translate(-50%, -4px); opacity: 1; }
+  100% { transform: translate(-50%, -10px); opacity: 0; }
 }

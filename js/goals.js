@@ -188,6 +188,10 @@ window.BaristaGoals = (() => {
       }
     }
 
+    // 6.4 Stage 5 content that can be played right now (short, story-driven wins first).
+    const phase5Now = stageFiveNow(profile, data);
+    if (phase5Now) return phase5Now;
+
     // 6.5 30 Challenge Stages
     const chMod = window.BaristaChallenges;
     if (chMod && profile.challenges) {
@@ -264,10 +268,15 @@ window.BaristaGoals = (() => {
         return {
           id: 'barista_lv', text: `Barista Lv.${info.level} → ${reward}`,
           shortLabel: reward, pct: pctOf(info.level, next), ready: false,
-          action: { type: 'quests', tab: 'shift' }
+          // Lv.45+: the graduation card in the journey tab shows every 5E step.
+          action: info.level >= 45 ? { type: 'journal', tab: 'journey' } : { type: 'quests', tab: 'shift' }
         };
       }
     }
+
+    // After Lv.50: keep guiding towards the unfinished long-term projects before declaring 100%.
+    const projGoal = projectGoal(profile, false);
+    if (projGoal) return projGoal;
 
     // 8. 100% Complete
     return {
@@ -278,6 +287,66 @@ window.BaristaGoals = (() => {
       ready: false,
       action: { type: 'journal', tab: 'stats' }
     };
+  }
+
+  // Stage 5B/5C/5D actions that are available immediately. Returns null when nothing is playable now.
+  function stageFiveNow(profile, data) {
+    const tales = window.BaristaTales, ws = window.BaristaWorkshop;
+    const custName = (id) => (data.CUSTOMERS || []).find((c) => c.id === id)?.name || id;
+    if (tales && profile.tales?.records) {
+      const t = profile.tales;
+      // A private soulmate order is waiting (skip when the pin already shows it).
+      if (t.active && !t.pinned && tales.ticket(profile, t.active)) {
+        const label = `💌 Đơn riêng của ${custName(t.active)} đã sẵn sàng!`;
+        return { id: 'tale_ready', text: label, shortLabel: label, pct: 100, ready: true,
+          action: { type: 'tale', custId: t.active } };
+      }
+      if (!t.active) {
+        const id = Object.keys(tales.catalog).find((k) => tales.available(profile, k));
+        if (id) {
+          const ch = t.records[id]?.chapter || 0;
+          const label = `📖 ${ch ? 'Chương ' + (ch + 1) : 'Mở truyện'} Tri kỷ · ${custName(id)}: “${tales.catalog[id].title}”`;
+          return { id: 'tale_start', text: label, shortLabel: label, pct: Math.round((ch / 3) * 100), ready: true,
+            action: { type: 'tale', custId: id } };
+        }
+      }
+    }
+    if (ws && profile.workshop && typeof ws.nextOpen === 'function') {
+      const next = ws.nextOpen(profile);
+      if (next) {
+        const label = `${next.series.title} · Ca ${next.done + 1}/${next.total} → ${next.series.reward}`;
+        return { id: 'workshop', text: label, shortLabel: label, pct: pctOf(next.done, next.total), ready: true,
+          action: { type: 'journal', tab: 'workshop' } };
+      }
+    }
+    return projectGoal(profile, true);
+  }
+
+  // 5D: the nearest project step. buildableOnly=true only reports a step that can be built right now.
+  function projectGoal(profile, buildableOnly) {
+    const pm = window.BaristaProjects;
+    if (!pm || !profile.projects?.items || !pm.unlocked(profile)) return null;
+    let best = null;
+    for (const proj of pm.CATALOG) {
+      const st = profile.projects.items[proj.id];
+      const step = st && proj.steps[st.stage];
+      if (!step) continue;
+      const chk = pm.canBuildNext(profile, proj.id);
+      if (chk.ok) {
+        const label = `🏗️ Xây ${proj.icon} ${proj.name} · Bước ${st.stage + 1}/3`;
+        return { id: 'project', text: label, shortLabel: label, pct: 100, ready: true,
+          action: { type: 'journal', tab: 'projects' } };
+      }
+      if (buildableOnly) continue;
+      const gated = !step.check(profile) || (pm.waitLeft && pm.waitLeft(profile, proj.id) > 0);
+      const pct = gated ? 0 : pctOf(profile.coins || 0, step.cost);
+      if (!best || pct > best.pct) {
+        const label = `🏗️ ${proj.icon} Bước ${st.stage + 1}/3: ${chk.reason}`;
+        best = { id: 'project', text: label, shortLabel: label, pct, ready: false,
+          action: { type: 'journal', tab: 'projects' } };
+      }
+    }
+    return best;
   }
 
   return { getNextGoal };

@@ -23,19 +23,19 @@ window.BaristaWorkshop = (() => {
     lab: {
       title:'🧪 Bàn thử vị',level:35,reward:'Trang công thức ký tên',
       rounds:[
-        {id:'velvet',mode:'lab',slot:0,base:'matcha_latte',reqTop:'cream',reqShake:true,wrongTop:'boba',other:'bac_xiu',hint:'Tiêu chí: vị Matcha Sữa, phủ kem tươi và lắc đều 3 nhịp.'},
-        {id:'ruby',mode:'lab',slot:1,base:'strawberry_boba',reqTop:'berry',reqShake:false,wrongTop:'citrus',other:'taro_boba',hint:'Tiêu chí: vị Dâu có trân châu, điểm thêm lát dâu tươi.'},
-        {id:'amber',mode:'lab',slot:2,base:'taro_latte',reqTop:'cream',reqShake:true,wrongTop:'berry',other:'dirty_matcha',hint:'Tiêu chí: nền Khoai Môn Sữa, thêm kem tươi và lắc tạo bọt.'},
-        {id:'spark',mode:'lab',slot:1,base:'ocean_soda',reqTop:'citrus',reqShake:true,wrongTop:'cream',other:'mango_tea',hint:'Tiêu chí: nền Soda Xanh mát, thêm lát cam chanh và lắc sủi bọt.'}
+        {id:'velvet',mode:'lab',slot:0,base:'matcha_latte',reqTop:'boba',reqShake:true,wrongTop:'berry',hint:'Biến thể Matcha Trân Châu Lắc: thêm trân châu (gốc không có) và lắc đều 3 nhịp (gốc không lắc).'},
+        {id:'ruby',mode:'lab',slot:1,base:'strawberry_boba',reqTop:'citrus',reqIce:4,wrongTop:'cream',hint:'Biến thể Dâu Cam Mát Lạnh: thêm lát cam chanh và tăng lên 4 muỗng đá (gốc chỉ 2).'},
+        {id:'amber',mode:'lab',slot:2,base:'taro_latte',reqTop:'berry',reqShake:true,wrongTop:'citrus',hint:'Biến thể Khoai Môn Dâu Bọt: thêm lát dâu tươi và lắc tạo bọt (gốc không lắc).'},
+        {id:'spark',mode:'lab',slot:1,base:'ocean_soda',reqTop:'cream',reqIce:2,wrongTop:'berry',hint:'Biến thể Soda Mây Kem: phủ kem tươi và chỉ 2 muỗng đá (gốc 4) cho vị kem đậm.'}
       ]
     },
     festival: {
       title:'🎉 Lễ hội bạn bè',level:40,reward:'Bảng hiệu Lễ hội & Ảnh nhóm',
       rounds:[
-        {id:'duo_cb',mode:'festival',slot:1,base:'dirty_matcha',snack:'croissant',wrong:'mochi',other:'ocean_soda',pair:['cat','bear'],hint:'Mèo Mochi & Gấu Bơ: ly kết hợp cà phê cùng matcha, kèm bánh sừng bò.'},
-        {id:'duo_fb',mode:'festival',slot:0,base:'sunset_tea',snack:'macaron',wrong:'croissant',other:'iced_coffee',pair:['fox','bunny'],hint:'Cáo Kính & Thỏ Bông: ly đào cam dâu hai sắc, kèm macaron ngọt ngào.'},
-        {id:'duo_cc',mode:'festival',slot:2,base:'taro_boba',snack:'mochi',wrong:'macaron',other:'bac_xiu',pair:['corgi','capybara'],hint:'Corgi & Capybara: ly khoai môn trân châu dịu vị, kèm bánh mochi.'},
-        {id:'duo_bf',mode:'festival',slot:1,base:'mango_tea',snack:'croissant',wrong:'mochi',other:'taro_latte',pair:['bear','fox'],hint:'Gấu Bơ & Cáo Kính: trà đào cam tươi mát lát cam, kèm bánh sừng bò.'}
+        {id:'duo_cb',mode:'festival',slot:1,base:'dirty_matcha',snack:'croissant',wrong:'mochi',other:'ocean_soda',pair:['cat','bear'],hint:'🐱 Mèo Mochi muốn ly cà phê hòa matcha · 🐻 Gấu Bơ muốn ăn kèm bánh sừng bò giòn.'},
+        {id:'duo_fb',mode:'festival',slot:0,base:'sunset_tea',snack:'macaron',wrong:'croissant',other:'iced_coffee',pair:['fox','bunny'],hint:'🦊 Cáo Kính muốn ly đào cam dâu hai sắc · 🐰 Thỏ Bông muốn ăn kèm macaron ngọt ngào.'},
+        {id:'duo_cc',mode:'festival',slot:2,base:'taro_boba',snack:'mochi',wrong:'macaron',other:'bac_xiu',pair:['corgi','capybara'],hint:'🐶 Corgi muốn ly khoai môn trân châu dịu vị · 🦫 Capybara muốn ăn kèm bánh mochi mềm.'},
+        {id:'duo_bf',mode:'festival',slot:1,base:'mango_tea',snack:'croissant',wrong:'mochi',other:'taro_latte',pair:['fox','bear'],hint:'🦊 Cáo Kính muốn trà đào cam tươi mát lát cam · 🐻 Gấu Bơ muốn ăn kèm bánh sừng bò.'}
       ]
     },
     week: {
@@ -50,6 +50,28 @@ window.BaristaWorkshop = (() => {
   };
   const valid = key => typeof key==='string' && Object.hasOwn(series,key);
   const count = n => Number.isSafeInteger(n) && n>0 ? Math.min(n,99999999) : 0;
+  // Player signature on the 5C recipe sheet: plain text, max 20 chars, no markup or control chars.
+  const SIGN_MAX = 20;
+  const DEFAULT_SIGN = 'Chủ quán Boba Paws';
+  function cleanSign(v) {
+    if (typeof v !== 'string') return '';
+    return Array.from(v.replace(/[\u0000-\u001f\u007f<>"&]/g, '').replace(/\s+/g, ' ').trim()).slice(0, SIGN_MAX).join('').trim();
+  }
+  function setLabSign(p, name) {
+    if (!p?.workshop || p.workshop.lab?.done.length !== series.lab.rounds.length) return false;
+    p.workshop.labSign = cleanSign(name);
+    return true;
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // Lab variant: base recipe + the required topping, plus a shake or a different ice amount.
+  function labVariantLabel(r, recipe, {top = r.reqTop, rightChange = true} = {}) {
+    const {TOPPINGS}=window.BARISTA_DATA;
+    const topName = id => TOPPINGS[id]?.icon+' '+TOPPINGS[id]?.name;
+    const change = r.reqShake
+      ? (rightChange ? '🌀 Lắc 3 nhịp' : 'Không lắc')
+      : '🧊 ' + (rightChange ? r.reqIce : recipe.ice) + ' muỗng đá';
+    return recipe.name+' + '+topName(top)+' · '+change;
+  }
   function clean(raw) {
     const state={};
     for(const [key,s] of Object.entries(series)){
@@ -61,6 +83,7 @@ window.BaristaWorkshop = (() => {
       state[key]={done,show:done.length===s.rounds.length && input.show!==false};
     }
     state.pace = raw?.pace==='speed' ? 'speed' : 'chill';
+    state.labSign = cleanSign(raw?.labSign);
     const m = raw?.metrics && typeof raw.metrics==='object' ? raw.metrics : {};
     state.metrics = {
       starts: count(m.starts),
@@ -86,13 +109,10 @@ window.BaristaWorkshop = (() => {
     const recipe=[...RECIPES,...TRIPLE_LAYER_RECIPES].find(x=>x.id===r.base);
     let options;
     if(r.mode==='lab'){
-      const other=RECIPES.find(x=>x.id===r.other);
-      const topName=id=>TOPPINGS[id]?.icon+' '+TOPPINGS[id]?.name;
-      const shakeTag=r.reqShake?' · Lắc':'';
       options=[
-        recipe.name+' · '+topName(r.reqTop)+shakeTag,
-        recipe.name+' · '+topName(r.wrongTop)+shakeTag,
-        other.name+' · '+topName(r.reqTop)+shakeTag
+        labVariantLabel(r, recipe),
+        labVariantLabel(r, recipe, {top:r.wrongTop}),
+        labVariantLabel(r, recipe, {rightChange:false})
       ];
     } else if(r.seq && r.snack){
       const [a,b,c]=r.seq;
@@ -121,7 +141,8 @@ window.BaristaWorkshop = (() => {
     const variant={...recipe,quote:r.hint};
     if(r.mode==='lab'){
       variant.toppings=[...new Set([...(recipe.toppings||[]),r.reqTop])];
-      variant.needsShake=!!r.reqShake;
+      variant.needsShake=!!r.reqShake || !!recipe.needsShake;
+      if(Number.isInteger(r.reqIce)) variant.ice=r.reqIce;
     }
     if(r.seq){
       variant.layers=Array.from(r.seq,(v,i)=>({liquid:recipe.layers[v].liquid,amount:r.ratio[i]/100}));
@@ -129,11 +150,12 @@ window.BaristaWorkshop = (() => {
     }
     const custList=window.BARISTA_DATA.CUSTOMERS||[];
     const customer=r.pair ? custList.find(c=>c.id===r.pair[0]) : null;
+    const partnerCustomer=r.pair ? custList.find(c=>c.id===r.pair[1]) || null : null;
     const speedSec=r.mode==='week' && p.workshop.pace==='speed' ? 24 : 0;
     return {
       key,id,choice,recipe:variant,snack:r.snack||null,
-      reqTop:r.reqTop||null,reqShake:!!r.reqShake,
-      keepLayers:!!r.seq,customer,speedSec
+      reqTop:r.reqTop||null,reqShake:!!r.reqShake,reqIce:Number.isInteger(r.reqIce)?r.reqIce:null,
+      keepLayers:!!r.seq,customer,partnerCustomer,speedSec
     };
   }
   // Use the normal practice score once, then verify only the theme's extra constraint.
@@ -146,6 +168,7 @@ window.BaristaWorkshop = (() => {
       if(!hasTop) return {ok:false,text:'Cần thêm đúng '+window.BARISTA_DATA.TOPPINGS[req.reqTop].name+'.'};
     }
     if(req.reqShake && (cup.shakes||0)<3) return {ok:false,text:'Cần lắc đều đủ 3 nhịp trước khi giao.'};
+    if(req.reqIce!==null && (cup.iceScoops||0)!==req.reqIce) return {ok:false,text:'Biến thể này cần đúng '+req.reqIce+' muỗng đá.'};
     if(req.keepLayers && (cup.layers.length!==3 || req.recipe.layers.some((x,i)=>
       x.liquid!==cup.layers[i]?.liquid || !(Math.abs(x.amount-cup.layers[i].amount)<=0.050001))))
       return {ok:false,text:'Rót đúng thứ tự, mỗi tầng lệch tối đa 5 điểm phần trăm.'};
@@ -164,7 +187,7 @@ window.BaristaWorkshop = (() => {
       const heading='<h3>'+s.title+' · '+done.length+'/'+s.rounds.length+'</h3>';
       let body;
       if(lv<s.level) body='🔒 Mở ở Lv.'+s.level;
-      else if(!r) body='<button data-workshop="'+key+'" data-display>'+ (show?'Gỡ':'Trưng')+' · '+s.reward+'</button>';
+      else if(!r) body=(key==='lab'?labSheet(p):key==='festival'?festivalPhoto():'')+'<button data-workshop="'+key+'" data-display>'+ (show?'Gỡ':'Trưng')+' · '+s.reward+'</button>';
       else {
         const prompt=r.mode==='week'
           ? '3 tầng ('+r.ratio.join('% / ')+'%, ±5 điểm %) + bánh kèm · '+(pace==='speed'?'⚡ Tốc độ 24s':'🌿 Thư giãn không tính giờ')
@@ -187,5 +210,20 @@ window.BaristaWorkshop = (() => {
     return '<h3>Ca chủ đề · R&D (5 chủ đề · Lv.25–45)</h3><p>Chọn đúng để vào pha. Đạt từ 2 sao và đúng yêu cầu để lưu ca. Không dùng kho, không cộng xu hay XP. Nghỉ giữa các ca tùy ý.</p>'+
       cards.sort((a,b)=>(Number(a.complete)-Number(b.complete))||(Number(a.locked)-Number(b.locked))).map(c=>c.html).join('');
   }
-  return {series,clean,current,nextOpen,choices,ticket,finish,render};
+  // 5C festival reward: a group photo of all six regulars (existing art only).
+  function festivalPhoto() {
+    const custs=window.BARISTA_DATA.CUSTOMERS||[];
+    return '<figure class="festival-photo"><div>'+custs.map(c=>'<img src="'+esc(c.img)+'" alt="'+esc(c.name)+'">').join('')+
+      '</div><figcaption>🎪 Lễ hội bạn bè · Boba Paws</figcaption></figure>';
+  }
+  function labSheet(p) {
+    const {RECIPES}=window.BARISTA_DATA;
+    const rows=series.lab.rounds.map(r=>'<li>'+esc(labVariantLabel(r, RECIPES.find(x=>x.id===r.base)))+'</li>').join('');
+    const sign=p.workshop.labSign||DEFAULT_SIGN;
+    return '<div class="lab-sheet"><b>📜 Trang công thức biến thể</b><ol>'+rows+'</ol>'+
+      '<div class="lab-sign">Người sáng tạo: <i>'+esc(sign)+'</i></div>'+
+      '<div class="lab-sign-edit"><input data-lab-sign-input maxlength="'+SIGN_MAX+'" placeholder="'+esc(DEFAULT_SIGN)+'" value="'+esc(p.workshop.labSign||'')+'" aria-label="Tên ký trên trang công thức">'+
+      '<button data-lab-sign>✍️ Ký tên</button></div></div>';
+  }
+  return {series,clean,current,nextOpen,choices,ticket,finish,render,setLabSign,cleanSign,SIGN_MAX,DEFAULT_SIGN};
 })();

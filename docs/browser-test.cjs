@@ -1,8 +1,10 @@
 // Run with Node 22 and CHROME_PATH set to Chrome/Edge. Only a fresh temporary
 // browser profile and a temporary game copy are used. No player data is opened.
+// VIEWPORT=390,844 (default) | 320,568 | 360,800 | 412,915 phones, 1366,768 desktop. PROBE_RETENTION=1 for the
+// retention-boundary pass. The run fails if the emulated viewport does not match VIEWPORT exactly.
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'barista-test-'));
 const browser = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 for (const file of ['assets', 'js', 'index.html', 'style.css', 'manifest.json', 'apple-touch-icon.png']) {
@@ -16,26 +18,84 @@ const page = path.join(dir, 'index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', `<body>
   <pre id="result">WAIT</pre><script>
   window.probeRetention = ${process.env.PROBE_RETENTION === '1'};
+  window.expectedViewport = ${JSON.stringify(process.env.VIEWPORT || '390,844')};
   window.onerror = (m,f,l) => document.getElementById('result').textContent='ERROR '+m+' '+l;
   </script>`));
-let dom;
-try {
-  dom = execFileSync(browser, [
-  '--headless', '--disable-gpu', '--disable-background-networking', '--no-first-run',
-  '--user-data-dir=' + path.join(dir, 'profile'), '--virtual-time-budget=95000',
-  '--window-size=' + (process.env.VIEWPORT || '390,844'), '--dump-dom',
-  require('node:url').pathToFileURL(page).href
-], { windowsHide:true, encoding:'utf8', maxBuffer: 3000000, timeout: 45000 });
- } finally {
-  const tmp = path.resolve(require('node:os').tmpdir());
-  const target = fs.realpathSync(dir);
-  if (path.dirname(target) === fs.realpathSync(tmp) && /^barista-test-[a-zA-Z0-9]+$/.test(path.basename(target))) {
-    fs.rmSync(target, { recursive: true, force: true, maxRetries: 3 });
+// Headless Chrome cannot make a window narrower than 500px, so --window-size=390,844 used to test a 500px
+// page. The page is now driven through the DevTools Protocol, which emulates the exact viewport. Below 500px
+// wide it is a touch phone (DPR 2, no hover, coarse pointer); wider is a desktop with a mouse.
+const [vw, vh] = (process.env.VIEWPORT || '390,844').split(/[,x]/).map(Number);
+const phone = vw < 500;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function runInChrome() {
+  const profileDir = path.join(dir, 'profile');
+  const chrome = spawn(browser, ['--headless', '--disable-gpu', '--disable-background-networking', '--no-first-run',
+    '--hide-scrollbars', '--remote-debugging-port=0', '--user-data-dir=' + profileDir, 'about:blank'],
+  { windowsHide: true, stdio: 'ignore' });
+  let ws;
+  try {
+    const portFile = path.join(profileDir, 'DevToolsActivePort');
+    for (let i = 0; i < 150 && !fs.existsSync(portFile); i++) await sleep(100);
+    const port = fs.readFileSync(portFile, 'utf8').split('\n')[0].trim();
+    let pageTarget;
+    for (let i = 0; i < 50 && !pageTarget; i++) {
+      try { pageTarget = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page'); } catch { /* not ready */ }
+      if (!pageTarget) await sleep(100);
+    }
+    ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+    let seq = 0;
+    const pending = new Map();
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+    };
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++seq;
+      pending.set(id, (msg) => msg.error ? reject(Error(method + ': ' + msg.error.message)) : resolve(msg.result));
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: phone ? 2 : 1, mobile: phone });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: phone, maxTouchPoints: phone ? 5 : 1 });
+    await send('Emulation.setEmulatedMedia', { features: [
+      { name: 'hover', value: phone ? 'none' : 'hover' }, { name: 'pointer', value: phone ? 'coarse' : 'fine' }] });
+    // Same fast-forwarded clock as the old --virtual-time-budget=95000 run.
+    await send('Emulation.setVirtualTimePolicy', { policy: 'pause' });
+    await send('Page.navigate', { url: require('node:url').pathToFileURL(page).href });
+    await send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: 95000 });
+    const read = async () => (await send('Runtime.evaluate', {
+      expression: `(() => { const r = document.getElementById('result'); return r ? r.textContent : 'WAIT'; })()`, returnByValue: true
+    })).result.value;
+    const viewport = (await send('Runtime.evaluate', { expression: 'innerWidth + "x" + innerHeight', returnByValue: true })).result.value;
+    if (viewport !== `${vw}x${vh}`) return `ERROR viewport is ${viewport}, expected ${vw}x${vh}`;
+    const deadline = Date.now() + 60000;
+    let text = 'WAIT';
+    while (text === 'WAIT' && Date.now() < deadline) { await sleep(250); text = await read(); }
+    return text === 'WAIT' ? 'ERROR timeout: tests did not finish' : text;
+  } finally {
+    try { ws?.close(); } catch { /* closed */ }
+    chrome.kill();
+    await sleep(300); // let Chrome release the profile before the temp folder is removed
   }
 }
-const result = dom.match(/<pre id="result">([\s\S]*?)<\/pre>/)?.[1];
-console.log(result);
-if (!result?.startsWith('PASS')) process.exitCode = 1;
+
+(async () => {
+  let result;
+  try {
+    result = await runInChrome();
+  } catch (err) {
+    result = 'ERROR ' + err.message;
+  } finally {
+    const tmp = path.resolve(require('node:os').tmpdir());
+    const target = fs.realpathSync(dir);
+    if (path.dirname(target) === fs.realpathSync(tmp) && /^barista-test-[a-zA-Z0-9]+$/.test(path.basename(target))) {
+      fs.rmSync(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
+  }
+  console.log(result);
+  if (!result?.startsWith('PASS')) process.exitCode = 1;
+})();
 
 async function browserTests() {
   const el = id => document.getElementById(id);
@@ -189,6 +249,8 @@ async function browserTests() {
       for (let i = 0; i < 4; i++) {
         const r = workshop.current(profile, k);
         pick(k, workshop.choices(r).answer);
+        check(k === 'festival' ? shown('customerPartnerImg') && el('customerPartnerImg').alt === privateOrder.partnerCustomer.name : gone('customerPartnerImg'),
+          'festival partner guest only in festival rounds ' + r.id);
         const req = order;
         cup.layers = req.layers.map(l => ({ ...l }));
         cup.iceScoops = req.ice;
@@ -200,8 +262,20 @@ async function browserTests() {
         click('btnFinishPractice');
       }
     }
+    check(gone('customerPartnerImg') && el('festivalBunting').style.display !== 'none', 'partner leaves after the round; festival bunting on the cafe');
     check(shown('workshopShowcase') && el('workshopShowcase').textContent.includes('📜') && el('workshopShowcase').textContent.includes('🎪') && el('workshopShowcase').textContent.includes('🎓'), 'all 3 extended 5C rewards displayed on counter');
     check(profile.workshop.metrics.clears >= 12 && profile.workshop.metrics.starts >= 13, 'workshop telemetry recorded');
+    // ft-lab: recipe sheet with the player's signature after 4/4 lab rounds.
+    renderJournal('workshop');
+    const signIn = book.querySelector('[data-lab-sign-input]');
+    check(!!signIn && book.textContent.includes('Trang công thức') && book.querySelector('.lab-sign i').textContent === 'Chủ quán Boba Paws', 'lab recipe sheet with default signature');
+    check(signIn.getBoundingClientRect().width >= book.querySelector('[data-lab-sign]').getBoundingClientRect().width, 'signature field wider than its button');
+    signIn.value = 'Bé <b>Na</b>';
+    book.querySelector('[data-lab-sign]').click();
+    check(saved().workshop.labSign.includes('Na') && !/[<>]/.test(saved().workshop.labSign) &&
+      book.querySelector('.lab-sign i').textContent === saved().workshop.labSign && !book.querySelector('.lab-sign b'), 'lab signature saved as plain text');
+    check(book.scrollWidth <= book.clientWidth + 1, 'recipe sheet fits');
+    check(!!book.querySelector('.festival-photo') && book.querySelectorAll('.festival-photo img').length === CUSTOMERS.length, 'festival group photo of all regulars');
     // Stage 5D: Long-Term Decor Projects (2-step confirm, 15k debit, ticket tint, showcase & Full Shop isolation)
     profile.coins = 50000;
     profile.dailyMeta.tickets = 5;
@@ -220,6 +294,28 @@ async function browserTests() {
     book.querySelector('[data-proj-tint="terrace"][data-tint-id="rose"]').click();
     check(saved().dailyMeta.tickets === 2 && saved().projects.items.terrace.tint === 'rose', 'ticket tint unlocked and applied');
     check(shown('projectShowcase') && el('projectShowcase').textContent.includes('🌅'), 'project showcase visible on counter');
+    {
+      // ft-5d-art: emblem on the back wall in the bought tint; preview is temporary and free.
+      const art = () => el('projWallSvg').querySelector('[data-proj-art="terrace"]');
+      check(!!art() && art().innerHTML.includes('#d96c8e') && getComputedStyle(el('projWallSvg')).filter === 'none', 'terrace emblem on the wall in rose');
+      const coins0 = profile.coins, save0 = JSON.stringify(saved().projects);
+      book.querySelector('[data-proj-preview="terrace"][data-preview-stage="2"]').click();
+      check(art().classList.contains('is-preview') && art().dataset.stage === '2' && book.textContent.includes('Đang xem trước'), 'step preview shows on the wall and card');
+      check(profile.coins === coins0 && JSON.stringify(saved().projects) === save0, 'preview costs nothing and is not saved');
+      book.querySelector('[data-proj-preview="terrace"][data-preview-tint="indigo"]').click();
+      check(art().innerHTML.includes('#6b5eb8'), 'tint preview recolours the emblem');
+      click('btnCloseJournal');
+      check(!art().classList.contains('is-preview') && art().dataset.stage === '1' && art().innerHTML.includes('#d96c8e'), 'closing the book ends the preview');
+      openJournal('projects');
+      updateJournalScrollHint();
+      if (book.scrollHeight > book.clientHeight + 4) {
+        check(book.classList.contains('more-below'), 'journal fades its bottom edge while more content is below');
+        book.scrollTop = book.scrollHeight;
+        book.dispatchEvent(new Event('scroll'));
+        check(!book.classList.contains('more-below'), 'fade gone at the end of the list');
+        book.scrollTop = 0;
+      }
+    }
     book.querySelector('[data-proj-toggle="terrace"]').click();
     check(gone('projectShowcase') && el('projectShowcase').textContent === '', 'project showcase hidden when toggled off');
     // Stage 5E: Lv.50 Graduation Trophy, Signature Drink, Partner & Post-50 replay links
@@ -229,10 +325,71 @@ async function browserTests() {
     book.querySelector('[data-grad-drink="matcha_latte"]').click();
     book.querySelector('[data-grad-partner="bear"]').click();
     check(saved().graduation.sigDrinkId === 'matcha_latte' && saved().graduation.partnerId === 'bear', 'graduation drink and partner saved');
+    {
+      // ft-grad-live: the honorary partner visits once per shift and orders the house drink when it can be made.
+      applyBranchTheme();
+      const board = el('gradSignboard');
+      check(board.style.display !== 'none' && board.textContent.includes('LV.50') && board.textContent.includes('Matcha'), 'Lv.50 signboard shows house drink');
+      {
+        // Tall phones crop the sides of the sliced station art; the board must stay fully visible.
+        const frame = el('gameFrame'), oldH = frame.style.height;
+        for (const h of ['', '960px']) {
+          if (h) frame.style.height = h; // simulate a tall 20:9 phone
+          placeGradSignboard();
+          const area = board.ownerSVGElement.getBoundingClientRect(), r = board.getBoundingClientRect();
+          check(area.width > 0 && r.left >= area.left - 1 && r.right <= area.right + 1, 'Lv.50 signboard inside the visible station ' + (h || 'now'));
+          const cr = el('cupCanvas').getBoundingClientRect(), g = getCupGeom();
+          check(r.right <= cr.left + (g.cx - g.topHalfW) * (cr.width / cw) + 1, 'Lv.50 signboard clear of the cup rim ' + (h || 'now'));
+          const tray = el('snackTrayBar');
+          if (tray.style.display !== 'none' && tray.offsetHeight) {
+            const t = tray.getBoundingClientRect();
+            check(r.bottom <= t.top + 1 || r.right <= t.left || r.left >= t.right, 'Lv.50 signboard clear of the snack tray ' + (h || 'now'));
+          }
+        }
+        frame.style.height = oldH;
+        placeGradSignboard();
+      }
+      const built = buildDayQueue(profile.day);
+      const visits = built.queue.filter(o => o.isGradPartner || o.isHouseSignature);
+      const makeable = canMakeRecipe(RECIPES.find(r => r.id === 'matcha_latte'));
+      check(visits.length === 1 && visits[0].customer.id === 'bear' && visits[0].isHouseSignature === makeable &&
+        (!makeable || visits[0].recipe.id === 'matcha_latte') && !visits[0].isVip && !visits[0].isMystery && !visits[0].isCritic,
+        'one honorary visit per shift');
+      check(visits[0].quote.length > 10 && built.queue.indexOf(visits[0]) > 0, 'honorary visit has its own line and never opens the day');
+    }
     book.querySelector('[data-grad-trophy="1"]').click();
     check(gone('gradTrophy') && !saved().graduation.showTrophy, 'graduation trophy toggles off');
+    check(el('gradSignboard').style.display === 'none', 'signboard hides with the trophy');
     book.querySelector('[data-grad-trophy="1"]').click();
     check(shown('gradTrophy') && saved().graduation.showTrophy, 'graduation trophy toggles back on');
+    // ft-ledge: every late-game counter badge visible at once, none overlapping, all inside the ledge.
+    {
+      const keep = JSON.stringify({ tales: profile.tales, hearts: profile.hearts, projects: profile.projects, studio: profile.decorStudio, ws: profile.workshop });
+      for (const c of CUSTOMERS) profile.hearts[c.id] = 50;
+      profile.tales.equipped = 'bear';
+      profile.tales.records.bear = { chapter: 3, style: 0, guest: 'cat', shifts: 0, progress: 0, from: 0 };
+      for (const id of Object.keys(profile.projects.items)) Object.assign(profile.projects.items[id], { stage: 1, show: true });
+      profile.decorStudio.equipped = { ...(profile.decorStudio.equipped || {}), mascot: 'galaxy_mascot' };
+      profile.workshop.garden.show = true;
+      applyBranchTheme();
+      const ledge = document.querySelector('.counter-ledge').getBoundingClientRect();
+      const ids = ['taleCounter','studioMascotBadge','soulmateMascotRack','gradTrophy','projectShowcase','workshopShowcase','gardenTray'];
+      const boxes = ids.map(id => [id, el(id)]).filter(([, e]) => getComputedStyle(e).display !== 'none').map(([id, e]) => [id, e.getBoundingClientRect()]);
+      check(boxes.length === ids.length && !el('taleCloth').hidden, 'late-game ledge shows all 7 badges and the cloth');
+      for (let i = 0; i < boxes.length; i++) {
+        const [a, A] = boxes[i];
+        check(A.left >= ledge.left - 1 && A.right <= ledge.right + 1, 'ledge badge inside counter ' + a);
+        for (let j = i + 1; j < boxes.length; j++) {
+          const [b, B] = boxes[j];
+          check(A.right <= B.left + 1 || B.right <= A.left + 1 || A.bottom <= B.top + 1 || B.bottom <= A.top + 1, 'ledge badges do not overlap ' + a + '/' + b);
+        }
+      }
+      const bell = document.querySelector('.counter-bell').getBoundingClientRect();
+      check(boxes.every(([, A]) => A.right <= bell.left + 1), 'ledge badges stay left of the bell');
+      const k = JSON.parse(keep);
+      Object.assign(profile, { tales: k.tales, hearts: k.hearts, projects: k.projects, decorStudio: k.studio, workshop: k.ws });
+      applyBranchTheme();
+    }
     document.querySelector('[data-journal="workshop"]').click();
     click('btnCloseJournal');
     // Edge case: entering workshop while restockModal is active must not pop restockModal on closing Settings
@@ -245,6 +402,50 @@ async function browserTests() {
     check(!el('restockModal').classList.contains('open') && gameMode === 'practice', 'closing settings during workshop does not reopen restock modal');
     click('btnEndless');
     click('btnCloseJournal');
+    // ft-keys: brew a whole drink with the keyboard only (free practice, no stock involved).
+    {
+      const key = (type, code, target = window) => target.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+      enterCareer();
+      closeAllModals();
+      startPractice(RECIPES.find(r => r.id === 'matcha_latte'));
+      check(gameMode === 'practice' && !!order, 'keyboard practice ready');
+      for (const [idx, l] of order.layers.entries()) {
+        const btns = [...document.querySelectorAll('#liquidsRow .liquid-btn')];
+        let b = btns.findIndex(x => x.dataset.liquid === l.liquid);
+        for (let t = 0; b < 0 && t < 4; t++) { key('keydown', 'BracketRight'); b = [...document.querySelectorAll('#liquidsRow .liquid-btn')].findIndex(x => x.dataset.liquid === l.liquid); }
+        check(b >= 0 && b < 5, 'keyboard finds dispenser ' + l.liquid);
+        key('keydown', 'Digit' + (b + 1));
+        check(pouringLiquid === l.liquid, 'key held pours ' + l.liquid);
+        key('keydown', 'Digit' + (b + 1));
+        for (let f = 0; f < 12; f++) tick(lastTs + 1000 * l.amount / (.38 * 12));
+        key('keyup', 'Digit' + (b + 1));
+        check(pouringLiquid === null, 'key release stops pouring ' + idx);
+      }
+      const tops = [...document.querySelectorAll('#toppingsRow .top-btn')].map(x => x.dataset.top);
+      check(tops.includes('ice') && order.toppings.every(t => tops.includes(t)), 'needed toppings on the first tray');
+      for (let j = 0; j < order.ice; j++) key('keydown', 'Key' + 'QWERT'[tops.indexOf('ice')]);
+      for (const t of order.toppings) key('keydown', 'Key' + 'QWERT'[tops.indexOf(t)]);
+      check(cup.iceScoops === order.ice && order.toppings.every(t => t === 'boba' ? cup.boba.length > 0 : !!cup[t]), 'keyboard adds ice and toppings');
+      key('keydown', 'Enter');
+      check(order.serving || el('practiceResult').classList.contains('open') || cup.layers.length === 0, 'Enter serves the drink');
+      el('practiceResult').classList.remove('open');
+      loadNextCustomer();
+      const first = document.querySelector('#liquidsRow .liquid-btn');
+      key('keydown', 'Digit1');
+      check(pouringLiquid === first.dataset.liquid, 'pouring before blur');
+      window.dispatchEvent(new Event('blur'));
+      check(pouringLiquid === null, 'window blur stops a held key');
+      const box = el('saveCodeBox');
+      key('keydown', 'Digit1', box);
+      key('keydown', 'Space', box);
+      check(pouringLiquid === null && !cup.shakes, 'typing in a text field never pours or shakes');
+      key('keydown', 'Digit1');
+      key('keydown', 'Digit1', window);
+      click('btnSettings');
+      check(pouringLiquid === null, 'opening a modal stops a held key');
+      closeAllModals();
+      stopPouring();
+    }
     showStartScreen();
     profile=SaveManager.reset();
   }
@@ -394,6 +595,104 @@ async function browserTests() {
     check(profile.tales.records.bear.chapter===2 && getTotalFill()===.35,'BP3 story recovery');
   }
 
+  // New-player onboarding: progressive unlocks, opening-week rent, special-customer pacing, step guide,
+  // first-encounter notes, unlock glow, save migration and the one-tap restock.
+  async function testOnboarding() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    showStartScreen();
+    check(['btnStartEndless', 'btnStartChallenges', 'btnPractice', 'btnStartJournal'].every(id => el(id).hidden)
+      && !el('startLocked').hidden && el('startLocked').textContent.includes('Đua Điểm (Ngày 3)'), 'day 1 title hides locked modes');
+    profile.day = 2; showStartScreen();
+    check(!el('btnPractice').hidden && !el('btnStartJournal').hidden && el('btnStartEndless').hidden, 'day 2 opens practice and journal');
+    profile.day = 4; showStartScreen();
+    check(!el('btnStartEndless').hidden && !el('btnStartChallenges').hidden && el('startLocked').hidden, 'day 4 opens everything');
+    profile.day = 1; profile.bestEndless = 5; showStartScreen();
+    check(!el('btnStartEndless').hidden, 'a mode already played stays open');
+    profile.bestEndless = 0;
+
+    check(getDailyRent(1) === 0 && getDailyRent(2) === 0 && getDailyRent(3) === getCurrentBranch().rent, 'opening week rent');
+
+    const sample = (day, n = 60) => Array.from({ length: n }, () => buildDayQueue(day, 'sunny', 'none', false).queue).flat();
+    const d2 = sample(2), d3 = sample(3), d4 = sample(4), d5 = sample(5);
+    check(!d2.some(o => o.isVip || o.isMystery || o.isCritic || o.isCustomMix), 'day 2 has no VIP, riddle, critic or mix');
+    check(d3.some(o => o.isVip) && !d3.some(o => o.isMystery || o.isCritic), 'day 3 brings VIPs only');
+    check(d4.some(o => o.isMystery) && !d4.some(o => o.isCritic), 'day 4 brings riddles');
+    check(d5.some(o => o.isCritic), 'day 5 brings critics');
+    check(buildDayQueue(2, 'sunny', 'ads', false).queue.some(o => o.isVip), 'a bought VIP still arrives on day 2');
+
+    // Step guide on the first order (iced coffee: one layer + ice)
+    click('btnStartPlay');
+    check(el('btnShop').hidden && el('btnEndless').hidden, 'day 1 HUD hides shop and race');
+    const guide = () => el('pourGuide').textContent;
+    cup.layers = [{ liquid: 'coffee', amount: 0.92 }];
+    updateChecklistAndHints(); updateServeButton();
+    check(guide().includes('Rót thêm') && el('btnServe').classList.contains('locked')
+      && !el('orderChecklist').firstElementChild.classList.contains('done'), 'under 95% asks to top up, no tick');
+    cup.layers = [{ liquid: 'coffee', amount: 0.97 }];
+    updateChecklistAndHints();
+    check(guide().includes('Đá viên'), 'full cup moves on to ice');
+    for (let i = 0; i < order.ice; i++) addTopping('ice');
+    updateChecklistAndHints();
+    check(guide().includes('GIAO LY'), 'complete cup points to serve');
+
+    // Out of stock: point at the refusal button; a riddle never names the missing ingredients
+    resetCurrentCup();
+    const stock = structuredClone(profile.liquidBatches.coffee);
+    profile.liquidBatches.coffee = [];
+    updateServeButton(); updateChecklistAndHints();
+    check(guide().includes('Hết hàng') && guide().includes('Cà phê') && el('tutActionTag').textContent.includes('HẾT HÀNG')
+      && el('btnTrash').offsetParent === null, 'missing stock names it and points to Hết hàng');
+    order.isMystery = true; order.mysteryRevealed = false;
+    updateServeButton(); updateChecklistAndHints();
+    check(!guide().includes('Cà phê') && el('orderChecklist').querySelector('.hint-reveal-btn').disabled,
+      'riddle hides missing names and locks the paid hint');
+    order.isMystery = false;
+    profile.liquidBatches.coffee = stock;
+
+    // Second order (two layers): after a short first layer the guide asks for the second liquid, not serve
+    dayState.index = 1;
+    loadNextCustomer();
+    check(order.layers.length === 2 && orderNewsLine().includes('Mới!'), 'first layered order shows a new note');
+    cup.layers = [{ liquid: order.layers[0].liquid, amount: order.layers[0].amount - 0.08 }];
+    updateChecklistAndHints();
+    check(guide().includes(LIQUIDS[order.layers[1].liquid].short) && !guide().includes('GIAO LY'), 'second layer guided after a short first one');
+    cup.layers = structuredClone(order.layers);
+    for (let i = 0; i < order.ice; i++) addTopping('ice');
+    order.toppings.forEach(t => addTopping(t));
+    serveDrink();
+    check(profile.tutorials.layer === true, 'serving marks the layered note as learned');
+    showStartScreen();
+
+    // Unlock glow from the opening day until first use
+    profile.day = 2; profile.tutorials.u_shop = false;
+    click('btnStartPlay');
+    check(el('btnShop').classList.contains('just-unlocked'), 'new shop glows');
+    click('btnShop');
+    check(!el('btnShop').classList.contains('just-unlocked') && profile.tutorials.u_shop === true, 'glow clears after use');
+    closeAllModals();
+    showStartScreen();
+
+    // Old saves skip tutorials and glows they are past; a day-2 save keeps them
+    const vet = SaveManager.migrateAndSanitize({ day: 12 }).tutorials;
+    const fresh = SaveManager.migrateAndSanitize({ day: 2 }).tutorials;
+    check(vet.layer && vet.custom && vet.u_shop && vet.u_challenges, 'veteran save skips onboarding');
+    check(!fresh.layer && !fresh.u_shop && !fresh.u_endless, 'day 2 save keeps onboarding');
+
+    // One-tap restock; marketing hidden until the cheapest pack is affordable
+    profile.needsRestock = true; profile.coins = 44;
+    openRestockModal(2);
+    check(!!el('btnQuickRestock') && !el('restockList').querySelector('.mkt-card'), 'quick restock, no marketing at 44 coins');
+    const before = profile.coins;
+    el('btnQuickRestock').click();
+    check(profile.coins < before && pendingRestockCost === before - profile.coins, 'quick restock spends from the wallet');
+    profile.coins = 500;
+    openRestockModal(2);
+    check(el('restockList').querySelectorAll('.mkt-card').length === MARKETING_PACKS.length, 'marketing shown when affordable');
+    closeAllModals();
+    showStartScreen();
+  }
+
   async function testJourney() {
     showStartScreen();
     profile=SaveManager.reset();
@@ -450,7 +749,7 @@ async function browserTests() {
     const earned=profile.baristaXp;
     const balance=profile.coins;
     for (const q of dayState.quests) q.claimed=true;
-    const rent=getCurrentBranch().rent;
+    const rent=getDailyRent(dayState.day);
     finishDay();
     check(profile.baristaXp===earned+60 && profile.coins===balance-rent,'one stamp pays base XP without coins');
     check(saved().journey.stamps===4 && saved().journey.active===null &&
@@ -688,6 +987,17 @@ async function browserTests() {
       const next = () => BaristaGoals.getNextGoal(profile, BARISTA_DATA);
       check(next().text.includes('/50'), 'recommend soulmate');
       for (const c of CUSTOMERS) profile.hearts[c.id] = 50;
+      // ft-goals: a playable soulmate story outranks grinding XP.
+      const g5 = next();
+      check(g5.id === 'tale_start' && g5.ready && !!tales.catalog[g5.action.custId], 'stage 5 goal offers a soulmate story');
+      runGoalAction(g5.action);
+      check(active('journalModal') && el('journalContent').textContent.includes(tales.catalog[g5.action.custId].title), 'story goal opens that story');
+      closeAllModals();
+      for (const id of Object.keys(tales.catalog)) profile.tales.records[id] = { chapter: 3, style: 0, guest: id === 'cat' ? 'bear' : 'cat', shifts: 0, progress: 0, from: 0 };
+      profile.tales.active = null;
+      for (const k of Object.keys(workshop.series)) profile.workshop[k].done = workshop.series[k].rounds.map(r => r.id);
+      const projBackup = JSON.stringify(profile.projects);
+      for (const it of Object.values(profile.projects.items)) it.stage = 3;
       check(next().id === 'barista_lv','recommend XP');
       runGoalAction(next().action);
       check(active('questsModal') && el('baristaXpCard').style.display !== 'none','goal opens XP panel');
@@ -700,7 +1010,12 @@ async function browserTests() {
           'XP milestone ' + level);
       }
       profile.baristaXp = 76199;
-      check(next().id === 'complete','only complete after level 50');
+      check(next().id === 'complete','only complete after level 50 with stage 5 finished');
+      profile.projects = JSON.parse(projBackup);
+      for (const it of Object.values(profile.projects.items)) it.stage = 0;
+      check(next().id === 'project' && next().action.tab === 'projects', 'after level 50 the goal keeps guiding to 5D projects');
+      profile.workshop.garden.done = [];
+      check(next().id === 'workshop' && next().ready, 'unfinished theme shift is offered as a ready goal');
       el('result').textContent = issues.length ? 'FAIL ' + issues.join(' | ') : 'PASS retention boundaries ' + checks.length;
       return;
     }
@@ -1191,12 +1506,35 @@ async function browserTests() {
       check(saved().career.index === 1, '95 percent accepted');
       await phaseTwo();
       await phaseThree();
-      if (!window.probeRetention) { await testJourney(); await testTales(); await testWorkshop(); }
+      if (!window.probeRetention) { await testJourney(); await testTales(); await testWorkshop(); await testOnboarding(); }
       if (el('result').textContent === 'WAIT') el('result').textContent = 'PASS '+checks.length+' '+checks.join(', ');
       return;
     }
+    {
+      const [ew, eh] = window.expectedViewport.split(/[,x]/).map(Number);
+      const phoneView = ew < 500;
+      check(innerWidth === ew && innerHeight === eh && matchMedia('(hover: hover) and (pointer: fine)').matches === !phoneView,
+        'viewport ' + ew + 'x' + eh + (phoneView ? ' touch' : ' mouse'));
+      // The 430px design frame must fit the screen width exactly on phones (no side overflow).
+      if (phoneView) check(Math.abs(el('gameFrame').getBoundingClientRect().width - ew) < 1.5 && document.documentElement.scrollWidth <= ew, 'frame fills phone width');
+    }
     check(dayState.queue.length === 4 && order.recipe.id === 'iced_coffee', 'first day');
     check(['gradTrophy','projectShowcase','workshopShowcase','dayWorkshop','dayGraduation'].every(gone), 'Lv.1 hides late-game counter items');
+    {
+      // ft-motion: auto -> reduced -> full -> auto; reduced mode spawns no particles.
+      const html = document.documentElement, fx = particles.length;
+      click('btnToggleMotion');
+      check(profile.settings.reducedMotion === true && html.classList.contains('reduced-motion') && el('btnToggleMotion').textContent.includes('Giảm'), 'reduced motion on');
+      spawnSparkles(100, 100, '#fff', 12);
+      check(particles.length === fx, 'reduced motion spawns no particles');
+      click('btnToggleMotion');
+      check(profile.settings.reducedMotion === false && !html.classList.contains('reduced-motion'), 'full motion');
+      spawnSparkles(100, 100, '#fff', 4);
+      check(particles.length === fx + 4, 'full motion spawns particles');
+      particles.length = fx;
+      click('btnToggleMotion');
+      check(profile.settings.reducedMotion === 'auto' && el('btnToggleMotion').textContent.includes('Tự động'), 'motion back to auto');
+    }
     const original = JSON.stringify(saved().career.queue.map(o => [o.recipe.id, o.customerId, o.price, o.layers]));
     const dispenser = document.querySelector('.liquid-btn[data-liquid="coffee"]');
     dispenser.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1}));

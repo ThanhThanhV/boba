@@ -50,3 +50,10 @@ foreach ($probe in '0','1') {
 ```
 
 Chưa đo trên thiết bị cảm ứng thật, cloud thật hoặc người chơi thật. Cần đo cho cả 5 chủ đề: số người bắt đầu, số ca đạt, số lần thử lại, thời gian mỗi ca và tỷ lệ quay lại Sự nghiệp.
+
+## Cập nhật đợt tính năng GĐ5 (2026-12-30)
+- **Bàn thử vị:** mỗi đề có đúng hai tiêu chí thật so với món gốc: một topping món gốc chưa có, cộng một thay đổi về lắc hoặc số muỗng đá. Ba lựa chọn gồm đáp án đúng, một phương án sai topping và một phương án sai thay đổi thứ hai. Giữ nguyên mã vòng nên hồ sơ cũ không mất tiến độ.
+- **Trang công thức ký tên:** xong 4/4 Bàn thử vị thì Sổ hiện 4 biến thể đã duyệt và chữ ký của người chơi (mặc định "Chủ quán Boba Paws", tối đa 20 ký tự, lưu ở `workshop.labSign`, chỉ là chữ thường, bỏ ký tự điều khiển và `<>"&`).
+- **Lễ hội bạn bè:** mỗi đề dùng cả cặp khách. Bạn thứ nhất chọn món, bạn thứ hai chọn bánh, gợi ý ghi rõ từng người muốn gì. Bạn thứ hai đứng cạnh quầy trong lúc pha.
+- **Phần thưởng Lễ hội:** xong 4/4 thì Sổ có ảnh nhóm 6 khách quen, và quán treo dây cờ lễ hội (bật/tắt cùng kỷ vật 🎪).
+- Thanh mục tiêu đưa ca chủ đề đã mở mà chưa xong lên trước việc cày Thử thách, Studio và huy hiệu.

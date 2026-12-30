@@ -76,6 +76,7 @@ test('all story states coexist with pending restock and 5A across local, cloud a
     night:{done:['moon','sky'],show:false},
     lab:{done:['velvet','ruby'],show:false},
     pace:'speed',
+    labSign:'Bé Na',
     metrics:{starts:4,clears:3,retries:1,aborts:0}
   });
   Object.assign(p.tales,{active:'bear',pinned:true,lastDay:51,equipped:'cat',records:{
@@ -253,7 +254,9 @@ test('v8 migration preserves every populated legacy field and original bytes', a
   assert.equal(p.schemaVersion, 9);
   assert.equal(p.career, null);
   for (const [field,val] of Object.entries(old)) {
-    if (field !== 'schemaVersion') assert.deepEqual(JSON.parse(JSON.stringify(p[field])), JSON.parse(JSON.stringify(val)));
+    // Settings added later (reducedMotion) get their default; everything the player had stays.
+    const expected = field === 'settings' ? {...val, reducedMotion:'auto'} : val;
+    if (field !== 'schemaVersion') assert.deepEqual(JSON.parse(JSON.stringify(p[field])), JSON.parse(JSON.stringify(expected)));
   }
   db.save(p);
   assert.equal(store[key+'_pre_v9'], raw);
@@ -377,8 +380,8 @@ test('5D projects and 5E graduation round trip through local, cloud and BP3', as
   const store = {}, db = manager(store, data), p = await db.init();
   p.day = 320;
   p.baristaXp = 76199;
-  p.projects.items.terrace = {stage:3, tints:['warm','rose'], tint:'rose', show:true};
-  p.projects.items.photo_corner = {stage:1, tints:['cream'], tint:'cream', show:false};
+  p.projects.items.terrace = {stage:3, tints:['warm','rose'], tint:'rose', show:true, builtAtDays:301};
+  p.projects.items.photo_corner = {stage:1, tints:['cream'], tint:'cream', show:false, builtAtDays:0};
   Object.assign(p.graduation, {graduated:true, graduatedDay:300, celebrated:true, showTrophy:false,
     sigDrinkId:'matcha_latte', partnerId:'bear', postShifts:19, lastPostDay:319});
   db.save(p, true);
@@ -435,4 +438,13 @@ test('equipped skin must be owned, otherwise falls back to classic', () => {
   assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic','cat_ears'], equippedSkin:'cat_ears'}).equippedSkin, 'cat_ears');
   assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic'], equippedSkin:'royal_crown'}).equippedSkin, 'classic');
   assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic'], equippedSkin:'__nope__'}).equippedSkin, 'classic');
+});
+
+test('reducedMotion setting: auto by default, keeps true/false, repairs anything else', () => {
+  const db = manager();
+  const base = db.createDefaultState();
+  assert.equal(base.settings.reducedMotion, 'auto');
+  for (const [input, out] of [[true,true],[false,false],['auto','auto'],['yes','auto'],[1,'auto'],[undefined,'auto']]) {
+    assert.equal(db.migrateAndSanitize({...base, settings:{sound:true, music:true, reducedMotion:input}}).settings.reducedMotion, out, String(input));
+  }
 });

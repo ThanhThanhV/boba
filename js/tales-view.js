@@ -81,10 +81,14 @@ window.TalesView = (() => {
   }
   function counter(p,el) {
     const id=p.tales.equipped, r=p.tales.records[id];
+    // Chapter 3 cloth is a separate background layer so it never pushes the counter badges around.
+    const cloth=document.getElementById('taleCloth');
     el.hidden=!r?.chapter;
+    if(cloth) cloth.hidden=el.hidden||r.chapter!==3;
     if(el.hidden){el.replaceChildren();return;}
     const t=T.catalog[id];
     el.style.setProperty('--dye',t.colors[r.style]);
+    if(cloth) cloth.style.setProperty('--dye',t.colors[r.style]);
     el.dataset.stage=r.chapter;
     el.title=t.title+' · '+t.styles[r.style];
     const rec=window.BARISTA_DATA.CHARACTER_RECIPES.find(x=>x.ownerCustId===id);

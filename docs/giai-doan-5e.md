@@ -24,8 +24,8 @@ $env:PROBE_RETENTION='0'
 foreach ($size in '390,844','320,568','1366,768') { $env:VIEWPORT=$size; node docs/browser-test.cjs }
 $env:PROBE_RETENTION='1'; node docs/browser-test.cjs
 ```
-- 81/81 test Node đạt. Audit đạt 60.000 ngày, 355.018 đơn, 2.400 tổ hợp, 960 ngân sách dự báo và 21 thưởng Đua.
-- Chrome đạt 624 kiểm tra ở mỗi kích thước 390×844, 320×568, 1366×768; lượt biên đạt 166 kiểm tra.
+- 89/89 test Node đạt (đợt tính năng GĐ5, 2026-12-30). Audit đạt 60.000 ngày, 355.018 đơn, 2.400 tổ hợp, 960 ngân sách dự báo và 21 thưởng Đua; `economy` và `journey-balance` không đổi so với trước đợt.
+- Chrome đạt 699 kiểm tra ở mỗi kích thước 390×844, 320×568, 1366×768; lượt biên đạt 175 kiểm tra.
 - `graduation-test.cjs` phủ thẻ ở Lv.46–50, danh sách Món Đại Diện gồm mọi món đã mở (cơ bản, Signature, Bạn thân, 3 tầng), ca tốt nghiệp không tính vào `postShifts`, `clean()` về 0 khi chưa tốt nghiệp và lời chúc mừng chỉ hiện một lần (`celebrated`).
 - Trình duyệt kiểm tra Cúp LV.50 ẩn thật ở Lv.1 và bật/tắt được ở Lv.50.
 
@@ -33,6 +33,9 @@ $env:PROBE_RETENTION='1'; node docs/browser-test.cjs
 - Ca đang chơi lúc lên Lv.50 là ca tốt nghiệp, không tính vào `postShifts`. Hồ sơ cũ đã ở Lv.50 khi tải hoặc nhập mã thì ca kế tiếp được tính.
 - Lời chúc mừng hiện một lần cho mỗi hồ sơ, kể cả hồ sơ cũ ở Lv.50 khi tải game, nhập mã BP3 hoặc vào thẳng màn nhập kho.
 
-## Chưa làm
-- Chưa có bảng hiệu Lv.50 riêng; nút "Cúp & Bảng hiệu" chỉ bật/tắt `#gradTrophy`.
-- Món Đại Diện và Khách Đồng Hành chỉ hiện trên bằng, chưa xuất hiện trong ca.
+## Sau Lv.50: Khách Đồng Hành ghé quán
+- Mỗi ca Sự nghiệp sau tốt nghiệp có đúng một lượt **🐾 Khách Đồng Hành** đã chọn ghé quán, gọi **🏆 Món Đại Diện** nếu kho đủ pha (thiếu nguyên liệu thì khách vẫn tới với món thường). Lượt này không thay đơn VIP, ẩn ý, phê bình, thiệp mời/bảo hiểm bưu thiếp và không bao giờ là khách đầu ca.
+- Khách có lời thoại riêng theo nhân vật, kiên nhẫn ×1,15. Giao Món Đại Diện đạt 3⭐ được +6 🪙, Khách Đồng Hành đạt từ 2⭐ được +5 🪙 (tối đa +11 🪙/ca), không cộng XP hay tim.
+- Chọn chỗ trong hàng chờ không dùng số ngẫu nhiên, nên hồ sơ chưa tốt nghiệp và kết quả audit không đổi.
+- **Bảng hiệu Lv.50** treo trên quầy pha (tên món đại diện), bật/tắt cùng nút "Cúp & Bảng hiệu Lv.50".
+- Từ Lv.45, thanh mục tiêu chỉ rõ mốc 5E kế tiếp (Lv.46 Sổ tổng kết, Lv.47 Món đại diện, Lv.48 Khách đồng hành, Lv.50 Lễ tốt nghiệp) và mở tab Hành trình.

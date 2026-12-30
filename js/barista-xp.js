@@ -68,7 +68,10 @@ window.BaristaXP = (() => {
     { level: 35, text: 'Lv.35 · Ca chủ đề Bàn thử vị 🧪' },
     { level: 40, text: 'Lv.40 · Ca chủ đề Lễ hội bạn bè 🎉' },
     { level: 45, text: 'Lv.45: Huyền Thoại Boba 👑 · Tuần lễ Barista' },
-    { level: 50, text: 'Lv.50: Đạt đỉnh cao Barista tối thượng 🏆' }
+    { level: 46, text: 'Lv.46 · Sổ Tổng Kết Hành Trình 📖' },
+    { level: 47, text: 'Lv.47 · Chọn Món Đại Diện Quán 🧋' },
+    { level: 48, text: 'Lv.48 · Chọn Khách Đồng Hành Danh Dự 🐾' },
+    { level: 50, text: 'Lv.50 · Lễ Tốt Nghiệp & Cúp Huyền Thoại 🏆' }
   ];
 
   function nextMilestone(level) {

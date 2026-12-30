@@ -50,7 +50,8 @@ window.SaveManager = (() => {
       giftedCustDay: 0,
       giftedCustIds: [],
       machineDurability: 100,
-      tutorials: { restock: false, outOfStock: false, rushDay: false },
+      tutorials: { restock: false, outOfStock: false, rushDay: false, layer: false, shake: false, topping: false, custom: false, favorite: false,
+        u_shop: false, u_practice: false, u_journal: false, u_endless: false, u_challenges: false },
       equip: { nozzle: 0, espresso_lvl: 0, speaker: 0, fridge: 0, helper: 0 },
       decors: [],
       ownedSkins: ['classic'],
@@ -69,7 +70,7 @@ window.SaveManager = (() => {
       decorStudio: window.BaristaDecorStudio ? window.BaristaDecorStudio.clean() : { owned: [], equipped: { wall:'default', window:'default', lights:'default', counter:'default', shelf:'default', mascot:'default' } },
       challenges: window.BaristaChallenges ? window.BaristaChallenges.clean() : { stars: {}, claimed1: [], claimed3: [] },
       bestEndless: 0,
-      settings: { sound: true, music: true }
+      settings: { sound: true, music: true, reducedMotion: 'auto' }
     };
   }
 
@@ -208,7 +209,16 @@ window.SaveManager = (() => {
       tutorials: {
         restock: !!rawTutorials.restock,
         outOfStock: !!rawTutorials.outOfStock,
-        rushDay: !!rawTutorials.rushDay
+        rushDay: !!rawTutorials.rushDay,
+        // First-encounter hand tutorials. Saves from before they existed and already past Day 2 skip them.
+        layer: typeof rawTutorials.layer === 'boolean' ? rawTutorials.layer : clampInt(raw.day, 1, 9999, 1) > 2,
+        shake: typeof rawTutorials.shake === 'boolean' ? rawTutorials.shake : clampInt(raw.day, 1, 9999, 1) > 2,
+        topping: typeof rawTutorials.topping === 'boolean' ? rawTutorials.topping : clampInt(raw.day, 1, 9999, 1) > 2,
+        custom: typeof rawTutorials.custom === 'boolean' ? rawTutorials.custom : clampInt(raw.day, 1, 9999, 1) > 2,
+        favorite: typeof rawTutorials.favorite === 'boolean' ? rawTutorials.favorite : clampInt(raw.day, 1, 9999, 1) > 2,
+        // "Just unlocked" glow on newly opened modes; older saves past the opening day count as seen.
+        ...Object.fromEntries(Object.entries({ shop: 2, practice: 2, journal: 2, endless: 3, challenges: 4 }).map(([k, d]) =>
+          ['u_' + k, typeof rawTutorials['u_' + k] === 'boolean' ? rawTutorials['u_' + k] : clampInt(raw.day, 1, 9999, 1) > d]))
       },
       equip: {
         nozzle: clampInt(rawEq.nozzle, 0, 5, 0),
@@ -243,7 +253,8 @@ window.SaveManager = (() => {
       bestEndless: clampInt(raw.bestEndless, 0, 99999, 0),
       settings: {
         sound: typeof rawSettings.sound === 'boolean' ? rawSettings.sound : true,
-        music: typeof rawSettings.music === 'boolean' ? rawSettings.music : true
+        music: typeof rawSettings.music === 'boolean' ? rawSettings.music : true,
+        reducedMotion: typeof rawSettings.reducedMotion === 'boolean' ? rawSettings.reducedMotion : 'auto'
       }
     };
   }

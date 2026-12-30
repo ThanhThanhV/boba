@@ -84,7 +84,7 @@ window.JournalView = (() => {
         <div>Doanh thu + boa<b>${fmt(sum('sales')+sum('tips'))} xu</b></div>
         <div>Thưởng khác<b>${fmt(sum('other')+sum('bonus'))} xu</b></div>
         <div>Chi phí ca<b>${fmt(sum('cost'))} xu</b></div>
-        <div>Lãi ròng<b>${signed(total)} xu</b></div>
+        <div${total < 0 ? ' class="loss"' : ''}>Lãi ròng<b>${signed(total)} xu</b></div>
         <div>Đã bán / Bỏ đi<b>${sold} ly / ${sum('lost')} khách</b></div>
         <div>Điểm trung bình<b>${sold?(sum('stars')/sold).toFixed(2)+' ⭐':'—'}</b></div>
       </section>
@@ -148,7 +148,7 @@ window.JournalView = (() => {
     const content = document.getElementById('journalContent');
     content.innerHTML = tab==='week' ? week(profile,shift) : tab==='stats' ? stats(profile,range)+window.JourneyView.stats(profile.journey)+renderStage5Metrics(profile)
       : tab==='workshop' ? window.BaristaWorkshop.render(profile)
-      : tab==='projects' ? (window.BaristaProjects ? window.BaristaProjects.render(profile, extra.armedProject || '') : '')
+      : tab==='projects' ? (window.BaristaProjects ? window.BaristaProjects.render(profile, extra.armedProject || '', extra.projectPreview || null) : '')
       : tab==='tales' ? window.TalesView.list(profile)
       : tab==='journey' ? (window.BaristaGraduation ? window.BaristaGraduation.render(profile, unlockedRecipes) : '') + window.JourneyView.album(profile)
       : tab==='badges' ? badges(profile) : tab==='cards' ? cards(profile, unlockedRecipes) : themes(profile);

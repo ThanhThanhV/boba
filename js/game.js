@@ -14,6 +14,7 @@
   const graduation = window.BaristaGraduation;
   let privateOrder = null;
   let armedProjectKey = '';
+  let projectPreview = null; // {id, stage, tint}: temporary 5D look, never saved
   const tripView = window.JourneyView;
   const friendship = window.BaristaFriendship;
   const baristaXp = window.BaristaXP;
@@ -31,6 +32,23 @@
      1. PERSISTENT PROFILE (Managed by window.SaveManager)
      ========================================================================== */
   let profile = window.SaveManager.createDefaultState();
+  // Reduced motion: 'auto' follows the OS (prefers-reduced-motion), true/false is the player's choice.
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let motionCalm = false;
+  function isReducedMotion() {
+    const v = profile.settings?.reducedMotion;
+    return v === true || (v !== false && !!motionQuery?.matches);
+  }
+  function applyMotionPreference() {
+    motionCalm = isReducedMotion();
+    document.documentElement.classList.toggle('reduced-motion', motionCalm);
+    const btn = document.getElementById('btnToggleMotion');
+    if (btn) {
+      const v = profile.settings?.reducedMotion;
+      btn.textContent = v === true ? '🌿 Hiệu ứng: Giảm' : v === false ? '✨ Hiệu ứng: Đầy đủ'
+        : `⚙️ Hiệu ứng: Tự động (${motionCalm ? 'giảm' : 'đầy đủ'})`;
+    }
+  }
 
   function saveProfile(immediateCloud = false) {
     if (!ready) return;
@@ -248,8 +266,14 @@
     if (!btn) return;
     const qs = (gameMode === 'career' && dayState && dayState.quests) ? dayState.quests : [];
     const shiftClaim = qs.some((q) => !q.claimed && q.progress >= q.target);
-    const dailyClaim = dailyMeta ? dailyMeta.hasPendingClaims(profile.dailyMeta, todayIsoDate()) : false;
+    // Day 1 is for learning to pour: the real-day check-in waits (still claimable) instead of a red dot
+    // that pulls a brand-new player away from the first customer.
+    const dailyClaim = dailyMeta && profile.day > 1 ? dailyMeta.hasPendingClaims(profile.dailyMeta, todayIsoDate()) : false;
     btn.classList.toggle('has-claim', shiftClaim || dailyClaim);
+    btn.dataset.claimTab = shiftClaim ? 'shift' : dailyClaim ? 'daily' : '';
+    document.querySelectorAll('.shop-tab[data-quest-tab]').forEach((t) => {
+      t.classList.toggle('has-claim', (t.dataset.questTab === 'shift' && shiftClaim) || (t.dataset.questTab === 'daily' && dailyClaim));
+    });
   }
 
   function updateRealDailyProgress(type, amount = 1) {
@@ -542,6 +566,9 @@
     return gameMode === 'career';
   }
 
+  const MECHANIC_TUTORIAL_KEYS = ['layer', 'shake', 'topping', 'custom', 'favorite'];
+  const UNLOCK_GATE_DAYS = { shop: 2, practice: 2, journal: 2, endless: 3, challenges: 4 };
+
   function ensureInventoryMaps() {
     if (!profile.liquidBatches || typeof profile.liquidBatches !== 'object') profile.liquidBatches = {};
     if (!profile.toppingStock || typeof profile.toppingStock !== 'object') {
@@ -553,6 +580,12 @@
     if (!profile.tutorials || typeof profile.tutorials !== 'object') {
       profile.tutorials = { restock: false, outOfStock: false, rushDay: false };
     }
+    MECHANIC_TUTORIAL_KEYS.forEach((k) => {
+      if (typeof profile.tutorials[k] !== 'boolean') profile.tutorials[k] = profile.day > 2;
+    });
+    Object.entries(UNLOCK_GATE_DAYS).forEach(([k, d]) => {
+      if (typeof profile.tutorials['u_' + k] !== 'boolean') profile.tutorials['u_' + k] = profile.day > d;
+    });
   }
 
   function getSnackStock(snackId) {
@@ -622,6 +655,7 @@
     if (chips.length > 0) {
       bar.innerHTML = chips.join('');
       bar.style.display = 'flex';
+      placeDayBuffBar();
     } else {
       bar.style.display = 'none';
     }
@@ -655,6 +689,11 @@
   }
 
   function renderSnackTrayBar() {
+    renderSnackTrayButtons();
+    placeGradSignboard(); // the tray height decides where the Lv.50 board fits
+  }
+
+  function renderSnackTrayButtons() {
     const bar = document.getElementById('snackTrayBar');
     if (!bar) return;
     const tasting = gameMode==='practice' && !!privateOrder?.snack;
@@ -684,6 +723,7 @@
       btn.onclick = () => addSnackToCup(id);
       bar.appendChild(btn);
     });
+    [...bar.children].forEach((b, i) => { if (KEY_SNACKS[i]) b.dataset.kbd = KEY_SNACKS[i]; });
     bar.style.display = bar.children.length > 0 ? 'flex' : 'none';
   }
 
@@ -775,7 +815,66 @@
     return true;
   }
 
-  function processEndOfDayExpiry() {
+  // Opening week: the first two career days charge no rent, so a shaky first shift never ends in the red.
+  const OPENING_GRACE_DAYS = 2;
+  function getDailyRent(dayNum) {
+    return dayNum <= OPENING_GRACE_DAYS ? 0 : getCurrentBranch().rent;
+  }
+
+  // Progressive unlocks: a brand-new player starts with only the shop floor. Side modes open one by one
+  // on the day the player reaches, so the title screen and HUD grow with them instead of all at once.
+  // Saves already past a gate, or that have used a mode before, see everything as before.
+  const FEATURE_GATES = [
+    { key: 'shop', day: UNLOCK_GATE_DAYS.shop, icon: '🏪', name: 'Cửa hàng', desc: 'mua vị mới, thiết bị và trang trí' },
+    { key: 'practice', day: UNLOCK_GATE_DAYS.practice, icon: '🧋', name: 'Luyện pha', desc: 'tập pha thoải mái, không tốn nguyên liệu' },
+    { key: 'journal', day: UNLOCK_GATE_DAYS.journal, icon: '📔', name: 'Sổ quán', desc: 'sự kiện tuần và bộ sưu tập' },
+    { key: 'endless', day: UNLOCK_GATE_DAYS.endless, icon: '⚡', name: 'Đua Điểm', desc: '3 mạng, phá kỷ lục, kiếm thêm xu' },
+    { key: 'challenges', day: UNLOCK_GATE_DAYS.challenges, icon: '🏆', name: 'Thử Thách 30 Màn', desc: 'màn chơi có sao và quà lần đầu' }
+  ];
+  // A mode glows on the HUD/title from the day it opens until the player first uses it (saved, so a reload
+  // or a restored save keeps the hint).
+  const isFreshUnlock = (key) => !profile.tutorials?.['u_' + key];
+  function isFeatureOpen(key) {
+    const gate = FEATURE_GATES.find((g) => g.key === key);
+    if (!gate || profile.day >= gate.day) return true;
+    if (key === 'endless' && profile.bestEndless > 0) return true;
+    if (key === 'challenges' && challenges && challenges.totalStars(profile.challenges) > 0) return true;
+    return false;
+  }
+  const FEATURE_BUTTONS = {
+    shop: ['btnShop'], practice: ['btnPractice'], journal: ['btnStartJournal', 'btnQuestJournal'],
+    endless: ['btnStartEndless', 'btnEndless'], challenges: ['btnStartChallenges']
+  };
+  function applyFeatureGates() {
+    for (const [key, ids] of Object.entries(FEATURE_BUTTONS)) {
+      const open = isFeatureOpen(key);
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        // The HUD race button doubles as the exit button in practice, challenge and race modes.
+        el.hidden = !(open || (id === 'btnEndless' && gameMode !== 'career'));
+        el.classList.toggle('just-unlocked', open && isFreshUnlock(key));
+      });
+    }
+    // With some modes still locked the title's 2-column row can hold an odd number of buttons:
+    // let the last one span the row instead of leaving a gap beside it.
+    const visible = [...document.querySelectorAll('.start-sub-row > button')].filter((b) => !b.hidden);
+    visible.forEach((b, i) => { b.style.gridColumn = (visible.length % 2 && i === visible.length - 1) ? '1 / -1' : ''; });
+    const teaser = document.getElementById('startLocked');
+    if (teaser) {
+      const locked = FEATURE_GATES.filter((g) => !isFeatureOpen(g.key));
+      teaser.hidden = locked.length === 0;
+      teaser.innerHTML = '🔒 Sắp mở: ' + locked.map((g) => `<span class="nowrap">${g.icon} ${g.name} (Ngày ${g.day})</span>`).join(' · ');
+    }
+  }
+  function markUnlockSeen(key) {
+    if (!isFeatureOpen(key) || !isFreshUnlock(key)) return;
+    // Saved with the next regular save (practice and races must not write the save on their own).
+    profile.tutorials['u_' + key] = true;
+    applyFeatureGates();
+  }
+
+  function processEndOfDayExpiry(keepToppings = false) {
     ensureInventoryMaps();
     let expiredLiquidCups = 0;
     const expiredLiquidDetails = [];
@@ -804,7 +903,7 @@
     const keepOvernight = [0, 0, 0, 1, 2, 3][fridgeLv] || 0;
     CUSTOM_TOPPING_IDS.forEach((tId) => {
       const left = getToppingStock(tId);
-      if (left > keepOvernight) {
+      if (!keepToppings && left > keepOvernight) {
         expiredToppingCount += (left - keepOvernight);
         profile.toppingStock[tId] = keepOvernight;
       }
@@ -905,9 +1004,12 @@
       const count = getToppingStock(id);
       const isEmpty = count <= 0;
       const isLow = count === 1;
+      // Toppings are never locked, so an empty bin is only an alarm when the current order asks for it.
+      // Otherwise it reads as a calm "0" and new players don't think the shop is already broken.
+      const neededNow = !!order && !order.serving && order.toppings.includes(id);
       if (tag) {
-        tag.textContent = isEmpty ? 'HẾT' : `×${count}`;
-        tag.className = 'stock-tag' + (isEmpty ? ' empty' : isLow ? ' low' : '');
+        tag.textContent = isEmpty ? (neededNow ? 'HẾT' : '0') : `×${count}`;
+        tag.className = 'stock-tag' + (isEmpty ? (neededNow ? ' empty' : ' idle') : isLow ? ' low' : '');
       }
       btn.classList.toggle('out-of-stock', isEmpty);
     });
@@ -918,27 +1020,21 @@
     const tip = document.getElementById('oosTip');
     if (!btn || !tip) return;
 
+    refreshDispenserStockBadges();
     const missing = getMissingIngredientsForOrder();
     const show = isInventoryActive() && !!order && !order.serving && missing.length > 0;
     btn.style.display = show ? 'flex' : 'none';
 
-    if (show) {
-      ensureInventoryMaps();
-      if (!profile.tutorials.outOfStock) {
-        tip.textContent = `💡 Không đủ ${missing.join(', ')} giữa ca! Không thể nhập lúc đang bán — bấm "😔 Hết hàng" để từ chối khách, sáng mai nhớ nhập đủ nhé!`;
-      } else {
-        tip.textContent = `⚠️ Kho không đủ: ${missing.join(', ')}!`;
-      }
-      tip.style.display = 'block';
-    } else {
-      tip.style.display = 'none';
-    }
+    tip.style.display = 'none';
+    document.querySelector('.side-controls')?.classList.toggle('oos', show);
+    if (show) ensureInventoryMaps();
   }
 
   function refuseOutOfStockOrder() {
     if (!order || order.serving || !dayState?.active || !getMissingIngredientsForOrder().length) return;
     stopPouring();
     order.serving = true;
+    document.getElementById('tutPointer').style.display = 'none';
     ensureInventoryMaps();
     profile.tutorials.outOfStock = true;
     updateServeButton();
@@ -1064,7 +1160,7 @@
     slider.max = Math.min(profile.coins, planStock(forecastPreview, Infinity).spent);
     slider.value = slider.max;
     document.getElementById('forecastRange').textContent =
-      `Khoảng ${min === max ? min : min + '–' + max} khách • Ví ${profile.coins} xu. Ước tính theo thực đơn, thời tiết và quảng bá.`;
+      `Khoảng ${min === max ? min : min + '–' + max} khách • Ví ${profile.coins} 🪙. Ước tính theo thực đơn, thời tiết và quảng bá.`;
     renderPlan();
     closeAllModals();
     document.getElementById('planItems').scrollTop = 0;
@@ -1074,23 +1170,23 @@
   function renderPlan() {
     if (!forecastPreview) return;
     const budget = Number(document.getElementById('stockBudget').value);
-    document.getElementById('stockLimit').textContent = budget + ' xu';
+    document.getElementById('stockLimit').textContent = budget + ' 🪙';
     const plan = planStock(forecastPreview, budget);
-    const fmt = n => Number(n.toFixed(2)).toLocaleString('vi-VN');
+    const fmt = n => String(Number(n.toFixed(1)));
     document.getElementById('planItems').innerHTML = plan.rows.map(row => {
       const { item, stock, low, high, buy, cost } = row;
       const need = stock + buy + 1e-8 < high;
       return `<div class="plan-grid"><span>${item.icon} ${item.short || item.name}${need ? '<small>Có thể thiếu</small>' : ''}</span>
         <span>${fmt(stock)}</span><span>${low === high ? fmt(low) : fmt(low)+'–'+fmt(high)}</span>
-        <strong>${buy ? '+' + fmt(buy) + '<small>' + cost + ' xu</small>' : '—'}</strong></div>`;
+        <strong>${buy ? '+' + fmt(buy) + '<small>' + cost + ' 🪙</small>' : '—'}</strong></div>`;
     }).join('');
     document.getElementById('planNote').textContent =
       'Nước tính theo ly, topping theo phần. Mua theo gói. Bánh nhập riêng. Nhu cầu thực tế có thể khác.';
     const button = document.getElementById('btnBuyPlan');
     button.disabled = !plan.spent;
-    button.textContent = plan.spent ? `Nhập nhanh • ${plan.spent} xu` : 'Chưa có gói phù hợp';
+    button.textContent = plan.spent ? `Nhập nhanh • ${plan.spent} 🪙` : 'Chưa có gói phù hợp';
     document.getElementById('planTotal').textContent = plan.spent
-      ? `Còn lại ${profile.coins - plan.spent} xu sau khi nhập`
+      ? `Còn lại ${profile.coins - plan.spent} 🪙 sau khi nhập`
       : (planStock(forecastPreview, Infinity).spent ? 'Tăng ngân sách hoặc quay lại nhập thủ công.' : 'Kho đủ theo dự báo.');
   }
 
@@ -1104,6 +1200,10 @@
       if (stock !== row.stock || (row.buy && stock + row.buy > row.capacity + 1e-8)) return showForecast();
     }
     forecastPreview = null;
+    applyStockPlan(rows, spent);
+  }
+
+  function applyStockPlan(rows, spent) {
     for (const row of rows) {
       if (!row.buy) continue;
       if (row.liquid) addLiquidBatch(row.id, row.buy);
@@ -1116,11 +1216,38 @@
     openRestockModal(pendingRestockDay);
   }
 
+  // One-tap restock on the main restock screen: the same forecast plan as the "Dự báo" sheet at full wallet,
+  // so a new player never has to understand shelf life or demand ranges before opening the shop.
+  function createQuickRestockCard(targetDay) {
+    const forecast = forecastStock(targetDay, pendingMarketingId);
+    const plan = planStock(forecast, profile.coins);
+    const card = document.createElement('div');
+    card.className = 'quick-restock';
+    const range = forecast.min === forecast.max ? forecast.min : `${forecast.min}–${forecast.max}`;
+    if (!plan.spent) {
+      const short = planStock(forecast, Infinity).spent > 0;
+      card.innerHTML = `<div class="quick-restock-note">${short
+        ? '💸 Ví chưa đủ cho gói gợi ý. Nhập tay những vị cần nhất bên dưới.'
+        : `✅ Kho đủ theo dự báo (khoảng ${range} khách). Khách có thể dặn thêm topping khác.`}</div>`;
+      return card;
+    }
+    const items = plan.rows.filter((r) => r.buy).map((r) => r.item.icon).join(' ');
+    card.innerHTML = `
+      <button class="quick-restock-btn" id="btnQuickRestock">⚡ Nhập theo gợi ý • ${plan.spent} 🪙</button>
+      <div class="quick-restock-note">${items} · <span class="nowrap">Dự kiến ${range} khách</span> · <span class="nowrap">Còn lại ${profile.coins - plan.spent} 🪙</span></div>`;
+    card.querySelector('button').onclick = () => {
+      const fresh = planStock(forecastStock(targetDay, pendingMarketingId), profile.coins);
+      if (!fresh.spent || fresh.spent > profile.coins || pendingRestockDay !== targetDay) return;
+      applyStockPlan(fresh.rows, fresh.spent);
+    };
+    return card;
+  }
+
   function openRestockModal(targetDay) {
     forecastPreview = null;
     ensureInventoryMaps();
     pendingRestockDay = targetDay;
-    document.getElementById('btnForecast').textContent = '📊 Dự báo nhu cầu & nhập nhanh →';
+    document.getElementById('btnForecast').textContent = '📊 Dự báo chi tiết & tự chọn ngân sách';
     closeAllModals();
 
     const isRush = targetDay >= 5 && targetDay % 5 === 0;
@@ -1183,10 +1310,16 @@
       }
     }
 
-    // Section 0: Morning Marketing Campaign
+    list.appendChild(createQuickRestockCard(targetDay));
+
+    // Section 0: Morning Marketing Campaign (hidden until the cheapest paid pack is affordable)
+    const cheapestPack = Math.min(...MARKETING_PACKS.filter((m) => m.price > 0).map((m) => m.price));
+    const showMarketing = pendingMarketingId !== 'none' || profile.coins >= cheapestPack;
     const mktHdr = document.createElement('div');
     mktHdr.className = 'restock-section-hdr';
-    mktHdr.textContent = '📢 Chiến Dịch Marketing Hôm Nay (chọn 1 gói)';
+    mktHdr.textContent = showMarketing
+      ? '📢 Chiến Dịch Marketing Hôm Nay (chọn 1 gói)'
+      : `📢 Quảng bá: mở khi ví từ ${cheapestPack} 🪙`;
     list.appendChild(mktHdr);
 
     const mktGrid = document.createElement('div');
@@ -1200,7 +1333,7 @@
       btn.className = 'mkt-card' + (isActive ? ' active' : '');
       btn.disabled = !canSelect;
       btn.innerHTML = `
-        <div class="mkt-title">${pack.icon} ${pack.name} ${pack.price > 0 ? `(${pack.price}🪙)` : ''}</div>
+        <div class="mkt-title">${pack.icon} ${pack.name} ${pack.price > 0 ? `<span class="nowrap">(${pack.price}🪙)</span>` : ''}</div>
         <div class="mkt-desc">${pack.desc}</div>
       `;
       btn.onclick = () => {
@@ -1214,7 +1347,7 @@
       };
       mktGrid.appendChild(btn);
     });
-    list.appendChild(mktGrid);
+    if (showMarketing) list.appendChild(mktGrid);
 
     // Section 1: Liquids (FIFO, HSD scales with Fridge)
     const shelfDays = getLiquidShelfLifeDays();
@@ -1373,7 +1506,7 @@
     const openButton = document.getElementById('btnConfirmOpenDay');
     openButton.disabled = !getUnlockedRecipes().some(canMakeRecipe);
     openButton.textContent = openButton.disabled
-      ? (profile.coins < LIQUIDS.coffee.restockPrice ? 'Nhận tiếp tế để mở quán' : 'Chưa đủ cho 1 món • Hãy nhập cà phê')
+      ? (profile.coins < LIQUIDS.coffee.restockPrice ? '🔒 Bấm 🎁 Nhận miễn phí ở trên trước' : '🔒 Chưa đủ cho 1 món • Hãy nhập cà phê')
       : `▶ Mở Quán Ngày ${targetDay}!`;
     document.getElementById('restockModal').classList.add('open');
   }
@@ -1468,6 +1601,7 @@
     else if (action.type === 'challenges') openChallengesModal();
     else if (action.type === 'recipes') openRecipesModal(action.tab || 'rnd');
     else if (action.type === 'journal') openJournal(action.tab || 'cards');
+    else if (action.type === 'tale' && action.custId) openTale(action.custId);
     else openShopModal('branches');
   }
 
@@ -1478,10 +1612,38 @@
       ? talesView.pin(profile) : tripView.pin(profile);
   }
 
+  // Large late-game numbers (5-digit coins + 4-digit stars) overflow the left HUD group under the action buttons.
+  // Tighten the pills first; if that is still not enough, show compact numbers (full value stays in the tooltip).
+  function fitHudPills() {
+    const left = document.querySelector('.hud-left');
+    if (!left) return;
+    const coinEl = document.getElementById('coinText'), starEl = document.getElementById('starText');
+    left.classList.remove('hud-tight');
+    coinEl.parentElement.title = `${profile.coins} xu`;
+    starEl.parentElement.title = `${profile.stars} sao`;
+    if (left.scrollWidth <= left.clientWidth + 1) return;
+    left.classList.add('hud-tight');
+    if (left.scrollWidth <= left.clientWidth + 1) return;
+    const compact = (n, min) => n >= min ? (Math.floor(n / 100) / 10).toLocaleString('vi-VN') + 'k' : String(n);
+    for (const min of [10000, 1000]) {
+      coinEl.textContent = compact(profile.coins, min);
+      starEl.textContent = compact(profile.stars, min);
+      if (left.scrollWidth <= left.clientWidth + 1) return;
+    }
+    // Last resort on very narrow frames: the exit button of race/practice/challenge keeps only its icon.
+    const exitBtn = document.getElementById('btnEndless');
+    if (gameMode !== 'career' && exitBtn && /Thoát/.test(exitBtn.textContent)) {
+      exitBtn.textContent = exitBtn.textContent.replace(/\s*Thoát/, '');
+      exitBtn.setAttribute('aria-label', 'Thoát');
+    }
+  }
+
   function updateTopResources() {
     updateJourneyPin();
     document.getElementById('coinText').textContent = profile.coins;
     document.getElementById('starText').textContent = profile.stars;
+    applyFeatureGates();
+    fitHudPills();
 
     const goalText = document.getElementById('goalText');
     const goalFill = document.getElementById('goalFill');
@@ -1567,6 +1729,10 @@
   let cup = null;
   let pouringLiquid = null;
   let pouringPointer = null;
+  // Desktop keyboard controls (KeyboardEvent.code, so Vietnamese IMEs like Telex/VNI do not interfere).
+  const KEY_TOPPINGS = ['Q', 'W', 'E', 'R', 'T'];
+  const KEY_SNACKS = ['Z', 'X', 'C'];
+  let pouringKey = null;
   let waveTime = 0;
   let particles = [];
   let bubbles = [];     // rising bubbles inside liquid
@@ -1652,6 +1818,7 @@
   }
 
   function spawnCrownSplash(x, y, intensity = 1.0) {
+    if (motionCalm) return;
     const col = getTopLiquidColors();
     // 1. Expanding elliptical water ripple ring
     ripples.push({ x, y, rx: 6, maxRx: 34 * intensity, life: 0.42, maxLife: 0.42, color: col.light });
@@ -1688,6 +1855,7 @@
   }
 
   function spawnSparkles(x, y, color, count = 12) {
+    if (motionCalm) return;
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 40 + Math.random() * 95;
@@ -1723,6 +1891,7 @@
   }
 
   function updateComboUI() {
+    setTimeout(placeDayBuffBar, 0);
     const pill = document.getElementById('comboPill');
     const frame = document.getElementById('gameFrame');
     if (comboStreak >= 3) {
@@ -2024,24 +2193,26 @@
     }
 
     const vipSlots = new Set();
-    const vipCount = dayNum < 2 ? 0 : ((isRushDay ? 2 : 1) + (marketing.extraVips || 0));
+    // New-player pacing: Day 2 adds custom requests, Day 3 VIPs and mixes, Day 4 riddles, Day 5 critics.
+    // VIPs bought with marketing always arrive.
+    const vipCount = (dayNum < 3 ? 0 : (isRushDay ? 2 : 1)) + (dayNum < 2 ? 0 : (marketing.extraVips || 0));
     for (let v = 0; v < vipCount && specialPool.length > 0; v++) {
       vipSlots.add(specialPool.pop());
     }
 
     const mysterySlots = new Set();
-    if (dayNum >= 3 && specialPool.length > 0) {
+    if (dayNum >= 4 && specialPool.length > 0) {
       mysterySlots.add(specialPool.pop());
     }
 
     const criticSlots = new Set();
-    const hasCriticToday = dayNum >= 3 && (dayNum % 3 === 0 || random() < 0.35);
+    const hasCriticToday = dayNum >= 5 && (dayNum % 3 === 0 || random() < 0.35);
     if (hasCriticToday && specialPool.length > 0) {
       criticSlots.add(specialPool.pop());
     }
 
-    const customMixChance = dayNum >= 2
-      ? Math.min(0.45, 0.20 + (dayNum - 2) * 0.04 + (weather.id === 'festival' ? 0.12 : 0))
+    const customMixChance = dayNum >= 3
+      ? Math.min(0.45, 0.20 + (dayNum - 3) * 0.04 + (weather.id === 'festival' ? 0.12 : 0))
       : 0;
     const queue = [];
     const remainingSnacks = { ...profile.snackStock };
@@ -2132,6 +2303,29 @@
           { weather, marketing, hotTrend, basic: true });
       }
     }
+    // 5E after Lv.50: the honorary partner drops by, ordering the house signature drink when it can be made.
+    if (graduation && !sampleRandom && profile.graduation?.graduated) {
+      const g = profile.graduation;
+      const sigRecipe = unlocked.find((r) => r.id === g.sigDrinkId);
+      const partner = activeCusts.find((c) => c.id === g.partnerId);
+      const pick = graduation.pickShiftAppearance(profile,
+        queue.map((o, i) => ({ special: i === favSlot || o.isVip || o.isMystery || o.isCritic, custId: o.customer?.id })),
+        { sigAvailable: !!sigRecipe && canMakeRecipe(sigRecipe), partnerAvailable: !!partner });
+      if (pick) {
+        const prev = queue[pick.slot];
+        const visit = makeSingleOrder(pick.sigDrinkId ? sigRecipe : prev.recipe, pick.partnerId ? partner : prev.customer,
+          false, false, dayNum, -1, { weather, marketing, hotTrend, basic: true, isGoldenHour: prev.isGoldenHour });
+        visit.isHouseSignature = !!pick.sigDrinkId;
+        visit.isGradPartner = !!pick.partnerId;
+        if (visit.isGradPartner) {
+          visit.maxPatience = visit.patience = Math.round(visit.maxPatience * graduation.PARTNER_PATIENCE);
+          visit.quote = graduation.partnerQuote(partner.id, dayNum) + (visit.isHouseSignature ? ' ' + graduation.HOUSE_SIG_QUOTE : '');
+        } else {
+          visit.quote = graduation.HOUSE_SIG_QUOTE;
+        }
+        queue[pick.slot] = visit;
+      }
+    }
     return { queue, isRushDay, hasCriticToday, usedInviteCustId };
   }
 
@@ -2156,6 +2350,8 @@
     }
     talesView.counter(profile,document.getElementById('taleCounter'));
     document.getElementById('gardenTray').hidden=!profile.workshop.garden.show;
+    const bunting = document.getElementById('festivalBunting');
+    if (bunting) bunting.style.display = profile.workshop.festival?.show ? '' : 'none';
     const wsShowcase = document.getElementById('workshopShowcase');
     if (wsShowcase) {
       const icons = [];
@@ -2165,6 +2361,7 @@
       wsShowcase.hidden = icons.length === 0;
       wsShowcase.textContent = icons.join(' ');
     }
+    renderProjectWall();
     const projShowcase = document.getElementById('projectShowcase');
     if (projShowcase && projects && profile.projects) {
       const shown = projects.getDisplayed(profile);
@@ -2189,6 +2386,15 @@
     if (gradEl && graduation) {
       graduation.sync(profile, currentShiftDay());
       gradEl.hidden = !profile.graduation?.showTrophy;
+      const board = document.getElementById('gradSignboard');
+      if (board) {
+        board.style.display = profile.graduation?.showTrophy ? '' : 'none';
+        const drink = [...RECIPES, ...SIGNATURE_RECIPES, ...CHARACTER_RECIPES, ...TRIPLE_LAYER_RECIPES]
+          .find((r) => r.id === profile.graduation?.sigDrinkId);
+        const name = drink ? drink.name : '';
+        board.querySelector('.grad-board-drink').textContent = name.length > 16 ? name.slice(0, 15) + '…' : name;
+        placeGradSignboard();
+      }
       celebrateGraduationIfDue();
     }
     const rack = document.getElementById('soulmateMascotRack');
@@ -2320,6 +2526,7 @@
       document.getElementById('btnRepeatPractice').disabled = false;
     }
     document.getElementById('gameFrame').classList.remove('practicing', 'practicing-speed');
+    updatePartnerGuest();
     document.getElementById('btnEndless').title = 'Chế độ Đua Điểm Vô Tận (3 mạng)';
     document.getElementById('goalStrip').title = 'Bấm để mở mục Chi nhánh & Nâng cấp';
   }
@@ -2371,7 +2578,7 @@
         <div class="shop-ico">${st.icon}</div>
         <div class="shop-info">
           <div class="t">${st.title}<span class="challenge-stars">${starStr}</span></div>
-          <div class="d">${st.desc} · Thưởng 1⭐: +${st.rewardCoins}🪙 · 3⭐: +${st.rewardTickets3Star}🎟️</div>
+          <div class="d">${st.desc} · <span class="nowrap">Thưởng 1⭐: +${st.rewardCoins}🪙</span> · <span class="nowrap">3⭐: +${st.rewardTickets3Star}🎟️</span></div>
         </div>
       `;
       const btn = document.createElement('button');
@@ -2595,7 +2802,13 @@
     window.GameSDK.gameplayStart();
   }
 
-  function startEndlessMode() {
+  let endlessFromTitle = false;
+  function leaveEndless() {
+    if (endlessFromTitle) { endlessFromTitle = false; showStartScreen(); } else enterCareer();
+  }
+
+  function startEndlessMode(fromTitle = false) {
+    if (gameMode !== 'endless') endlessFromTitle = fromTitle;
     stopPouring();
     if (gameMode === 'career' && dayState?.active) saveProfile(true);
     clearPractice();
@@ -2652,6 +2865,17 @@
   function preloadActiveCustomer(cust) {
     if (!cust || !cust.expressions) return;
     Object.values(cust.expressions).forEach((src) => cacheImage(src));
+  }
+
+  // 5C festival: the second friend of the pair stands next to the ordering guest.
+  function updatePartnerGuest(expr = 'idle') {
+    const el = document.getElementById('customerPartnerImg');
+    if (!el) return;
+    const partner = gameMode === 'practice' ? privateOrder?.partnerCustomer : null;
+    el.hidden = !partner;
+    if (!partner) { el.removeAttribute('src'); return; }
+    el.src = (partner.expressions && partner.expressions[expr]) || partner.img;
+    el.alt = partner.name;
   }
 
   function setCustomerExpression(expr, animate = true) {
@@ -2745,6 +2969,7 @@
     currentCustomerExpr = '';
     preloadActiveCustomer(order.customer);
     setCustomerExpression('idle', false);
+    updatePartnerGuest();
     requestAnimationFrame(() => {
       requestAnimationFrame(() => box.classList.remove('entering'));
     });
@@ -2770,11 +2995,11 @@
         ? `<span class="triple-badge">✨ 3 TẦNG</span>`
         : order.isCustomMix
           ? `<span class="custom-badge">🎨 MIX</span>`
-          : order.hasToppingMod
+          : isCustomizedOrder(order)
             ? `<span class="mod-badge">📝 TÙY CHỈNH</span>`
             : '';
       document.getElementById('orderTitle').innerHTML = `<span class="vip-badge">👑 VIP ×1.8</span>${subBadge}${order.recipe.name}${loyalTag}`;
-      document.getElementById('orderQuote').textContent = order.isCustomMix || order.hasToppingMod || order.snack
+      document.getElementById('orderQuote').textContent = order.isCustomMix || isCustomizedOrder(order) || order.snack
         ? `Khách VIP vội lắm — ${order.quote}`
         : `Khách VIP vội lắm — pha nhanh chuẩn thưởng lớn!`;
     } else if (order.recipe.isTripleLayer) {
@@ -2789,13 +3014,15 @@
     } else if (order.isCustomMix) {
       document.getElementById('orderTitle').innerHTML = `<span class="custom-badge">🎨 MIX RIÊNG</span>${order.recipe.name}${loyalTag}`;
       document.getElementById('orderQuote').textContent = order.quote;
-    } else if (order.hasToppingMod) {
+    } else if (isCustomizedOrder(order)) {
       document.getElementById('orderTitle').innerHTML = `<span class="mod-badge">📝 TÙY CHỈNH</span>${order.recipe.name}${loyalTag}`;
       document.getElementById('orderQuote').textContent = order.quote;
     } else {
       document.getElementById('orderTitle').innerHTML = `${order.recipe.name}${loyalTag}`;
       document.getElementById('orderQuote').textContent = order.quote;
     }
+    const gradBadge = gradVisitBadge();
+    if (gradBadge) document.getElementById('orderTitle').insertAdjacentHTML('afterbegin', gradBadge);
     const snackPriceTxt = order.snack ? ` (+${snackSellPrice(order.snack)}🪙)` : '';
     document.getElementById('orderPrice').textContent = gameMode === 'practice' ? '∞' :
       gameMode === 'endless' ? `≈${Math.round(order.price * .65)} 🪙` : `${order.price} 🪙${snackPriceTxt}`;
@@ -2807,6 +3034,16 @@
     updateShakeButton();
     updateServeButton();
     if (restoredCup) maybeTriggerHelperCat();
+    fitOrderTicket();
+  }
+
+  // A crowded ticket (long name + many chips) first goes compact; the quote with the customer's notes
+  // is never the part that gets cut.
+  function fitOrderTicket() {
+    const t = document.getElementById('orderTicket');
+    if (!t?.classList || !t.scrollHeight) return;
+    t.classList.remove('compact');
+    if (t.scrollHeight > t.clientHeight + 1) t.classList.add('compact');
   }
 
   /* ==========================================================================
@@ -2884,6 +3121,13 @@
     return (custHearts >= 3 ? ' ❤️' : '') + (favorite ? ' 💌' : '') + (order.isGoldenHour ? ' <span class="golden-hour-badge">🌙 GIỜ VÀNG</span>' : '');
   }
 
+  // 5E honorary visit badge, placed before the drink name so the title ellipsis never hides it.
+  function gradVisitBadge() {
+    if (!order?.isGradPartner && !order?.isHouseSignature) return '';
+    const label = order.isGradPartner ? (order.isHouseSignature ? '🐾 ĐỒNG HÀNH · 🏆' : '🐾 ĐỒNG HÀNH') : '🏆 ĐẠI DIỆN';
+    return `<span class="grad-sig-badge">${label}</span>`;
+  }
+
   function revealMysteryHint() {
     if (!order || order.serving || !isMysteryHidden()) return;
     if (gameMode === 'challenge') {
@@ -2908,26 +3152,45 @@
     listEl.innerHTML = '';
 
     const hidden = isMysteryHidden();
-    const activeLayerIdx = getActiveTargetLayerIndex();
+    const missingNow = isInventoryActive() && !order.serving ? getMissingIngredientsForOrder() : [];
+    // The next pouring step is the first layer not yet within tolerance. A layer can be "done" a little under
+    // its mark, so once every layer is done the last one is topped up until the cup reaches the serve minimum.
+    // Ice, shake and toppings come only after that, so the guide never points at a locked GIAO LY button.
+    const layerSettled = (idx) => {
+      const req = order.layers[idx], actual = cup.layers[idx];
+      return checkLayerDone(idx) || cup.layers.length > idx + 1
+        || (!!actual && actual.liquid === req.liquid && actual.amount > req.amount);
+    };
+    let stepLayerIdx = order.layers.findIndex((_, idx) => !layerSettled(idx));
+    const fillShort = getTotalFill() + 1e-8 < getMinServeFill();
+    const toppingUp = stepLayerIdx === -1 && fillShort;
+    if (toppingUp) stepLayerIdx = order.layers.length - 1;
+    const liquidsComplete = stepLayerIdx === -1;
     let neededLiquidId = null;
     const neededToppings = new Set();
 
     if (hidden) {
       const btn = document.createElement('button');
       btn.className = 'hint-reveal-btn';
-      btn.textContent = profile.coins >= 5 ? '💡 Xem gợi ý công thức (-5 🪙)' : '💡 Xem gợi ý miễn phí';
-      btn.onclick = revealMysteryHint;
+      if (missingNow.length) {
+        btn.textContent = '💡 Kho thiếu nguyên liệu cho món này';
+        btn.disabled = true;
+      } else {
+        btn.innerHTML = (profile.coins >= 5 ? '💡 Xem gợi ý công thức (-5 🪙)' : '💡 Xem gợi ý miễn phí')
+          + ' <span class="kbd-only kbd-inline">H</span>';
+        btn.onclick = revealMysteryHint;
+      }
       listEl.appendChild(btn);
     } else {
       order.layers.forEach((req, idx) => {
         const liq = LIQUIDS[req.liquid];
-        const done = checkLayerDone(idx);
+        const done = checkLayerDone(idx) && !(toppingUp && idx === stepLayerIdx);
         const chip = document.createElement('span');
-        chip.className = 'check-chip' + (done ? ' done' : idx === activeLayerIdx ? ' active-step' : '');
+        chip.className = 'check-chip' + (done ? ' done' : idx === stepLayerIdx ? ' active-step' : '');
         chip.textContent = `${done ? '✅' : liq.icon} ${liq.short} ${Math.round(req.amount * 100)}%`;
         listEl.appendChild(chip);
-        if (!done && neededLiquidId === null && idx === activeLayerIdx) neededLiquidId = req.liquid;
       });
+      if (stepLayerIdx >= 0) neededLiquidId = order.layers[stepLayerIdx].liquid;
 
       if (order.ice > 0) {
         const iceDone = cup.iceScoops === order.ice;
@@ -2935,7 +3198,7 @@
         chip.className = 'check-chip' + (iceDone ? ' done' : '');
         chip.textContent = `${iceDone ? '✅' : '🧊'} ${cup.iceScoops}/${order.ice} Đá`;
         listEl.appendChild(chip);
-        if (!iceDone && activeLayerIdx === -1) neededToppings.add('ice');
+        if (!iceDone && liquidsComplete) neededToppings.add('ice');
       } else {
         const noIceOk = cup.iceScoops === 0;
         const chip = document.createElement('span');
@@ -2954,7 +3217,7 @@
         chip.className = 'check-chip' + (hasIt ? ' done' : '');
         chip.textContent = `${hasIt ? '✅' : t.icon} ${t.name}`;
         listEl.appendChild(chip);
-        if (!hasIt && activeLayerIdx === -1) neededToppings.add(tId);
+        if (!hasIt && liquidsComplete) neededToppings.add(tId);
       });
 
       if (order.needsShake) {
@@ -2976,7 +3239,7 @@
     }
 
     document.querySelectorAll('.liquid-btn').forEach((btn) => {
-      btn.classList.toggle('needed-hint', !hidden && btn.dataset.liquid === neededLiquidId);
+      btn.classList.toggle('needed-hint', !hidden && !missingNow.length && btn.dataset.liquid === neededLiquidId);
     });
     document.querySelectorAll('.top-btn').forEach((btn) => {
       const tid = btn.dataset.top;
@@ -3007,12 +3270,21 @@
     });
 
     const guide = document.getElementById('pourGuide');
-    if (hidden) {
+    const needShake = liquidsComplete && order.needsShake && cup.shakes < 3;
+    if (missingNow.length) {
+      guide.innerHTML = `😔 Kho thiếu ${hidden ? 'nguyên liệu' : '<b>' + missingNow.join(', ') + '</b>'} cho món này. Bấm <b>Hết hàng</b> để xin lỗi khách, sáng mai nhớ nhập đủ.`;
+    } else if (hidden) {
       guide.innerHTML = `🕵️ Đọc kỹ lời thoại khách để tự chọn vị & topping ${gameMode === 'endless' ? '(thêm khoảng 10 🪙)' : '(+15 🪙)'}!`;
+    } else if (order.serving) {
+      guide.innerHTML = '😋 Khách đang thưởng thức…';
     } else if (neededLiquidId) {
       const l = LIQUIDS[neededLiquidId];
-      guide.innerHTML = `👇 <b>Nhấn giữ</b> nút <b>${l.icon} ${l.short}</b> tới vạch xanh!`;
-    } else if (order.needsShake && cup.shakes < 3) {
+      guide.innerHTML = toppingUp
+        ? `👇 Rót thêm chút <b>${l.icon} ${l.short}</b> cho ly đầy tới vạch!`
+        : `👇 <b>Nhấn giữ</b> nút <b>${l.icon} ${l.short}</b> tới vạch!`;
+    } else if (neededToppings.has('ice')) {
+      guide.innerHTML = `🧊 Chạm khay <b>Đá viên</b> đủ ${order.ice} lần!`;
+    } else if (needShake) {
       guide.innerHTML = `🌀 Bấm nút <b>LẮC</b> (hoặc chạm vào ly) 3 lần để lắc đều!`;
     } else if (neededToppings.size > 0) {
       guide.innerHTML = `✨ Chạm thêm <b>Topping</b> còn thiếu ở hàng dưới!`;
@@ -3021,21 +3293,63 @@
         ? '🛎️ Bấm <b>GIAO LY</b> để xem điểm và góp ý!'
         : '🛎️ Bấm <b>GIAO LY</b> để phục vụ khách!';
     }
+    const news = hidden ? '' : orderNewsLine();
+    if (news) guide.innerHTML = `<span class="guide-news">${news}</span>` + guide.innerHTML;
+    const basicStepsOn = gameMode === 'practice' || guidedTutorialActive || profile.day <= 5;
+    guide.hidden = !basicStepsOn && !news && !missingNow.length && !hidden && !toppingUp;
 
     document.getElementById('fillPctText').textContent = `Mực nước: ${Math.min(100, Math.round(getTotalFill() * 100))}%`;
-    document.getElementById('iceCountText').textContent = `Đá: ${cup.ice.length} viên`;
-    updateTutorialPointer(neededLiquidId, neededToppings);
+    // Counted in taps, like the "0/2 Đá" chip on the ticket (each tap drops 3 cubes).
+    document.getElementById('iceCountText').textContent = `Đá: ${cup.iceScoops} lần`;
+    updateTutorialPointer(neededLiquidId, neededToppings, missingNow.length > 0);
   }
 
-  function updateTutorialPointer(neededLiquidId, neededToppings) {
+  // First-encounter tutorials: the guide hand comes back the first time a career order uses a mechanic
+  // the player has never served, instead of only for the first two customers of Day 1.
+  const MECHANIC_TUTORIALS = [
+    { key: 'custom', label: 'Khách dặn riêng: đọc ghi chú trong ngoặc', has: (o) => isCustomizedOrder(o) },
+    { key: 'layer', label: 'Món 2 tầng: rót đúng thứ tự từ dưới lên', has: (o) => o.layers.length >= 2 },
+    { key: 'shake', label: 'Món 🌀 Lắc: rót thêm đá rồi lắc 3 lần', has: (o) => !!o.needsShake },
+    { key: 'topping', label: 'Topping nằm ở khay dưới cùng', has: (o) => o.toppings.length > 0 }
+  ];
+  function isFirstFavoriteOrder(o) {
+    // Not on the very first drink of the career: that one is only about learning to pour.
+    const veryFirst = dayState?.day === 1 && dayState.index === 0;
+    return gameMode === 'career' && !!o && !veryFirst && !profile.tutorials?.favorite && !isMysteryHidden() && journal.likes(o, o.snack);
+  }
+  // A "new" line shown on top of the step guide for the whole order (a floating toast could be overwritten).
+  function orderNewsLine() {
+    const fresh = newMechanicsIn(order);
+    if (fresh.length) return '✨ Mới! ' + fresh[0].label;
+    if (isFirstFavoriteOrder(order)) return '💌 Món khách thích! Đạt 3⭐ có thể nhận bưu thiếp';
+    return '';
+  }
+  // A request that changes the base recipe (ice amount or toppings); custom mixes have their own badge.
+  function isCustomizedOrder(o) {
+    return !!o && !o.isCustomMix && (!!o.hasToppingMod || o.ice !== o.recipe.ice);
+  }
+  function newMechanicsIn(o) {
+    if (gameMode !== 'career' || !o || !profile.tutorials) return [];
+    return MECHANIC_TUTORIALS.filter((m) => !profile.tutorials[m.key] && m.has(o));
+  }
+  function markMechanicsSeen(o) {
+    if (isFirstFavoriteOrder(o)) profile.tutorials.favorite = true;
+    // Only the note that was shown counts as learned; the next one appears on a later order.
+    const first = newMechanicsIn(o)[0];
+    if (first) profile.tutorials[first.key] = true;
+  }
+
+  function updateTutorialPointer(neededLiquidId, neededToppings, outOfStock = false) {
     const ptr = document.getElementById('tutPointer');
     const tag = document.getElementById('tutActionTag');
     if (!ptr) return;
 
     // Auto-guide on first 2 customers of Day 1, OR whenever player turns on guided hand from Help
     const autoNewPlayer = gameMode === 'career' && dayState && dayState.day === 1 && dayState.index <= 1 && profile.stars < 6;
+    const firstEncounter = newMechanicsIn(order).length > 0;
+    const firstRefusal = outOfStock && !profile.tutorials.outOfStock;
     const showHand = !onStartScreen
-      && (autoNewPlayer || guidedTutorialActive)
+      && (autoNewPlayer || guidedTutorialActive || firstEncounter || firstRefusal)
       && order && !order.serving
       && !isMysteryHidden()
       && !document.querySelector('.modal-overlay.open');
@@ -3050,8 +3364,11 @@
     let isHold = false;
     let isReleaseNow = false;
 
-    // While player is actively holding a pour button, LOCK the hand on that button (never jump!)
-    if (pouringLiquid) {
+    if (outOfStock) {
+      targetEl = document.getElementById('btnOutOfStock');
+      label = 'BẤM HẾT HÀNG';
+    } else if (pouringLiquid) {
+      // While player is actively holding a pour button, LOCK the hand on that button (never jump!)
       targetEl = document.querySelector(`.liquid-btn[data-liquid="${pouringLiquid}"]`);
       isHold = true;
       // Check if current liquid level has reached the target green zone -> tell player to release!
@@ -3062,7 +3379,9 @@
       for (let i = 0; i < order.layers.length; i++) {
         cum += order.layers[i].amount;
         if (order.layers[i].liquid === pouringLiquid) {
-          if (fill >= cum - tol) reached = true;
+          // The top layer must also bring the cup to the serve minimum, or GIAO LY stays locked.
+          const isLast = i === order.layers.length - 1;
+          if (fill >= (isLast ? Math.max(cum - tol, getMinServeFill()) : cum - tol)) reached = true;
           break;
         }
       }
@@ -3082,7 +3401,7 @@
         targetEl = document.querySelector(`#liquidTrayPager .tray-tab[data-tray-page="${p}"]`);
         label = 'ĐỔI KHAY!';
       }
-    } else if (order.needsShake && cup.shakes < 3) {
+    } else if (!neededToppings.has('ice') && order.needsShake && cup.shakes < 3) {
       targetEl = document.getElementById('btnShake');
       label = `BẤM LẮC (${3 - cup.shakes})!`;
     } else if (neededToppings && neededToppings.size > 0) {
@@ -3121,7 +3440,28 @@
     ptr.style.display = 'block';
     // Convert screen coordinates back into unscaled local coordinates inside #gameFrame!
     ptr.style.left = `${(rect.left + rect.width / 2 - frameRect.left) / sc}px`;
-    ptr.style.top = `${(rect.top - frameRect.top) / sc + 8}px`;
+    // Jars and bins: press on the lid so the hand never covers the name printed on the jar body
+    // (new players need to read "Cà phê" / "Đá viên"). Action buttons: press their middle so the hand
+    // doesn't sit on the button stacked above (e.g. ĐÃ LẮC above GIAO LY).
+    const onLid = targetEl.matches('.liquid-btn, .top-btn');
+    const onMiddle = targetEl.matches('#btnServe, #btnShake, #btnOutOfStock');
+    ptr.classList.toggle('on-lid', onLid);
+    ptr.style.top = onLid
+      ? `${(rect.top + rect.height * 0.36 - frameRect.top) / sc}px`
+      : onMiddle
+        ? `${(rect.top + rect.height * 0.55 - frameRect.top) / sc}px`
+        : `${(rect.top - frameRect.top) / sc + 8}px`;
+    // Keep the yellow label inside the frame (BẤM LẮC sits on the right edge).
+    if (tag) {
+      tag.style.transform = '';
+      // Measure from the target, not the label's current box: the hand may still be gliding there.
+      const half = tag.getBoundingClientRect().width / 2;
+      const cx = rect.left + rect.width / 2;
+      const over = cx + half - (frameRect.right - 4);
+      const under = (frameRect.left + 4) - (cx - half);
+      if (over > 0) tag.style.transform = `translateX(${-over / sc}px)`;
+      else if (under > 0) tag.style.transform = `translateX(${under / sc}px)`;
+    }
   }
 
   function updateShakeButton() {
@@ -3168,6 +3508,7 @@
   function popFeedback(text) {
     const el = document.getElementById('feedbackFloat');
     el.textContent = text;
+    el.classList.toggle('long', text.length > 22);
     el.classList.remove('pop');
     void el.offsetWidth;
     el.classList.add('pop');
@@ -3205,6 +3546,7 @@
   }
 
   function stopPouring() {
+    pouringKey = null;
     if (!pouringLiquid) return;
     const justPoured = pouringLiquid;
     pouringLiquid = null;
@@ -3676,10 +4018,13 @@
       return;
     }
     stopPouring();
-    guidedTutorialActive = false;
+    markMechanicsSeen(order);
     const ptr = document.getElementById('tutPointer');
     if (ptr) ptr.style.display = 'none';
     order.serving = true;
+    document.getElementById('pourGuide').innerHTML = '😋 Khách đang thưởng thức…';
+    document.getElementById('fillPctText').textContent = 'Mực nước: 0%';
+    document.getElementById('iceCountText').textContent = 'Đá: 0 lần';
     cup.lidClosed = true;
     window.BaristaAudio.playPop();
     updateServeButton();
@@ -3843,7 +4188,8 @@
     const speedBonus = order.patience / order.maxPatience > 0.4 ? 5 : 0;
     const baseTip = stars === 3 ? (10 + speedBonus) : stars === 2 ? (4 + speedBonus) : 0;
     const vipTipMult = order.isVip ? 2 : 1;
-    const tipEarned = Math.round(baseTip * getTipMultiplier() * vipTipMult) + loyalBonus + mysteryBonus + criticBonusCoins + favoriteBonus;
+    const gradVisitBonus = gameMode === 'career' && graduation ? graduation.visitBonus(order, stars) : 0;
+    const tipEarned = Math.round(baseTip * getTipMultiplier() * vipTipMult) + loyalBonus + mysteryBonus + criticBonusCoins + favoriteBonus + gradVisitBonus;
     const race = gameMode === 'endless' ? raceReward(saleEarned + tipEarned, stars, endlessState.score) : null;
     const totalEarned = race ? race.coins : saleEarned + tipEarned;
     const xpGain = (stars === 3 ? 18 : stars === 2 ? 10 : 4)
@@ -3869,6 +4215,7 @@
     }
 
     if (criticHotTrendTriggered) comment = '🎩 Xuất sắc! Quán lên báo HOT TREND (+30% giá ngày mai)!';
+    if (gradVisitBonus > 0) comment += ` 🎓 ${order.isGradPartner ? 'Khách Đồng Hành' : 'Món Đại Diện'} +${gradVisitBonus}🪙`;
     profile.coins += totalEarned;
     profile.stars += race ? race.stars : stars + criticBonusStars;
     if (gameMode === 'endless') {
@@ -4079,13 +4426,14 @@
   function finishDay() {
     if (!dayState?.active) return;
     dayState.active = false;
+    guidedTutorialActive = false;
     closeAllModals();
     journalOrigin = null;
     window.GameSDK.gameplayStop();
     window.BaristaAudio.playResult(3);
 
     const branch = getCurrentBranch();
-    const rent = branch.rent;
+    const rent = getDailyRent(dayState.day);
     const helperWage = getHelperDailyWage();
     const luckyBonus = hasDecor('luckycat') ? 40 : 0;
 
@@ -4121,7 +4469,8 @@
     updateQuestBadgeUI();
 
     // Apply end-of-day shelf-life expiry (Liquids: FIFO, Toppings/Snacks: 1 day)
-    const expiry = processEndOfDayExpiry();
+    // Day 1 toppings were a starter gift, not a purchase: carry them into the first restock.
+    const expiry = processEndOfDayExpiry(dayState.day === 1);
     if (dayState.hotTrendActive && (profile.hotTrendDays || 0) > 0) {
       profile.hotTrendDays = Math.max(0, profile.hotTrendDays - 1);
     }
@@ -4179,9 +4528,11 @@
     document.getElementById('daySummaryTitle').textContent = `📊 Báo Cáo Cuối Ngày ${dayState.day}`;
     document.getElementById('dayUnlockNote').textContent =
       dayState.day === 1
-        ? '📦 Nguyên liệu có hạn sử dụng! Nhớ vào Nhập Kho chuẩn bị cho Ngày 2 nhé!'
+        ? '🌙 Ca đầu xong rồi! Ngày mai khách sẽ bắt đầu dặn riêng (thêm/bớt đá, topping). Nhớ nhập kho nhé!'
         : dayState.day === 2
-          ? '🕵️ Từ Ngày 3 sẽ có Khách Ẩn Ý thưởng +15 🪙 — hoặc thử nút ⚡ Đua Điểm!'
+          ? '👑 Ngày mai khách VIP ghé quán: pha nhanh và chuẩn để nhận ×1.8!'
+          : dayState.day === 3
+            ? '🕵️ Ngày mai có Khách Ẩn Ý: tự đoán món từ lời gợi ý, thưởng +15 🪙!'
           : getMachineDurability() < 45
             ? '🔧 Máy pha đang xuống cấp! Nhớ vào Shop Thiết bị bảo trì trước khi mở quán nhé!'
             : 'Vào 🏪 Shop đầu tư thêm vị mới, Tủ lạnh, Trang trí hoặc lên Chi nhánh mới!';
@@ -4198,7 +4549,9 @@
       ${unlocked.map(([,icon,name]) => `<div class="score-line"><span>${icon} Mở trang trí</span><span>${name}</span></div>`).join('')}
       ${eventBonus ? '<div class="score-line"><span>🏅 Thưởng tuần</span><span>+40 🪙</span></div>' : ''}
       ${luckyBonus > 0 ? `<div class="score-line"><span>🐱 Mèo Thần Tài</span><span style="color:#2e7d3b;">+${luckyBonus} 🪙</span></div>` : ''}
-      <div class="score-line"><span>🏠 Thuê mặt bằng (${branch.short})</span><span style="color:#c93b3b;">-${rent} 🪙</span></div>
+      ${rent > 0
+        ? `<div class="score-line"><span>🏠 Thuê mặt bằng (${branch.short})</span><span style="color:#c93b3b;">-${rent} 🪙</span></div>`
+        : `<div class="score-line"><span>🏠 Thuê mặt bằng</span><span style="color:#2e7d3b;" class="nowrap">🎉 Miễn phí khai trương</span></div>`}
       ${helperWage > 0 ? `<div class="score-line"><span>🐾 Lương Mèo Phụ Bếp</span><span style="color:#c93b3b;">-${helperWage} 🪙</span></div>` : ''}
       ${restockSpent > 0 ? `<div class="score-line"><span>📦 Chi phí nhập kho</span><span style="color:#c93b3b;">-${restockSpent} 🪙</span></div>` : ''}
       ${expirySummaryParts.length > 0 ? `<div class="score-line"><span>🗑️ Hết hạn cuối ngày</span><span style="color:#b85b00;">${expirySummaryParts.join(' • ')}</span></div>` : ''}
@@ -4212,15 +4565,24 @@
     const avgStar = dayState.servedCount > 0 ? (dayState.starsSum / dayState.servedCount).toFixed(1) : '0.0';
     const rvBtn = document.getElementById('btnDayReviews');
     if (rvBtn) {
-      rvBtn.textContent = `📝 Xem đánh giá hôm nay (${rvCount} đơn • TB ${avgStar}⭐)`;
+      rvBtn.textContent = `📝 Xem đánh giá hôm nay (${dayState.servedCount}/${rvCount} ly đã giao • TB ${avgStar}⭐)`;
       rvBtn.style.display = rvCount > 0 ? 'block' : 'none';
     }
 
     const adBtn = document.getElementById('btnDoubleCoinsAd');
-    adBtn.textContent = `🎬 Xem QC: Nhận thưởng thêm +${adBonus} 🪙`;
+    adBtn.innerHTML = `🎬 Xem QC: Nhận thưởng thêm <span class="nowrap">+${adBonus} 🪙</span>`;
     adBtn.dataset.bonus = adBonus;
     adBtn.style.display = doubleAdClaimed ? 'none' : 'block';
 
+    const news = document.getElementById('dayUnlockNews');
+    const opened = FEATURE_GATES.filter((g) => g.day === dayState.day + 1);
+    news.hidden = opened.length === 0;
+    news.innerHTML = opened.length === 1
+      ? `✨ <b>Mở khóa mới:</b> ${opened[0].icon} <b>${opened[0].name}</b> (${opened[0].desc})`
+      : opened.length
+        ? '✨ <b>Mở khóa mới:</b> ' + opened.map((g) => `<span class="nowrap">${g.icon} <b>${g.name}</b></span>`).join(' · ')
+        : '';
+    applyFeatureGates();
     document.getElementById('btnStartNextDay').textContent = `📦 Nhập kho Ngày ${dayState.day + 1} →`;
     document.getElementById('dayModal').classList.add('open');
   }
@@ -4257,13 +4619,81 @@
       frame.style.transform = `scale(${currentFrameScale})`;
     } else {
       // Landscape desktop / tablet: framed 430x840 centered nicely
-      currentFrameScale = Math.min(1, (vw - 16) / DESIGN_W, (vh - 16) / DESIGN_H);
+      currentFrameScale = Math.min(1, (vw - 16) / DESIGN_W, (vh - 16) / 740);
       frame.style.width = `${DESIGN_W}px`;
-      frame.style.height = `${DESIGN_H}px`;
+      frame.style.height = `${Math.max(740, Math.min(DESIGN_H, Math.floor((vh - 16) / currentFrameScale)))}px`;
       frame.classList.remove('mobile-fit');
       frame.style.transform = `scale(${currentFrameScale})`;
     }
     resizeCanvas();
+    placeGradSignboard();
+  }
+
+  // The station art uses preserveAspectRatio "slice": tall phones crop both sides of the 440-wide scene.
+  // Keep the Lv.50 signboard inside the visible part instead of its fixed spot at x=8.
+  function placeDayBuffBar() {
+    const bar = document.getElementById('dayBuffBar');
+    const shelf = document.getElementById('studioBarShelf');
+    if (!bar?.style || !shelf?.getBoundingClientRect || bar.style.display === 'none' || !bar.offsetParent) return;
+    bar.style.top = '';
+    const sc = currentFrameScale || 1;
+    const host = bar.offsetParent.getBoundingClientRect();
+    const sr = shelf.getBoundingClientRect();
+    if (!sr.height) return;
+    const shelfTop = (sr.top - host.top) / sc;
+    const shelfBottom = (sr.bottom - host.top) / sc;
+    const h = bar.offsetHeight;
+    const combo = document.getElementById('comboPill');
+    const comboShown = combo && getComputedStyle(combo).display !== 'none' && getComputedStyle(combo).opacity !== '0';
+    bar.style.right = comboShown ? `${Math.round(combo.offsetWidth + 18)}px` : '';
+    if (shelfTop >= 10 + h + 2) { bar.style.top = '10px'; return; }
+    const comboBottom = 38; // the streak/FEVER pill sits above, at the same right edge
+    const above = shelfTop - h - 4;
+    // Below the shelf only while it stays clear of the action buttons (their key badge pokes 6px up);
+    // otherwise keep the old spot under the streak pill, where a slight overlap with bottles is harmless.
+    const btnTops = [...document.querySelectorAll('.side-controls > button')]
+      .filter((b) => b.offsetParent && getComputedStyle(b).display !== 'none')
+      .map((b) => (b.getBoundingClientRect().top - host.top) / sc - 10);
+    const controlsTop = btnTops.length ? Math.min(...btnTops) : Infinity;
+    const top = above >= comboBottom ? Math.min(40, above)
+      : shelfBottom + 4 + h <= controlsTop - 4 ? shelfBottom + 4 : 40;
+    bar.style.top = `${Math.round(top)}px`;
+  }
+
+  function placeGradSignboard() {
+    placeDayBuffBar();
+    const board = document.getElementById('gradSignboard');
+    const svg = board?.ownerSVGElement;
+    if (!svg || !svg.clientWidth || !svg.clientHeight) return;
+    const scale = Math.max(svg.clientWidth / 440, svg.clientHeight / 340);
+    const visibleLeft = 220 - svg.clientWidth / scale / 2;
+    const menu = document.getElementById('menuStandDecor');
+    if (menu) menu.setAttribute('transform', `translate(${Math.round(Math.max(16, visibleLeft + 2))}, 152)`);
+    // The shelf may move left only down to x=240 so it never reaches the project emblems.
+    const shelf = document.getElementById('studioBarShelf');
+    if (shelf) shelf.setAttribute('transform', `translate(${Math.round(Math.max(240, Math.min(260, 440 - visibleLeft - 162)))}, 74)`);
+    let y = 160;
+    // Short screens: the snack tray (anchored to the bottom-left) can reach the board; lift it above the tray,
+    // but never into the pour-guide bubble at the top-left.
+    const tray = document.getElementById('snackTrayBar');
+    const ctm = svg.getScreenCTM();
+    if (tray && tray.style.display !== 'none' && tray.offsetHeight && ctm) {
+      const toY = (py) => new DOMPoint(0, py).matrixTransform(ctm.inverse()).y;
+      const trayTop = toY(tray.getBoundingClientRect().top);
+      const guide = document.getElementById('pourGuide');
+      const guideBottom = guide && guide.offsetHeight ? toY(guide.getBoundingClientRect().bottom) : 0;
+      if (trayTop < y + 40) y = Math.max(guideBottom + 2, trayTop - 42);
+    }
+    // Very tall phones push the board right; shrink it so it never runs into the cup rim (drawn on the canvas).
+    const x = Math.round(Math.max(8, visibleLeft + 6));
+    let s = 1;
+    const cv = document.getElementById('cupCanvas');
+    if (ctm && cv && cv.clientWidth) {
+      const g = getCupGeom(), cr = cv.getBoundingClientRect();
+      const rimLeft = new DOMPoint(cr.left + (g.cx - g.topHalfW) * (cr.width / cw), 0).matrixTransform(ctm.inverse()).x;
+      s = Math.max(0.6, Math.min(1, (rimLeft - 6 - x) / 94));
+    }
+    board.setAttribute('transform', `translate(${x}, ${Math.round(y)})${s < 1 ? ` scale(${s.toFixed(3)})` : ''}`);
   }
 
   const canvas = document.getElementById('cupCanvas');
@@ -4291,6 +4721,7 @@
   }
 
   function spawnSplashParticles(x, y, color, count) {
+    if (motionCalm) return;
     for (let i = 0; i < count; i++) {
       const ang = -Math.PI * (0.15 + Math.random() * 0.7);
       const spd = 45 + Math.random() * 85;
@@ -4406,8 +4837,8 @@
     }
     if (cup.shakeAnim > 0) {
       cup.shakeAnim = Math.max(0, cup.shakeAnim - dt * 3.2);
-      const wobbleX = Math.sin(cup.shakeAnim * Math.PI * 6) * 14 * cup.shakeAnim;
-      const wobbleRot = Math.sin(cup.shakeAnim * Math.PI * 6) * 0.14 * cup.shakeAnim;
+      const wobbleX = motionCalm ? 0 : Math.sin(cup.shakeAnim * Math.PI * 6) * 14 * cup.shakeAnim;
+      const wobbleRot = motionCalm ? 0 : Math.sin(cup.shakeAnim * Math.PI * 6) * 0.14 * cup.shakeAnim;
       ctx.translate(g.cx + wobbleX, g.bottomY - g.cupH / 2);
       ctx.rotate(wobbleRot);
       ctx.translate(-g.cx, -(g.bottomY - g.cupH / 2));
@@ -4448,7 +4879,7 @@
         ctx.fillRect(g.cx - streamW * 0.14, 21, streamW * 0.28, streamH);
         ctx.restore();
       }
-      if (Math.random() < 0.72) {
+      if (!motionCalm && Math.random() < 0.72) {
         const side = Math.random() < 0.5 ? -1 : 1;
         particles.push({
           x: g.cx + (Math.random() - 0.5) * 12,
@@ -4462,7 +4893,7 @@
           maxLife: 0.52
         });
       }
-      if (Math.random() < 0.35) {
+      if (!motionCalm && Math.random() < 0.35) {
         bubbles.push({
           x: g.cx + (Math.random() - 0.5) * 28,
           y: fillSurfaceY + 8 + Math.random() * 22,
@@ -5265,6 +5696,16 @@
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         const label = `${hidden ? '❓' : liq.icon} ${Math.round(cum * 100)}%`;
+        if (profile.journal.theme === 'classic' && !isDone) {
+          // Cream pill behind the label so it stays readable over brick, the counter edge or wood.
+          const w = ctx.measureText(label).width + 8;
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 248, 232, 0.88)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(rx + 5, lineY - 8, w, 16, 8); else ctx.rect(rx + 5, lineY - 8, w, 16);
+          ctx.fill();
+          ctx.restore();
+        }
         if (profile.journal.theme !== 'classic') {
           ctx.save();
           ctx.lineJoin = 'round';
@@ -5554,10 +5995,11 @@
       liquidTrayPage * LIQUIDS_PER_TRAY,
       (liquidTrayPage + 1) * LIQUIDS_PER_TRAY
     );
-    liqSlice.forEach((l) => {
+    liqSlice.forEach((l, i) => {
       const btn = document.createElement('button');
       btn.className = 'liquid-btn';
       btn.dataset.liquid = l.id;
+      btn.dataset.kbd = String(i + 1);
       btn.title = `${l.name} — Nhấn giữ để rót`;
       btn.setAttribute('aria-label', l.name);
       btn.innerHTML = window.DockArt.createLiquidDispenserHTML(l)
@@ -5587,10 +6029,11 @@
       toppingTrayPage * TOPPINGS_PER_TRAY,
       (toppingTrayPage + 1) * TOPPINGS_PER_TRAY
     );
-    topSlice.forEach((t) => {
+    topSlice.forEach((t, i) => {
       const btn = document.createElement('button');
       btn.className = 'top-btn';
       btn.dataset.top = t.id;
+      if (KEY_TOPPINGS[i]) btn.dataset.kbd = KEY_TOPPINGS[i];
       btn.title = `${t.name} — Chạm để thêm`;
       btn.setAttribute('aria-label', t.name);
       btn.innerHTML = window.DockArt.createToppingTrayHTML(t)
@@ -5617,6 +6060,7 @@
   function closeAllModals() {
     lastTs = performance.now();
     armedProjectKey = '';
+    if (projectPreview) { projectPreview = null; renderProjectWall(); }
     document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.remove('open'));
     const gf = document.getElementById('gameFrame');
     if (gf) gf.scrollTop = 0;
@@ -5797,9 +6241,33 @@
     if (content) content.scrollTop = top;
   }
 
+  // Fade the bottom edge of the journal list only while more content is hidden below.
+  function updateJournalScrollHint() {
+    const box = document.getElementById('journalContent');
+    if (box) box.classList.toggle('more-below', box.scrollTop + box.clientHeight < box.scrollHeight - 4);
+  }
+  const journalScrollBox = document.getElementById('journalContent');
+  if (journalScrollBox) journalScrollBox.onscroll = updateJournalScrollHint;
+
+  function renderProjectWall() {
+    const wall = document.getElementById('projWallSvg');
+    if (wall && projects && profile.projects) wall.innerHTML = projects.wallSvg(profile, projectPreview);
+  }
+
   function projectAction(btn) {
     if (!projects || !btn?.isConnected) return;
     if (!profile.projects) profile.projects = projects.clean();
+    if (btn.dataset.projPreview) {
+      const id = btn.dataset.projPreview;
+      if (!projects.BY_ID[id]) return;
+      const next = { id, stage: Number(btn.dataset.previewStage) || 1, tint: btn.dataset.previewTint || '' };
+      const same = projectPreview && projectPreview.id === next.id && projectPreview.stage === next.stage && projectPreview.tint === next.tint;
+      projectPreview = same ? null : next; // tap again to stop previewing
+      renderProjectWall();
+      window.BaristaAudio.playPop();
+      return rerenderProjects();
+    }
+    if (projectPreview) { projectPreview = null; renderProjectWall(); }
     if (btn.dataset.projBuild) {
       const id = btn.dataset.projBuild;
       const expectedStage = Number(btn.dataset.projStage);
@@ -5887,7 +6355,10 @@
       journey.viewed(profile.journey,profile.needsRestock ? Math.max(1,profile.day-1) : profile.day);
     }
     const shift = dayState?.active ? dayState : profile.career;
-    window.JournalView.render(tab, profile, Array.isArray(shift?.reviews) ? shift : null, journalRange, getUnlockedRecipes(), { armedProject: armedProjectKey });
+    if (tab !== 'projects' && projectPreview) { projectPreview = null; renderProjectWall(); }
+    window.JournalView.render(tab, profile, Array.isArray(shift?.reviews) ? shift : null, journalRange, getUnlockedRecipes(), { armedProject: armedProjectKey, projectPreview });
+    updateJournalScrollHint();
+    requestAnimationFrame(updateJournalScrollHint); // the modal may only become visible after this render
   }
 
   function openJournal(tab) {
@@ -6250,8 +6721,8 @@
         row.innerHTML = `
           <img src="${r.img}" alt="${r.name}"/>
           <div class="shop-info">
-            <div class="t">${badgeHtml}${r.name} <span style="color:#b7740c;">(${priceNow} 🪙)</span></div>
-            <div class="d">${unlocked ? stepsTxt : `Cần mua vị: ${r.reqLiquids.map((l) => LIQUIDS[l].name).join(', ')}`}</div>
+            <div class="t">${badgeHtml}${r.name} <span class="nowrap" style="color:#b7740c;">(${priceNow} 🪙)</span></div>
+            <div class="d">${unlocked ? stepsTxt : `Cần mua vị: ${r.reqLiquids.filter((l) => !profile.ownedLiquids.includes(l)).map((l) => LIQUIDS[l].name).join(', ')}`}</div>
           </div>
         `;
         if (unlocked && gameMode === 'career' && dayState?.active && !order?.serving) {
@@ -6272,7 +6743,7 @@
         <div class="rnd-title">🧪 Bàn Thử Nghiệm Công Thức Bí Mật (${unlockedSigs.size}/${SIGNATURE_RECIPES.length})</div>
         <div class="rnd-sub">${allSigsFound
           ? '✨ Bạn đã khám phá đủ <b>6/6 món ⭐ SIGNATURE</b>! Bàn thử nghiệm không còn công thức bí mật nào (không trừ xu).'
-          : `Chọn <b>2 loại nước</b> bạn đang có rồi bấm Thử Nghiệm (<b>${RND_COST} 🪙</b>) để khám phá món <b>⭐ SIGNATURE</b> giá siêu cao! (Trật hoàn 50% xu)`}</div>
+          : `Chọn <b>2 loại nước</b> bạn đang có rồi bấm Thử Nghiệm (<b>${RND_COST} 🪙</b>) để khám phá món <b>⭐ SIGNATURE</b> giá siêu cao! (Trật hoàn 50% 🪙)`}</div>
       `;
       const grid = document.createElement('div');
       grid.className = 'rnd-liq-grid';
@@ -6301,9 +6772,11 @@
       testBtn.style.padding = '8px';
       testBtn.style.fontSize = '12px';
       testBtn.textContent = allSigsFound ? '✨ Đã mở hết 6/6 Signature'
-        : rndSelection.length === 2
-        ? `🧪 Thử Nghiệm: ${LIQUIDS[rndSelection[0]].short} + ${LIQUIDS[rndSelection[1]].short} (${RND_COST} 🪙)`
-        : 'Chọn đủ 2 loại nước ở trên để thử nghiệm';
+        : rndSelection.length !== 2
+          ? 'Chọn đủ 2 loại nước ở trên để thử nghiệm'
+          : profile.coins < RND_COST
+            ? `🔒 Cần ${RND_COST} 🪙 để thử nghiệm (đang có ${profile.coins})`
+            : `🧪 Thử Nghiệm: ${LIQUIDS[rndSelection[0]].short} + ${LIQUIDS[rndSelection[1]].short} (${RND_COST} 🪙)`;
       testBtn.disabled = allSigsFound || rndSelection.length !== 2 || profile.coins < RND_COST;
       testBtn.onclick = () => {
         if (allSigsFound || !testBtn.isConnected || rndSelection.length !== 2 || profile.coins < RND_COST) return;
@@ -6375,14 +6848,14 @@
         const perk = c.tipBonus ? ` • +${Math.round(c.tipBonus * 100)}% boa` : '';
         const charRec = CHARACTER_RECIPES.find((r) => r.ownerCustId === c.id);
         const nextLine = !unlocked
-          ? `Đạt ${c.reqStars} ⭐ để mở khóa khách hiếm này${perk}!`
+          ? `Một vị khách hiếm sẽ ghé khi quán đạt ${c.reqStars} ⭐ (${profile.stars}/${c.reqStars})${perk}`
           : nextTier
             ? `Cấp kế: ${nextTier.icon} ${nextTier.name} (${h}/${nextTier.minHearts} ❤️) → ${nextTier.perk}`
             : `👑 Đã đạt Tri kỷ! +10 🪙 boa +3% boa toàn quán${charRec ? ` • Món riêng: ${charRec.name}` : ''}`;
         row.innerHTML = `
-          <img src="${c.img}" alt="${c.name}"/>
+          <img src="${c.img}" alt="${unlocked ? c.name : 'Khách bí ẩn'}"/>
           <div class="shop-info">
-            <div class="t">${c.name} ${unlocked
+            <div class="t">${unlocked ? c.name : '❓ ???'} ${unlocked
               ? `<span class="heart-tag">❤️ ${h}</span><span class="friend-tier-pill">${tier.icon} ${tier.name}</span>`
               : `<span class="heart-tag">🔒 ${c.reqStars} ⭐</span>`}</div>
             ${unlocked ? `<div class="d">💌 ${c.fav}${perk}</div>` : ''}
@@ -6483,6 +6956,7 @@
     challengeState = dayState = endlessState = order = cup = null;
     gameMode = 'career';
     onStartScreen = true;
+    guidedTutorialActive = false;
     closeAllModals();
     const ptr = document.getElementById('tutPointer');
     if (ptr) ptr.style.display = 'none';
@@ -6499,8 +6973,9 @@
         ? `▶ TIẾP TỤC NGÀY ${profile.day}`
         : '▶ MỞ QUÁN NGAY!';
     const lvTag = baristaXp ? ` • Lv.${baristaXp.getLevelInfo(profile.baristaXp || 0).level}` : '';
-    document.getElementById('startSaveSummary').textContent = isReturning
-      ? `💾 Đã lưu: Ngày ${profile.day}${lvTag} • ${profile.coins} 🪙 • ${profile.stars} ⭐ • Kỷ lục Đua: ${profile.bestEndless} 🏆`
+    const nw = (t) => `<span class="nowrap">${t}</span>`;
+    document.getElementById('startSaveSummary').innerHTML = isReturning
+      ? `💾 Đã lưu: ${nw('Ngày ' + profile.day + lvTag)} • ${nw(profile.coins + ' 🪙')} • ${nw(profile.stars + ' ⭐')} • ${nw('Kỷ lục Đua: ' + profile.bestEndless + ' 🏆')}`
       : '🌱 Chào mừng chủ quán mới! Tự tay rót, lắc & pha chế phục vụ thú cưng!';
 
     const titleWeek = journal.week(profile.journal, profile.day);
@@ -6518,6 +6993,7 @@
         'Vào Cài đặt để xuất mã dự phòng.';
     }
     refreshAudioLabels();
+    applyFeatureGates();
     document.getElementById('startScreen').classList.remove('hidden');
   }
 
@@ -6610,11 +7086,21 @@
     }
   });
 
+  if (typeof ResizeObserver === 'function') {
+    const side = document.querySelector('.side-controls');
+    if (side) new ResizeObserver(() => placeDayBuffBar()).observe(side);
+  }
+
+  // Clear the "just unlocked" glow the first time a newly opened mode is used.
+  Object.entries(FEATURE_BUTTONS).forEach(([key, ids]) => ids.forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', () => markUnlockSeen(key));
+  }));
+
   document.getElementById('btnEndless').onclick = () => {
     window.BaristaAudio.playPop();
     if (gameMode === 'practice') exitPractice();
     else if (gameMode === 'challenge') exitChallenge();
-    else if (gameMode === 'endless') enterCareer();
+    else if (gameMode === 'endless') leaveEndless();
     else startEndlessMode();
   };
 
@@ -6642,10 +7128,58 @@
   };
 
   document.getElementById('btnShake').onclick = shakeCup;
+
+  // Keyboard: 1-5 hold to pour, Q-T toppings, Z-C snacks, Space shake, Enter serve, H hint, [ ] switch tray.
+  // Ignored while typing in a field, with modifier keys, on the title screen or when any modal is open.
+  function keyboardTarget(e) {
+    if (!ready || onStartScreen || adBusy || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return false;
+    return !document.querySelector('.modal-overlay.open');
+  }
+  function clickIfEnabled(btn) {
+    if (btn && !btn.disabled && btn.offsetParent !== null) btn.click();
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!keyboardTarget(e)) return;
+    const code = e.code || '';
+    const digit = /^(Digit|Numpad)([1-5])$/.exec(code);
+    if (digit) {
+      e.preventDefault();
+      if (e.repeat || pouringLiquid) return;
+      const btn = document.querySelectorAll('#liquidsRow .liquid-btn')[Number(digit[2]) - 1];
+      if (!btn) return;
+      startPouring(btn.dataset.liquid, btn, null);
+      if (pouringLiquid) pouringKey = code;
+      return;
+    }
+    if (e.repeat) return;
+    const letter = /^Key([A-Z])$/.exec(code)?.[1];
+    let handled = true;
+    if (letter && KEY_TOPPINGS.includes(letter)) clickIfEnabled(document.querySelectorAll('#toppingsRow .top-btn')[KEY_TOPPINGS.indexOf(letter)]);
+    else if (letter && KEY_SNACKS.includes(letter)) clickIfEnabled(document.querySelectorAll('#snackTrayBar .snack-btn')[KEY_SNACKS.indexOf(letter)]);
+    else if (letter === 'H') clickIfEnabled(document.querySelector('.hint-reveal-btn'));
+    else if (code === 'Space') clickIfEnabled(document.getElementById('btnShake'));
+    else if (code === 'Enter' || code === 'NumpadEnter') clickIfEnabled(document.getElementById('btnServe'));
+    else if (code === 'BracketLeft' || code === 'BracketRight') {
+      const tabs = [...document.querySelectorAll('#liquidTrayPager .tray-tab')];
+      const cur = tabs.findIndex((t) => t.classList.contains('active'));
+      if (tabs.length > 1) tabs[(cur + (code === 'BracketRight' ? 1 : tabs.length - 1)) % tabs.length].click();
+    } else handled = false;
+    if (handled) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (pouringKey && e.code === pouringKey) stopPouring();
+    // A focused button would otherwise fire a second click when Space is released.
+    if (e.code === 'Space' && keyboardTarget(e)) e.preventDefault();
+  });
   document.getElementById('btnServe').onclick = serveDrink;
   document.getElementById('btnTrash').onclick = resetCurrentCup;
   document.getElementById('btnOutOfStock').onclick = refuseOutOfStockOrder;
-  document.getElementById('btnQuests').onclick = () => { window.BaristaAudio.playPop(); openQuestsModal(); };
+  // The red dot opens the tab that actually has something to claim.
+  document.getElementById('btnQuests').onclick = (e) => {
+    window.BaristaAudio.playPop();
+    openQuestsModal(e.currentTarget.dataset.claimTab || currentQuestTab);
+  };
   document.getElementById('btnShop').onclick = () => { window.BaristaAudio.playPop(); openShopModal(currentShopTab); };
   document.getElementById('btnRecipes').onclick = () => {
     window.BaristaAudio.playPop();
@@ -6726,6 +7260,14 @@
   }
 
   document.getElementById('btnToggleMusic').onclick = toggleMusicSetting;
+  document.getElementById('btnToggleMotion').onclick = () => {
+    const v = profile.settings.reducedMotion;
+    profile.settings.reducedMotion = v === 'auto' ? true : v === true ? false : 'auto';
+    applyMotionPreference();
+    saveProfile();
+    window.BaristaAudio.playPop();
+  };
+  if (motionQuery?.addEventListener) motionQuery.addEventListener('change', applyMotionPreference);
   document.getElementById('btnStartMusic').onclick = toggleMusicSetting;
 
   document.getElementById('journeyPin').onclick = e => {
@@ -6755,8 +7297,17 @@
       renderJournal('workshop');
       return;
     }
+    if (button.hasAttribute('data-lab-sign')) {
+      const input = button.parentElement?.querySelector('[data-lab-sign-input]');
+      if (!input || !workshop.setLabSign(profile, input.value)) return;
+      saveProfile(true);
+      window.BaristaAudio.playPop();
+      popFeedback('✍️ Đã ký tên lên Trang công thức!');
+      renderJournal('workshop');
+      return;
+    }
     if (button.dataset.workshop) return workshopAction(button);
-    if (button.dataset.projBuild || button.dataset.projTint || button.dataset.projToggle) return projectAction(button);
+    if (button.dataset.projBuild || button.dataset.projTint || button.dataset.projToggle || button.dataset.projPreview) return projectAction(button);
     if (button.dataset.gradDrink || button.dataset.gradPartner || button.dataset.gradTrophy || button.dataset.gradReplay) return graduationAction(button);
     if (button.dataset.tale) return taleAction(button);
     if (button.matches('[data-trip],[data-label],[data-trip-page]')) return changeJourney(button);
@@ -6820,7 +7371,7 @@
   document.getElementById('btnStartEndless').onclick = () => {
     hideStartScreen();
     window.BaristaAudio.playPop();
-    startEndlessMode();
+    startEndlessMode(true);
   };
 
   document.getElementById('btnStartSettings').onclick = () => {
@@ -6832,12 +7383,23 @@
     window.BaristaAudio.playPop();
     closeAllModals();
     document.getElementById('tutPointer').style.display = 'none';
+    document.getElementById('btnHelpPractice').textContent = guidedTutorialActive
+      ? '✋ Bàn tay chỉ dẫn đang BẬT · bấm để tắt'
+      : '👆 Bật bàn tay chỉ dẫn cho cả ca này';
     document.getElementById('helpModal').classList.add('open');
   }
 
   document.getElementById('btnStartHelp').onclick = openHelpModal;
   document.getElementById('btnSettingsHelp').onclick = openHelpModal;
   document.getElementById('btnHelpPractice').onclick = () => {
+    if (guidedTutorialActive) {
+      window.BaristaAudio.playPop();
+      guidedTutorialActive = false;
+      closeAllModals();
+      updateChecklistAndHints();
+      popFeedback('✋ Đã tắt bàn tay chỉ dẫn');
+      return;
+    }
     window.BaristaAudio.playPerfect();
     guidedTutorialActive = true;
     closeAllModals();
@@ -6854,6 +7416,12 @@
     updateChecklistAndHints();
   };
 
+  document.getElementById('btnStartSettings').addEventListener('click', () => {
+    document.getElementById('btnBackToTitle').hidden = true;
+  });
+  document.getElementById('btnSettings').addEventListener('click', () => {
+    document.getElementById('btnBackToTitle').hidden = false;
+  });
   document.getElementById('btnBackToTitle').onclick = () => {
     window.BaristaAudio.playPop();
     showStartScreen();
@@ -6903,6 +7471,7 @@
     challengeFromTitle = false;
     profile = res.state;
     armedProjectKey = '';
+    applyMotionPreference();
     if (graduation) graduation.sync(profile);
     journal.recordMilestones(profile, window.BARISTA_DATA);
     beginSession(true);
@@ -6939,6 +7508,7 @@
     challengeState = dayState = endlessState = order = cup = pouringLiquid = null;
     challengeFromTitle = false;
     profile = window.SaveManager.reset();
+    applyMotionPreference();
     beginSession(false);
     window.BaristaAudio.setEnabled(profile.settings.sound);
     window.BaristaAudio.setMusicEnabled(profile.settings.music !== false);
@@ -7019,7 +7589,7 @@
   };
   document.getElementById('btnExitEndless').onclick = () => {
     window.BaristaAudio.playPop();
-    enterCareer();
+    leaveEndless();
   };
 
   let adBusy = false;
@@ -7072,6 +7642,7 @@
   document.getElementById('startScreen').inert = true;
   window.GameSDK.init().then(async () => {
     profile = await window.SaveManager.init();
+    applyMotionPreference();
     if (graduation) graduation.sync(profile);
     // Milestones first so legacy Full Shop saves are observed as existing in beginSession().
     journal.recordMilestones(profile, window.BARISTA_DATA);
