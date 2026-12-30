@@ -1,0 +1,509 @@
+/**
+ * SaveManager — Production-Ready Persistence Layer for Web & Mobile Casual Games
+ *
+ * Features:
+ * - Storage Adapter: CrazyGames Cloud Data (auto-detected) + localStorage fallback + in-memory fallback (safe in strict iframes)
+ * - Schema Versioning & Migration (safe upgrades across game versions)
+ * - Lightweight Integrity Checksum (FNV-1a) for Export/Import backup codes
+ * - Debounced cloud writes to avoid API rate limits
+ */
+window.SaveManager = (() => {
+  const SCHEMA_VERSION = 9;
+  const STORAGE_KEY = 'boba_paws_barista_save_v3';
+  const LEGACY_KEYS = ['boba_paws_barista_save_v1'];
+  const EXPORT_PREFIX = 'BP3.';
+
+  let storageMode = 'local'; // 'cloud' | 'local' | 'memory'
+  let memoryFallback = null;
+  let lastSavedAt = 0;
+  let cloudTimer = null;
+  let cloudBlocked = false;
+  let cloudBusy = false;
+  let queuedWrite = null;
+  let cloudError = false;
+  let localError = false;
+  let localBlocked = false;
+
+  function createDefaultState() {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      updatedAt: Date.now(),
+      day: 1,
+      coins: 30,
+      stars: 0,
+      ownedLiquids: ['coffee', 'milk', 'matcha'],
+      liquidBatches: {
+        coffee: [{ amount: 4, daysLeft: 3 }],
+        milk: [{ amount: 4, daysLeft: 3 }],
+        matcha: [{ amount: 4, daysLeft: 3 }]
+      },
+      toppingStock: { boba: 0, cream: 3, berry: 0, citrus: 0 },
+      snackStock: { croissant: 0, mochi: 0, macaron: 0 },
+      hotTrendDays: 0,
+      nextWeather: 'sunny',
+      needsRestock: false,
+      career: null,
+      pendingRestockCost: 0,
+      pendingMarketingId: 'none',
+      pendingInviteCustId: null,
+      baristaXp: 0,
+      giftedCustDay: 0,
+      giftedCustIds: [],
+      machineDurability: 100,
+      tutorials: { restock: false, outOfStock: false, rushDay: false },
+      equip: { nozzle: 0, espresso_lvl: 0, speaker: 0, fridge: 0, helper: 0 },
+      decors: [],
+      ownedSkins: ['classic'],
+      equippedSkin: 'classic',
+      unlockedSignatures: [],
+      branch: 0,
+      sponsorUsedDay: 0,
+      hearts: { cat: 0, bear: 0, fox: 0, bunny: 0, corgi: 0, capybara: 0 },
+      journal: window.BaristaJournal.clean(),
+      journey: window.BaristaJourney.clean(),
+      tales: window.BaristaTales.clean(),
+      workshop: window.BaristaWorkshop.clean(),
+      projects: window.BaristaProjects ? window.BaristaProjects.clean() : { items: {} },
+      graduation: window.BaristaGraduation ? window.BaristaGraduation.clean() : { graduated: false, graduatedDay: 0, celebrated: false, showTrophy: false, sigDrinkId: 'iced_coffee', partnerId: 'cat', postShifts: 0, lastPostDay: 0 },
+      dailyMeta: window.BaristaDailyMeta ? window.BaristaDailyMeta.clean() : { tickets: 0, lastCheckinDate: '', checkinStep: 0, checkinCycles: 0, questDate: '', quests: [], exchangeDate: '', exchangeCount: 0 },
+      decorStudio: window.BaristaDecorStudio ? window.BaristaDecorStudio.clean() : { owned: [], equipped: { wall:'default', window:'default', lights:'default', counter:'default', shelf:'default', mascot:'default' } },
+      challenges: window.BaristaChallenges ? window.BaristaChallenges.clean() : { stars: {}, claimed1: [], claimed3: [] },
+      bestEndless: 0,
+      settings: { sound: true, music: true }
+    };
+  }
+
+  /* ==========================================================================
+     CHECKSUM & BASE64 UTF-8 HELPERS
+     ========================================================================== */
+  function fnv1aHex(str) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+
+  function toBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function fromBase64(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  /* ==========================================================================
+     SCHEMA MIGRATION & SANITIZATION (Like Flyway for Player Save Data)
+     ========================================================================== */
+  function clampInt(val, min, max, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.floor(n)));
+  }
+
+  function migrateAndSanitize(raw) {
+    const def = createDefaultState();
+    if (!raw || typeof raw !== 'object') return def;
+
+    const validLiquids = new Set(['coffee', 'milk', 'matcha', 'strawberry', 'mango', 'taro', 'soda']);
+    const validDecors = new Set(['plant', 'lights', 'espresso', 'pastry', 'luckycat']);
+    const validSkins = new Set(['classic', 'cat_ears', 'bear_gold', 'crystal_star', 'royal_crown']);
+    const validSigs = new Set(['sig_royal_matcha', 'sig_berry_cheese', 'sig_emerald_tropics', 'sig_taro_berry', 'sig_taro_espresso', 'sig_galaxy_taro']);
+
+    // Handle v1 legacy save (which had `upgrades` instead of `decors`)
+    let decors = Array.isArray(raw.decors)
+      ? raw.decors
+      : Array.isArray(raw.upgrades)
+      ? raw.upgrades
+      : def.decors;
+    decors = [...new Set(decors.filter((d) => validDecors.has(d)))];
+
+    let ownedLiquids = Array.isArray(raw.ownedLiquids) ? raw.ownedLiquids : def.ownedLiquids;
+    ownedLiquids = [...new Set(['coffee', 'milk', 'matcha', ...ownedLiquids.filter((l) => validLiquids.has(l))])];
+
+    const rawEq = (raw.equip && typeof raw.equip === 'object') ? raw.equip : {};
+    const rawHearts = (raw.hearts && typeof raw.hearts === 'object') ? raw.hearts : {};
+    const rawSettings = (raw.settings && typeof raw.settings === 'object') ? raw.settings : {};
+    const rawBatches = (raw.liquidBatches && typeof raw.liquidBatches === 'object') ? raw.liquidBatches : null;
+    const rawTopStock = (raw.toppingStock && typeof raw.toppingStock === 'object') ? raw.toppingStock : null;
+    const rawSnackStock = (raw.snackStock && typeof raw.snackStock === 'object') ? raw.snackStock : null;
+    const rawTutorials = (raw.tutorials && typeof raw.tutorials === 'object') ? raw.tutorials : {};
+    const validWeathers = new Set(['sunny', 'hot', 'rainy', 'festival']);
+
+    // Sanitize FIFO liquid batches (or seed starter stock when migrating from v4 or older)
+    const liquidBatches = {};
+    ownedLiquids.forEach((liqId) => {
+      if (rawBatches && Array.isArray(rawBatches[liqId])) {
+        const cleaned = rawBatches[liqId]
+          .map((b) => ({
+            amount: Math.max(0, Math.min(30, Number(b?.amount) || 0)),
+            daysLeft: clampInt(b?.daysLeft, 1, 8, 3)
+          }))
+          .filter((b) => b.amount > 1e-8);
+        liquidBatches[liqId] = cleaned;
+      } else if (!rawBatches) {
+        // Legacy save migration: grant 1 fresh 4-cup jar per unlocked liquid
+        liquidBatches[liqId] = [{ amount: 4, daysLeft: 3 }];
+      } else {
+        liquidBatches[liqId] = [];
+      }
+    });
+
+    const toppingStock = rawTopStock
+      ? {
+          boba: clampInt(rawTopStock.boba, 0, 9, 0),
+          cream: clampInt(rawTopStock.cream, 0, 9, 0),
+          berry: clampInt(rawTopStock.berry, 0, 9, 0),
+          citrus: clampInt(rawTopStock.citrus, 0, 9, 0)
+        }
+      : {
+          boba: raw.day > 1 ? 3 : 0,
+          cream: 3,
+          berry: raw.day > 1 ? 3 : 0,
+          citrus: raw.day > 1 ? 3 : 0
+        };
+
+    const snackStock = rawSnackStock
+      ? {
+          croissant: clampInt(rawSnackStock.croissant, 0, 6, 0),
+          mochi: clampInt(rawSnackStock.mochi, 0, 6, 0),
+          macaron: clampInt(rawSnackStock.macaron, 0, 6, 0)
+        }
+      : { croissant: 0, mochi: 0, macaron: 0 };
+
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : Date.now(),
+      day: clampInt(raw.day, 1, 9999, def.day),
+      coins: clampInt(raw.coins, 0, 9999999, def.coins),
+      stars: clampInt(raw.stars, 0, 999999, def.stars),
+      ownedLiquids,
+      liquidBatches,
+      toppingStock,
+      snackStock,
+      hotTrendDays: clampInt(raw.hotTrendDays, 0, 5, 0),
+      nextWeather: validWeathers.has(raw.nextWeather) ? raw.nextWeather : 'sunny',
+      needsRestock: !!raw.needsRestock,
+      career: !raw.needsRestock && raw.career?.day === raw.day ? raw.career : null,
+      pendingRestockCost: raw.needsRestock ? clampInt(raw.pendingRestockCost, 0, 9999999, 0) : 0,
+      pendingMarketingId: raw.needsRestock && ['flyer','ads','influencer'].includes(raw.pendingMarketingId)
+        ? raw.pendingMarketingId : 'none',
+      pendingInviteCustId: ['cat','bear','fox','bunny','corgi','capybara'].includes(raw.pendingInviteCustId)
+        ? raw.pendingInviteCustId : null,
+      baristaXp: raw.baristaXp !== undefined
+        ? clampInt(raw.baristaXp, 0, 99999999, 0)
+        : (window.BaristaXP ? window.BaristaXP.estimateLegacyXp(raw) : 0),
+      giftedCustDay: clampInt(raw.giftedCustDay, 0, 9999, 0),
+      giftedCustIds: Array.isArray(raw.giftedCustIds)
+        ? [...new Set(raw.giftedCustIds.filter(id => ['cat','bear','fox','bunny','corgi','capybara'].includes(id)))]
+        : [],
+      machineDurability: clampInt(raw.machineDurability, 0, 100, 100),
+      tutorials: {
+        restock: !!rawTutorials.restock,
+        outOfStock: !!rawTutorials.outOfStock,
+        rushDay: !!rawTutorials.rushDay
+      },
+      equip: {
+        nozzle: clampInt(rawEq.nozzle, 0, 5, 0),
+        espresso_lvl: clampInt(rawEq.espresso_lvl, 0, 5, 0),
+        speaker: clampInt(rawEq.speaker, 0, 5, 0),
+        fridge: clampInt(rawEq.fridge, 0, 5, 0),
+        helper: clampInt(rawEq.helper, 0, 5, 0)
+      },
+      decors,
+      ownedSkins: [...new Set(['classic', ...(Array.isArray(raw.ownedSkins) ? raw.ownedSkins.filter((s) => validSkins.has(s)) : [])])],
+      equippedSkin: validSkins.has(raw.equippedSkin) ? raw.equippedSkin : 'classic',
+      unlockedSignatures: [...new Set(Array.isArray(raw.unlockedSignatures) ? raw.unlockedSignatures.filter((s) => validSigs.has(s)) : [])],
+      branch: clampInt(raw.branch, 0, 2, 0),
+      sponsorUsedDay: clampInt(raw.sponsorUsedDay, 0, 9999, 0),
+      hearts: {
+        cat: clampInt(rawHearts.cat, 0, 99, 0),
+        bear: clampInt(rawHearts.bear, 0, 99, 0),
+        fox: clampInt(rawHearts.fox, 0, 99, 0),
+        bunny: clampInt(rawHearts.bunny, 0, 99, 0),
+        corgi: clampInt(rawHearts.corgi, 0, 99, 0),
+        capybara: clampInt(rawHearts.capybara, 0, 99, 0)
+      },
+      journal: window.BaristaJournal.clean(raw.journal),
+      journey: window.BaristaJourney.clean(raw.journey),
+      tales: window.BaristaTales.clean(raw.tales),
+      workshop: window.BaristaWorkshop.clean(raw.workshop),
+      projects: window.BaristaProjects ? window.BaristaProjects.clean(raw.projects) : def.projects,
+      graduation: window.BaristaGraduation ? window.BaristaGraduation.clean(raw.graduation) : def.graduation,
+      dailyMeta: window.BaristaDailyMeta ? window.BaristaDailyMeta.clean(raw.dailyMeta) : def.dailyMeta,
+      decorStudio: window.BaristaDecorStudio ? window.BaristaDecorStudio.clean(raw.decorStudio) : def.decorStudio,
+      challenges: window.BaristaChallenges ? window.BaristaChallenges.clean(raw.challenges) : def.challenges,
+      bestEndless: clampInt(raw.bestEndless, 0, 99999, 0),
+      settings: {
+        sound: typeof rawSettings.sound === 'boolean' ? rawSettings.sound : true,
+        music: typeof rawSettings.music === 'boolean' ? rawSettings.music : true
+      }
+    };
+  }
+
+  /* ==========================================================================
+     ENVELOPE PACKAGING (JSON + Checksum)
+     ========================================================================== */
+  function packEnvelope(state) {
+    const clean = migrateAndSanitize(state);
+    const dataJson = JSON.stringify(clean);
+    const hash = fnv1aHex(dataJson);
+    return JSON.stringify({ v: SCHEMA_VERSION, h: hash, d: clean });
+  }
+
+  function unpackEnvelope(rawStr, requireChecksum = false) {
+    if (!rawStr || typeof rawStr !== 'string') return { ok: false, error: 'Dữ liệu trống.' };
+    let parsed;
+    try {
+      parsed = JSON.parse(rawStr);
+    } catch (_) {
+      return { ok: false, error: 'Định dạng JSON không hợp lệ.' };
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+        parsed.v > SCHEMA_VERSION || parsed.schemaVersion > SCHEMA_VERSION) {
+      return { ok: false, error: 'Bản lưu không hợp lệ hoặc cần phiên bản game mới hơn.' };
+    }
+    // Envelope format { v, h, d }
+    if (parsed && typeof parsed === 'object' && parsed.d && typeof parsed.h === 'string') {
+      const checkHash = fnv1aHex(JSON.stringify(parsed.d));
+      if (checkHash !== parsed.h || typeof parsed.d !== 'object' || Array.isArray(parsed.d) || parsed.d.schemaVersion > SCHEMA_VERSION) {
+        return { ok: false, error: 'Mã lưu bị thay đổi hoặc lỗi checksum!' };
+      }
+      return { ok: true, state: migrateAndSanitize(parsed.d) };
+    }
+
+    // Plain legacy JSON object (allowed for local migration, rejected if strict export import)
+    if (requireChecksum || 'd' in parsed || 'h' in parsed || !('day' in parsed || 'coins' in parsed || 'upgrades' in parsed)) {
+      return { ok: false, error: 'Mã lưu thiếu chữ ký xác thực.' };
+    }
+    return { ok: true, state: migrateAndSanitize(parsed) };
+  }
+
+  /* ==========================================================================
+     LOW-LEVEL ADAPTERS (CrazyGames Cloud + localStorage + Memory)
+     ========================================================================== */
+  function hasCrazyCloud() {
+    return !!(typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data);
+  }
+
+  function readLocal(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (_) {
+      return key === STORAGE_KEY ? memoryFallback : null;
+    }
+  }
+
+  function writeLocal(key, value) {
+    if (key === STORAGE_KEY) memoryFallback = value;
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function removeLocal(key) {
+    if (key === STORAGE_KEY) memoryFallback = null;
+    try {
+      localStorage.removeItem(key);
+    } catch (_) {}
+  }
+
+  async function readCloud(key) {
+    if (!hasCrazyCloud()) return null;
+    try {
+      const val = window.CrazyGames.SDK.data.getItem(key);
+      return (val && typeof val.then === 'function') ? await val : val;
+    } catch (e) {
+      cloudBlocked = true;
+      console.warn('[SaveManager] Cloud read failed, using local', e);
+      return null;
+    }
+  }
+
+  // One write in flight. A newer snapshot supersedes any not yet dispatched.
+  async function flushCloud() {
+    clearTimeout(cloudTimer);
+    cloudTimer = null;
+    if (cloudBusy || cloudBlocked || !queuedWrite) return;
+    const value = queuedWrite;
+    queuedWrite = null;
+    cloudBusy = true;
+    try {
+      await window.CrazyGames.SDK.data.setItem(STORAGE_KEY, value);
+      cloudError = false;
+    } catch (e) {
+      cloudError = true;
+      console.warn('[SaveManager] Cloud write failed', e);
+    } finally {
+      cloudBusy = false;
+      if (queuedWrite && !cloudTimer) flushCloud();
+    }
+  }
+
+  /* ==========================================================================
+     PUBLIC API
+     ========================================================================== */
+  async function init() {
+    const localOk = writeLocal('__bp_test__', '1');
+    if (localOk) removeLocal('__bp_test__');
+
+    if (hasCrazyCloud()) storageMode = 'cloud';
+    else if (localOk) storageMode = 'local';
+    else storageMode = 'memory';
+
+    // Load from both local & cloud, pick the newest valid save!
+    const localRaw = readLocal(STORAGE_KEY);
+    const cloudRaw = await readCloud(STORAGE_KEY);
+
+    const localRes = localRaw ? unpackEnvelope(localRaw, false) : { ok: false };
+    const cloudRes = cloudRaw ? unpackEnvelope(cloudRaw, false) : { ok: false };
+    // After an offline session, never let a new local game silently overwrite
+    // an existing remote career that we could not read at the time.
+    if (cloudBlocked && !localRes.ok && localOk) {
+      try { localStorage.setItem(STORAGE_KEY + '_offline', '1'); } catch (_) {}
+    }
+    if (!cloudBlocked && localOk) {
+      try {
+        const offlineKey = STORAGE_KEY + '_offline';
+        if (localStorage.getItem(offlineKey) && cloudRes.ok && localRes.ok) {
+          localStorage.setItem(STORAGE_KEY + '_offline_backup', localRaw);
+          localRes.ok = false;
+        }
+        if (!cloudRaw || cloudRes.ok) localStorage.removeItem(offlineKey);
+      } catch (_) { cloudBlocked = true; }
+    }
+
+    // Never overwrite an unreadable or newer-format save automatically.
+    if (cloudRaw && !cloudRes.ok) cloudBlocked = true;
+    if (localRaw && !localRes.ok && !localRes.state) localBlocked = true;
+    const prior = localRes.ok ? JSON.parse(localRaw) : null;
+    if (prior && (prior.v !== SCHEMA_VERSION || !prior.d?.journal)) {
+      try {
+        const backupKey = STORAGE_KEY + (prior.v === SCHEMA_VERSION ? '_pre_journal' : '_pre_v9');
+        if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, localRaw);
+      } catch (_) { localBlocked = true; }
+    }
+    let chosen = null;
+    if (localRes.ok && cloudRes.ok) {
+      chosen = (cloudRes.state.updatedAt >= localRes.state.updatedAt) ? cloudRes.state : localRes.state;
+    } else if (cloudRes.ok) {
+      chosen = cloudRes.state;
+    } else if (localRes.ok) {
+      chosen = localRes.state;
+    } else {
+      // Try migrating legacy keys
+      for (const legKey of LEGACY_KEYS) {
+        const legRaw = readLocal(legKey);
+        if (legRaw) {
+          const legRes = unpackEnvelope(legRaw, false);
+          if (legRes.ok) {
+            chosen = legRes.state;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!chosen) chosen = createDefaultState();
+    // Merely opening the title screen must not advance the save timestamp.
+    lastSavedAt = localRes.ok || cloudRes.ok ? chosen.updatedAt : 0;
+    if (cloudRes.ok && chosen === cloudRes.state && !localBlocked) {
+      localError = !writeLocal(STORAGE_KEY, cloudRaw);
+    }
+    return chosen;
+  }
+
+  function save(state, immediateCloud = false) {
+    state.updatedAt = Date.now();
+    state.schemaVersion = SCHEMA_VERSION;
+    const packed = packEnvelope(state);
+    localError = localBlocked || !writeLocal(STORAGE_KEY, packed);
+    if (!localError) lastSavedAt = state.updatedAt;
+    if (hasCrazyCloud() && !cloudBlocked) {
+      clearTimeout(cloudTimer);
+      queuedWrite = packed;
+      if (immediateCloud) flushCloud();
+      else cloudTimer = setTimeout(flushCloud, 350);
+    }
+    return state;
+  }
+
+  function exportCode(state) {
+    const packed = packEnvelope(state);
+    return EXPORT_PREFIX + toBase64(packed);
+  }
+
+  function importCode(code, validate) {
+    if (!code || typeof code !== 'string') {
+      return { ok: false, error: 'Vui lòng dán mã sao lưu vào ô trống.' };
+    }
+    const trimmed = code.trim();
+    if (!trimmed.startsWith(EXPORT_PREFIX)) {
+      return { ok: false, error: 'Mã sao lưu không đúng định dạng (phải bắt đầu bằng BP3.).' };
+    }
+    let decoded;
+    try {
+      decoded = fromBase64(trimmed.slice(EXPORT_PREFIX.length));
+    } catch (_) {
+      return { ok: false, error: 'Mã sao lưu bị thiếu ký tự hoặc hỏng Base64.' };
+    }
+    const res = unpackEnvelope(decoded, true);
+    if (!res.ok) return res;
+
+    if (validate && !validate(res.state)) {
+      return { ok: false, error: 'Dữ liệu ca không hợp lệ. Đã giữ nguyên bản lưu hiện tại.' };
+    }
+    try {
+      const previous = localStorage.getItem(STORAGE_KEY);
+      if (previous) localStorage.setItem(STORAGE_KEY + '_before_import', previous);
+      localBlocked = false;
+    } catch (_) {
+      if (storageMode !== 'memory' && !localError) {
+        return { ok: false, error: 'Không đủ chỗ sao lưu trước khi nhập. Đã giữ nguyên dữ liệu.' };
+      }
+    }
+    save(res.state, true);
+    return { ok: true, state: res.state };
+  }
+
+  function reset() {
+    // Replace in a single write so a failed reset never deletes the old save first.
+    localBlocked = false;
+    const fresh = createDefaultState();
+    save(fresh, true);
+    return fresh;
+  }
+
+  function getStatus() {
+    return {
+      mode: storageMode,
+      cloudError: cloudBlocked || cloudError,
+      localError: localBlocked || localError,
+      schemaVersion: SCHEMA_VERSION,
+      lastSavedAt
+    };
+  }
+
+  return {
+    init,
+    save,
+    flushCloud,
+    exportCode,
+    importCode,
+    reset,
+    getStatus,
+    createDefaultState,
+    migrateAndSanitize
+  };
+})();

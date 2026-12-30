@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Cozy Corgi Barista Customer -->
+  <g stroke="#59351d" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Fluffy ears -->
+    <path d="M26 52 L20 18 Q20 12 28 16 L50 34 Z" fill="#e89a48"/>
+    <path d="M29 44 L25 23 L43 35 Z" fill="#f7b7c4" stroke="none"/>
+    <path d="M102 52 L108 18 Q108 12 100 16 L78 34 Z" fill="#e89a48"/>
+    <path d="M99 44 L103 23 L85 35 Z" fill="#f7b7c4" stroke="none"/>
+    <!-- Body & cute green scarf -->
+    <path d="M32 122 C32 94 96 94 96 122 Z" fill="#e89a48"/>
+    <path d="M48 122 C48 103 80 103 80 122 Z" fill="#fff8ec" stroke="none"/>
+    <path d="M36 96 Q64 108 92 96 L90 108 Q64 118 38 108 Z" fill="#4ab370"/>
+    <!-- Head -->
+    <ellipse cx="64" cy="68" rx="38" ry="33" fill="#e89a48"/>
+    <!-- White corgi face blaze & cheeks -->
+    <path d="M64 38 C56 38 56 54 50 62 C36 66 32 82 44 92 C54 100 74 100 84 92 C96 82 92 66 78 62 C72 54 72 38 64 38 Z" fill="#fff8ec" stroke="none"/>
+    <!-- Eyes -->
+    <circle cx="48" cy="64" r="4.5" fill="#422412" stroke="none"/>
+    <circle cx="46.5" cy="62.5" r="1.5" fill="#fff" stroke="none"/>
+    <circle cx="80" cy="64" r="4.5" fill="#422412" stroke="none"/>
+    <circle cx="78.5" cy="62.5" r="1.5" fill="#fff" stroke="none"/>
+    <!-- Blush -->
+    <ellipse cx="38" cy="74" rx="6" ry="3.5" fill="#f79bb4" opacity="0.65" stroke="none"/>
+    <ellipse cx="90" cy="74" rx="6" ry="3.5" fill="#f79bb4" opacity="0.65" stroke="none"/>
+    <!-- Nose & happy smile -->
+    <ellipse cx="64" cy="72" rx="5.5" ry="4" fill="#422412" stroke="none"/>
+    <path d="M56 79 Q64 86 72 79" fill="none" stroke="#422412" stroke-width="2.6"/>
+    <!-- Tiny golden beret -->
+    <path d="M46 37 Q64 24 82 37 Q64 42 46 37 Z" fill="#ffd447"/>
+    <circle cx="64" cy="27" r="3" fill="#e08e0b"/>
+  </g>
+</svg>

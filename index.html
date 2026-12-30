@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Boba Paws" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Boba Paws: Barista</title>
+  <meta name="theme-color" content="#f5dab4" />
+  <link rel="manifest" href="manifest.json?v=barista63" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=barista63" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=barista63" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=barista63" />
+  <link rel="stylesheet" href="style.css?v=barista63" />
+</head>
+<body>
+
+<div class="game-frame theme-cozy" id="gameFrame">
+  <!-- START / TITLE SCREEN -->
+  <div class="start-screen" id="startScreen">
+    <div class="start-top-bar">
+      <div class="start-pill" id="startBranchTag">☕ Tiệm Nhỏ Nắng Chiều</div>
+      <button class="hud-btn" id="btnStartMusic" title="Bật/tắt nhạc nền">🎵 Nhạc: Bật</button>
+    </div>
+
+    <div class="start-logo-wrap">
+      <div class="start-logo">🐾 Boba Paws</div>
+      <div class="start-ribbon">BARISTA CAFÉ</div>
+    </div>
+
+    <div class="start-hero">
+      <div class="hero-stage-circle"></div>
+      <img class="hero-char" src="assets/cust_cat.png" alt="Mèo Mochi" />
+      <img class="hero-char right" src="assets/cust_bunny.png" alt="Thỏ Bông" />
+      <div class="hero-cups">
+        <img src="assets/cup_coffee.png" alt="Cà phê đá" />
+        <img src="assets/cup_strawberry.png" alt="Trà sữa dâu" />
+        <img src="assets/cup_matcha.png" alt="Matcha kem" />
+      </div>
+    </div>
+
+    <div class="start-save-card" id="startSaveSummary">
+      🌱 Chào mừng chủ quán mới! Tự tay rót, lắc & pha chế phục vụ thú cưng!
+    </div>
+
+    <div class="start-actions">
+      <button class="start-play-btn" id="btnStartPlay">▶ MỞ QUÁN NGAY!</button>
+      <button class="journal-link" id="btnStartJournal">📔 Sổ quán · Sự kiện và bộ sưu tập</button>
+      <button class="journal-link" id="btnStartChallenges" style="background:#f5f0ff;border-color:#8a56d6;color:#4c1d95;">🏆 Thử Thách 30 Màn · 0/90 ⭐</button>
+      <div class="start-sub-row">
+        <button class="btn-amber" id="btnStartEndless" style="margin:0;padding:9px 4px;font-size:12px;">⚡ Đua Điểm</button>
+        <button class="btn-soft" id="btnPractice" style="margin:0;padding:9px 4px;font-size:12px;">🧋 Luyện pha</button>
+        <button class="btn-soft" id="btnStartHelp" style="margin:0;padding:9px 4px;font-size:12px;">❓ Cách chơi</button>
+        <button class="btn-soft" id="btnStartSettings" style="margin:0;padding:9px 4px;font-size:12px;">⚙️ Cài đặt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HUD -->
+  <header class="hud-bar">
+    <div class="hud-left">
+      <div class="day-pill" id="dayText">Ngày 1</div>
+      <div class="cust-pill" id="custProgress">1/4</div>
+      <div class="coin-pill">🪙 <span id="coinText">0</span></div>
+      <div class="rep-pill">⭐ <span id="starText">0</span></div>
+    </div>
+    <div class="hud-actions">
+      <button class="endless-pill" id="btnEndless" title="Chế độ Đua Điểm Vô Tận (3 mạng)">⚡ Đua</button>
+      <button class="hud-btn" id="btnQuests" title="Nhiệm vụ ngày & Hạng quán">🎯</button>
+      <button class="hud-btn" id="btnShop" title="Cửa hàng & Nâng cấp">🏪</button>
+      <button class="hud-btn" id="btnRecipes" title="Sổ công thức & Khách quen">📖</button>
+      <button class="hud-btn" id="btnSettings" title="Cài đặt & Lưu tiến trình">⚙️</button>
+    </div>
+  </header>
+
+  <!-- BRANCH GOAL PROGRESS STRIP -->
+  <div class="goal-strip" id="goalStrip" title="Bấm để mở mục Chi nhánh & Nâng cấp">
+    <div class="goal-copy"><span id="goalText">🎯 Mục tiêu: Sân Vườn (0/15 ⭐ • 30/360 🪙)</span>
+    <button hidden id="journeyPin"></button></div>
+    <div class="goal-progress-wrap"><div class="goal-progress-fill" id="goalFill"></div></div>
+  </div>
+
+  <!-- TOP CAFE COUNTER + CUSTOMER ORDER -->
+  <section class="cafe-scene">
+    <svg class="cafe-bg-svg" viewBox="0 0 440 196" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fff4df"/>
+          <stop offset="65%" stop-color="#f5dab4"/>
+          <stop offset="100%" stop-color="#e8c393"/>
+        </linearGradient>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#9ad4f5"/>
+          <stop offset="60%" stop-color="#ffe5be"/>
+          <stop offset="100%" stop-color="#ffcf9e"/>
+        </linearGradient>
+        <linearGradient id="sunBeam" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fff8d1" stop-opacity="0.58"/>
+          <stop offset="100%" stop-color="#fff8d1" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="bulbGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff3a8" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#ffd447" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- Warm striped café wallpaper -->
+      <rect width="440" height="196" fill="url(#wallGrad)"/>
+      <g fill="#e6c496" opacity="0.32">
+        <rect x="0" y="0" width="20" height="130"/>
+        <rect x="40" y="0" width="20" height="130"/>
+        <rect x="80" y="0" width="20" height="130"/>
+        <rect x="120" y="0" width="20" height="130"/>
+        <rect x="160" y="0" width="20" height="130"/>
+        <rect x="200" y="0" width="20" height="130"/>
+        <rect x="240" y="0" width="20" height="130"/>
+        <rect x="280" y="0" width="20" height="130"/>
+        <rect x="320" y="0" width="20" height="130"/>
+        <rect x="360" y="0" width="20" height="130"/>
+        <rect x="400" y="0" width="20" height="130"/>
+      </g>
+
+      <!-- Cozy wooden wainscoting (lower wall paneling) -->
+      <rect x="0" y="124" width="440" height="54" fill="#c78d56"/>
+      <rect x="0" y="122" width="440" height="5" fill="#9c6434" stroke="#6b4124" stroke-width="1.5"/>
+      <g stroke="#a36a39" stroke-width="2" opacity="0.6">
+        <line x1="36" y1="127" x2="36" y2="178"/>
+        <line x1="72" y1="127" x2="72" y2="178"/>
+        <line x1="108" y1="127" x2="108" y2="178"/>
+        <line x1="144" y1="127" x2="144" y2="178"/>
+        <line x1="180" y1="127" x2="180" y2="178"/>
+        <line x1="216" y1="127" x2="216" y2="178"/>
+        <line x1="252" y1="127" x2="252" y2="178"/>
+        <line x1="288" y1="127" x2="288" y2="178"/>
+        <line x1="324" y1="127" x2="324" y2="178"/>
+        <line x1="360" y1="127" x2="360" y2="178"/>
+        <line x1="396" y1="127" x2="396" y2="178"/>
+      </g>
+
+      <!-- Café Striped Top Awning Valance -->
+      <g>
+        <path d="M0,0 L440,0 L440,14 Q420,22 400,14 Q380,22 360,14 Q340,22 320,14 Q300,22 280,14 Q260,22 240,14 Q220,22 200,14 Q180,22 160,14 Q140,22 120,14 Q100,22 80,14 Q60,22 40,14 Q20,22 0,14 Z"
+              fill="#d96752" stroke="#6b4124" stroke-width="2"/>
+        <g fill="#fff5e0" opacity="0.92">
+          <rect x="20" y="0" width="20" height="14"/>
+          <rect x="60" y="0" width="20" height="14"/>
+          <rect x="100" y="0" width="20" height="14"/>
+          <rect x="140" y="0" width="20" height="14"/>
+          <rect x="180" y="0" width="20" height="14"/>
+          <rect x="220" y="0" width="20" height="14"/>
+          <rect x="260" y="0" width="20" height="14"/>
+          <rect x="300" y="0" width="20" height="14"/>
+          <rect x="340" y="0" width="20" height="14"/>
+          <rect x="380" y="0" width="20" height="14"/>
+          <rect x="420" y="0" width="20" height="14"/>
+        </g>
+      </g>
+
+      <!-- Cozy Window on Left with Afternoon Sunbeam -->
+      <g id="studioWindowGroup" class="studio-window-group" transform="translate(14, 24)">
+        <rect x="-3" y="88" width="102" height="9" rx="4" fill="#a86d3d" stroke="#6b4124" stroke-width="2"/>
+        <rect x="0" y="0" width="96" height="88" rx="9" fill="url(#skyGrad)" stroke="#7a4c2a" stroke-width="4"/>
+        <!-- Soft distant trees & clouds outside -->
+        <ellipse cx="26" cy="24" rx="16" ry="7" fill="#fff" opacity="0.88"/>
+        <ellipse cx="66" cy="36" rx="18" ry="7" fill="#fff" opacity="0.78"/>
+        <circle cx="22" cy="84" r="18" fill="#82bf78" opacity="0.75"/>
+        <circle cx="62" cy="86" r="22" fill="#6fb065" opacity="0.7"/>
+        <!-- Window frame muntins -->
+        <line x1="48" y1="0" x2="48" y2="88" stroke="#7a4c2a" stroke-width="3.5"/>
+        <line x1="0" y1="45" x2="96" y2="45" stroke="#7a4c2a" stroke-width="3.5"/>
+        <!-- Tiny potted succulent on sill -->
+        <path d="M74,88 L86,88 L84,78 L76,78 Z" fill="#d97b54" stroke="#6b4124" stroke-width="1.5"/>
+        <circle cx="80" cy="75" r="5" fill="#5fb362" stroke="#3c7340" stroke-width="1.2"/>
+      </g>
+      <!-- Diagonal Golden Sunlight Beam -->
+      <polygon points="14,112 110,24 250,178 90,178" fill="url(#sunBeam)"/>
+
+      <!-- Cute Wall Frame & Chalkboard Menu (Center-Left) -->
+      <g transform="translate(136, 26)">
+        <rect x="0" y="0" width="44" height="50" rx="6" fill="#fff7e8" stroke="#8a5632" stroke-width="3"/>
+        <circle cx="22" cy="24" r="11" fill="#f3c694"/>
+        <path d="M13,20 L15,12 L20,17" fill="#f3c694" stroke="#6b4124" stroke-width="1.5"/>
+        <path d="M31,20 L29,12 L24,17" fill="#f3c694" stroke="#6b4124" stroke-width="1.5"/>
+        <circle cx="18" cy="24" r="1.5" fill="#59351d"/>
+        <circle cx="26" cy="24" r="1.5" fill="#59351d"/>
+        <path d="M20,28 Q22,30 24,28" fill="none" stroke="#59351d" stroke-width="1.5"/>
+      </g>
+
+      <!-- Warm Double Wooden Shelves on Right (Jars, Mugs, Kettle, Books) -->
+      <g id="studioCafeShelf" class="studio-shelf-group" transform="translate(262, 26)">
+        <!-- Top shelf -->
+        <rect x="0" y="34" width="160" height="8" rx="3.5" fill="#a86d3d" stroke="#6b4124" stroke-width="2"/>
+        <rect x="10" y="10" width="20" height="24" rx="4" fill="#7d4a2a" stroke="#59351d" stroke-width="1.8"/>
+        <rect x="13" y="6" width="14" height="4" rx="2" fill="#e5b880" stroke="#59351d" stroke-width="1.3"/>
+        <rect x="36" y="13" width="18" height="21" rx="4" fill="#73b568" stroke="#59351d" stroke-width="1.8"/>
+        <rect x="39" y="9" width="12" height="4" rx="2" fill="#e5b880" stroke="#59351d" stroke-width="1.3"/>
+        <rect x="60" y="16" width="18" height="18" rx="4" fill="#f7f1e3" stroke="#59351d" stroke-width="1.8"/>
+        <rect x="84" y="12" width="18" height="22" rx="4" fill="#f3a6b8" stroke="#59351d" stroke-width="1.8"/>
+        <rect x="108" y="8" width="20" height="26" rx="4" fill="#e5b368" stroke="#59351d" stroke-width="1.8"/>
+        <!-- Mini plant on shelf -->
+        <path d="M134,34 L152,34 L149,21 L137,21 Z" fill="#d97b54" stroke="#6b4124" stroke-width="1.6"/>
+        <circle cx="143" cy="17" r="7" fill="#5fb362" stroke="#3c7340" stroke-width="1.4"/>
+
+        <!-- Second shelf below -->
+        <rect x="12" y="76" width="148" height="8" rx="3.5" fill="#a86d3d" stroke="#6b4124" stroke-width="2"/>
+        <!-- Copper kettle -->
+        <ellipse cx="42" cy="67" rx="14" ry="9" fill="#d97a46" stroke="#6b3419" stroke-width="1.8"/>
+        <path d="M28,67 Q20,64 22,58" fill="none" stroke="#6b3419" stroke-width="2.2" stroke-linecap="round"/>
+        <rect x="70" y="56" width="14" height="20" rx="2" fill="#6b8e78" stroke="#3e5948" stroke-width="1.5"/>
+        <rect x="86" y="59" width="12" height="17" rx="2" fill="#e08e5a" stroke="#6b4124" stroke-width="1.5"/>
+        <rect x="100" y="54" width="14" height="22" rx="2" fill="#d4a359" stroke="#6b4124" stroke-width="1.5"/>
+        <circle cx="136" cy="66" r="9" fill="#fff7e8" stroke="#6b4124" stroke-width="1.8"/>
+      </g>
+
+      <!-- Upgrades drawn live on the counter -->
+      <g id="decor-plant" class="decor-layer" transform="translate(106, 12)">
+        <line x1="18" y1="0" x2="18" y2="24" stroke="#6e4427" stroke-width="2.5"/>
+        <path d="M5,22 L31,22 L27,40 L9,40 Z" fill="#d97b54" stroke="#6e4427" stroke-width="2"/>
+        <circle cx="10" cy="22" r="9" fill="#5fb362" stroke="#3c7340" stroke-width="1.8"/>
+        <circle cx="25" cy="21" r="10" fill="#72c775" stroke="#3c7340" stroke-width="1.8"/>
+        <circle cx="18" cy="16" r="9" fill="#4ea352" stroke="#3c7340" stroke-width="1.8"/>
+        <path d="M8,32 Q2,46 7,58" fill="none" stroke="#4ea352" stroke-width="3" stroke-linecap="round"/>
+        <path d="M27,31 Q34,45 29,56" fill="none" stroke="#5fb362" stroke-width="3" stroke-linecap="round"/>
+      </g>
+
+      <g id="decor-lights" class="decor-layer">
+        <path d="M0,18 Q110,44 220,22 Q330,44 440,18" fill="none" stroke="#6e4427" stroke-width="2"/>
+        <g>
+          <circle cx="52" cy="29" r="14" fill="url(#bulbGlow)"/>
+          <circle cx="122" cy="32" r="14" fill="url(#bulbGlow)"/>
+          <circle cx="195" cy="26" r="14" fill="url(#bulbGlow)"/>
+          <circle cx="280" cy="29" r="14" fill="url(#bulbGlow)"/>
+          <circle cx="350" cy="32" r="14" fill="url(#bulbGlow)"/>
+          <circle cx="404" cy="25" r="14" fill="url(#bulbGlow)"/>
+        </g>
+        <g fill="#ffe678" stroke="#c78312" stroke-width="1.2">
+          <circle cx="52" cy="29" r="5"/>
+          <circle cx="122" cy="32" r="5"/>
+          <circle cx="195" cy="26" r="5"/>
+          <circle cx="280" cy="29" r="5"/>
+          <circle cx="350" cy="32" r="5"/>
+          <circle cx="404" cy="25" r="5"/>
+        </g>
+      </g>
+
+      <g id="decor-espresso" class="decor-layer" transform="translate(8, 120)">
+        <rect x="0" y="10" width="44" height="46" rx="7" fill="#d64d4d" stroke="#59281d" stroke-width="2.5"/>
+        <rect x="7" y="16" width="30" height="13" rx="3" fill="#f3e5d0" stroke="#59281d" stroke-width="1.8"/>
+        <circle cx="22" cy="22.5" r="3.8" fill="#59281d"/>
+        <rect x="6" y="42" width="32" height="10" rx="2" fill="#70625b" stroke="#59281d" stroke-width="1.5"/>
+      </g>
+
+      <g id="decor-pastry" class="decor-layer" transform="translate(374, 120)">
+        <rect x="0" y="6" width="56" height="50" rx="8" fill="#e6f7ff" fill-opacity="0.72" stroke="#6e4427" stroke-width="2.5"/>
+        <line x1="4" y1="30" x2="52" y2="30" stroke="#a86d3d" stroke-width="3"/>
+        <ellipse cx="18" cy="24" rx="9" ry="5" fill="#e69b45" stroke="#7a4c2a" stroke-width="1.5"/>
+        <ellipse cx="38" cy="24" rx="9" ry="5" fill="#e69b45" stroke="#7a4c2a" stroke-width="1.5"/>
+        <circle cx="19" cy="44" r="7" fill="#f79bb4" stroke="#7a4c2a" stroke-width="1.5"/>
+        <circle cx="38" cy="44" r="7" fill="#9c6644" stroke="#59351d" stroke-width="1.5"/>
+      </g>
+
+      <g id="decor-luckycat" class="decor-layer" transform="translate(154, 134)">
+        <ellipse cx="18" cy="28" rx="12" ry="14" fill="#fffdf8" stroke="#6e4427" stroke-width="2"/>
+        <circle cx="18" cy="13" r="9.5" fill="#fffdf8" stroke="#6e4427" stroke-width="2"/>
+        <rect x="11" y="20" width="14" height="4" rx="2" fill="#e55039"/>
+        <circle cx="18" cy="24" r="3" fill="#ffd43b" stroke="#8a5632" stroke-width="1"/>
+      </g>
+    </svg>
+
+    <div class="counter-content">
+      <div class="customer-box" id="customerBox">
+        <div class="patience-wrap">
+          <div class="patience-bar" id="patienceBar"></div>
+        </div>
+        <img class="customer-img" id="customerImg" src="assets/cust_cat.png" alt="Khách hàng" />
+      </div>
+
+      <div class="order-ticket" id="orderTicket">
+        <div class="cup-report" id="cupReport" role="status" hidden></div>
+        <div class="ticket-head">
+          <span class="ticket-title" id="orderTitle">Cà Phê Đá</span>
+          <span class="ticket-price" id="orderPrice">22 🪙</span>
+        </div>
+        <div class="ticket-quote" id="orderQuote">Cho mình 1 ly mát lạnh nhé!</div>
+        <div class="checklist" id="orderChecklist"></div>
+        <div class="oos-tip" id="oosTip" style="display:none;"></div>
+      </div>
+    </div>
+
+    <div class="counter-ledge">
+      <span class="studio-mascot-badge" id="studioMascotBadge" style="display:none;" title="Linh vật Studio"></span>
+      <span class="soulmate-rack" id="soulmateMascotRack" style="display:none;" title="Linh vật Tri Kỷ (+3% boa mỗi món)"></span>
+      <span id="taleCounter" hidden></span>
+      <span id="gardenTray" hidden aria-label="Khay bánh Sân Vườn">🥐 🍡 🧁</span>
+      <span id="workshopShowcase" class="workshop-showcase" hidden aria-label="Kỷ vật Ca chủ đề"></span>
+      <span id="projectShowcase" class="project-showcase" hidden aria-label="Dự án trang trí dài hạn"></span>
+      <span id="gradTrophy" class="grad-trophy" hidden aria-label="Cúp Tốt Nghiệp Barista Lv.50">🏆 LV.50</span>
+      <div class="counter-bell" title="Quầy phục vụ"></div>
+    </div>
+  </section>
+
+  <!-- MIDDLE: LIVE INTERACTIVE CUP STATION -->
+  <main class="station-area">
+    <!-- Cozy Barista Backsplash, Hanging Pendant Lamps, Syrup Shelf & Oak Counter -->
+    <svg class="station-bg-svg" viewBox="0 0 440 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <pattern id="cafeTiles" width="44" height="22" patternUnits="userSpaceOnUse">
+          <rect class="tile-base" width="44" height="22" fill="#f7e6ce"/>
+          <path d="M0,11 L44,11 M0,22 L44,22 M22,0 L22,11 M0,11 L0,22 M44,11 L44,22" stroke="#e4cba8" stroke-width="1.3"/>
+        </pattern>
+        <radialGradient id="lampSpot" cx="50%" cy="22%" r="60%">
+          <stop offset="0%" stop-color="#fff9db" stop-opacity="0.72"/>
+          <stop offset="55%" stop-color="#ffe5a3" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#c9935b" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="oakTop" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#d59c63"/>
+          <stop offset="18%" stop-color="#be824a"/>
+          <stop offset="85%" stop-color="#9c6334"/>
+          <stop offset="100%" stop-color="#7c4b24"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Ceramic Subway Tile Backsplash -->
+      <rect x="0" y="0" width="440" height="252" fill="url(#cafeTiles)"/>
+      <!-- Warm overhead spotlight onto cup -->
+      <rect x="0" y="0" width="440" height="252" fill="url(#lampSpot)"/>
+
+      <!-- Collectible wall murals. Drawn behind the lamps, shelf and playable cup. -->
+      <defs>
+        <g id="flower-art" fill="#ffeff2" stroke="#da7085" stroke-width="1.2">
+          <path d="M0 -5C-12 -13 -14 0 -6 1C-15 7 -4 15 0 7C4 15 15 7 6 1C14 0 12 -13 4 -6C7 -16 -6 -16 0 -5Z"/>
+          <circle r="3" fill="#ffbc46"/>
+        </g>
+        <g id="orange-art">
+          <circle r="13" fill="#ffaf36" stroke="#b56018" stroke-width="1.8"/>
+          <path d="M0 -12Q2 -26 16 -20Q12 -10 0 -12" fill="#679949" stroke="#457539" stroke-width="1.6"/>
+          <path d="M-9 -2Q-8 -8 -3 -8" fill="none" stroke="#ffedb5" stroke-linecap="round" stroke-width="3"/>
+        </g>
+        <g id="shell-art" stroke="#467d87" stroke-width="1.5" fill="#ffdebb">
+          <path d="M-5 10L-16 -1Q-19 -8 -11 -8Q-10 -15 -4 -12Q0 -18 4 -12Q10 -15 11 -8Q19 -8 16 -1L5 10Z"/>
+          <path d="M0 8V-12M-3 8L-10 -7M3 8L10 -7" fill="none"/>
+        </g>
+        <g id="star-art" fill="#ffdb7c" stroke="#e6994c" stroke-width="1.3">
+          <path d="M0 -12L4 -4L13 -3L6 3L8 12L0 7L-8 12L-6 3L-13 -3L-4 -4Z"/>
+        </g>
+      </defs>
+      <g class="mural mural-bloom">
+        <path d="M0 105Q50 57 140 100M440 85Q385 28 305 64M335 53L306 24" fill="none" stroke="#98535c" stroke-width="5"/>
+        <use href="#flower-art" x="26" y="87"/><use href="#flower-art" x="56" y="78"/>
+        <use href="#flower-art" x="119" y="93"/><use href="#flower-art" x="311" y="31"/>
+        <use href="#flower-art" x="336" y="56"/><use href="#flower-art" x="397" y="58"/>
+        <use href="#flower-art" x="99" y="130"/><use href="#flower-art" x="34" y="158"/>
+      </g>
+      <g class="mural mural-coast">
+        <path d="M0 118Q55 78 110 118T220 118T330 118T440 118V246H0" fill="#65bfc9" opacity=".5"/>
+        <path d="M0 142Q55 102 110 142T220 142T330 142T440 142" fill="none" stroke="#e3fffa" stroke-width="5"/>
+        <use href="#shell-art" x="37" y="124"/><use href="#shell-art" x="104" y="159"/>
+        <use href="#shell-art" x="390" y="65"/><use href="#shell-art" x="329" y="175"/>
+        <g fill="none" stroke="#fff" stroke-width="2"><circle cx="75" cy="118" r="6"/><circle cx="87" cy="98" r="4"/><circle cx="355" cy="145" r="7"/></g>
+      </g>
+      <g class="mural mural-night">
+        <path d="M0 0H440V252H0Z" fill="#263a62" opacity=".64"/>
+        <path d="M96 75A25 25 0 1 0 119 109A24 24 0 0 1 96 75" fill="#ffedb2"/>
+        <path d="M271 90L346 34M320 67L365 31" stroke="#ffe6af" stroke-width="3" stroke-linecap="round"/>
+        <use href="#star-art" x="272" y="91"/><use href="#star-art" x="33" y="113"/>
+        <use href="#star-art" x="124" y="145"/><use href="#star-art" x="404" y="66"/>
+        <use href="#star-art" x="347" y="156"/><use href="#star-art" x="174" y="46"/>
+      </g>
+      <g class="mural mural-citrus">
+        <path d="M0 80Q81 23 151 97M440 43Q396 13 300 61" fill="none" stroke="#61883f" stroke-width="5"/>
+        <use href="#orange-art" x="33" y="79"/><use href="#orange-art" x="78" y="73"/>
+        <use href="#orange-art" x="124" y="96"/><use href="#orange-art" x="317" y="72"/>
+        <use href="#orange-art" x="385" y="54"/><use href="#orange-art" x="62" y="150"/>
+      </g>
+      <!-- Hanging Warm Pendant Lamps -->
+      <g id="studioPendantLamps" class="studio-lights-group">
+        <line x1="88" y1="0" x2="88" y2="24" stroke="#59351d" stroke-width="2.5"/>
+        <path d="M68,38 Q88,16 108,38 Z" fill="#d97b54" stroke="#59351d" stroke-width="2.2"/>
+        <ellipse cx="88" cy="39" rx="14" ry="4" fill="#fff3b0"/>
+        <line x1="352" y1="0" x2="352" y2="24" stroke="#59351d" stroke-width="2.5"/>
+        <path d="M332,38 Q352,16 372,38 Z" fill="#d97b54" stroke="#59351d" stroke-width="2.2"/>
+        <ellipse cx="352" cy="39" rx="14" ry="4" fill="#fff3b0"/>
+      </g>
+
+      <!-- Barista Wall Shelf (Syrup Bottles, Coffee Tin, Shaker, Trailing Plant) -->
+      <g id="studioBarShelf" class="studio-shelf-group" transform="translate(260, 74)">
+        <rect x="0" y="42" width="166" height="9" rx="4" fill="#a86d3d" stroke="#6b4124" stroke-width="2"/>
+        <!-- Colorful syrup bottles -->
+        <rect x="14" y="14" width="15" height="28" rx="4" fill="#ec6b91" stroke="#6b3419" stroke-width="1.6"/>
+        <rect x="18" y="8" width="7" height="6" rx="2" fill="#fff5e0" stroke="#6b3419" stroke-width="1.3"/>
+        <rect x="35" y="12" width="15" height="30" rx="4" fill="#63ab50" stroke="#3a632f" stroke-width="1.6"/>
+        <rect x="39" y="6" width="7" height="6" rx="2" fill="#fff5e0" stroke="#3a632f" stroke-width="1.3"/>
+        <rect x="56" y="16" width="15" height="26" rx="4" fill="#f59c2d" stroke="#7a460b" stroke-width="1.6"/>
+        <rect x="60" y="10" width="7" height="6" rx="2" fill="#fff5e0" stroke="#7a460b" stroke-width="1.3"/>
+        <!-- Stainless Cocktail Shaker -->
+        <path d="M84,42 L87,14 L103,14 L106,42 Z" fill="#dce4ec" stroke="#5a6570" stroke-width="1.8"/>
+        <rect x="89" y="8" width="12" height="6" rx="2" fill="#c5d0db" stroke="#5a6570" stroke-width="1.5"/>
+        <!-- Small ceramic plant with trailing vines -->
+        <path d="M124,42 L148,42 L144,24 L128,24 Z" fill="#fff6e6" stroke="#6b4124" stroke-width="1.8"/>
+        <circle cx="136" cy="20" r="10" fill="#5fb362" stroke="#3c7340" stroke-width="1.6"/>
+        <circle cx="145" cy="22" r="7" fill="#72c775" stroke="#3c7340" stroke-width="1.4"/>
+        <path d="M146,28 Q158,48 152,72" fill="none" stroke="#4ea352" stroke-width="3" stroke-linecap="round"/>
+      </g>
+
+      <!-- Left Decorative Mini Wall Frame & Straw Jar -->
+      <g transform="translate(16, 152)">
+        <rect x="0" y="54" width="66" height="44" rx="8" fill="#8b5a34" opacity="0.16"/>
+        <!-- Wooden Menu Stand on counter left -->
+        <rect x="6" y="48" width="44" height="50" rx="5" fill="#425446" stroke="#7a4c2a" stroke-width="3"/>
+        <line x1="15" y1="62" x2="41" y2="62" stroke="#ffe7a8" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="15" y1="73" x2="36" y2="73" stroke="#f7b7c8" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="15" y1="84" x2="39" y2="84" stroke="#a6e3a1" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+
+      <!-- Oak Barista Workbench Top -->
+      <rect x="0" y="246" width="440" height="94" fill="url(#oakTop)"/>
+      <line x1="0" y1="246" x2="440" y2="246" stroke="#f0c794" stroke-width="3.5"/>
+      <line x1="0" y1="249" x2="440" y2="249" stroke="#6b4124" stroke-width="2"/>
+      <!-- Subtle oak wood grain lines -->
+      <g stroke="#7a4a24" stroke-width="1.4" opacity="0.28">
+        <path d="M0,268 Q120,262 240,270 T440,266" fill="none"/>
+        <path d="M0,294 Q160,302 310,292 T440,298" fill="none"/>
+        <path d="M0,320 Q110,315 260,324 T440,318" fill="none"/>
+      </g>
+    </svg>
+    <div class="pour-guide" id="pourGuide">
+      👇 <b>Nhấn giữ</b> nút vòi bên dưới để rót tới vạch xanh!
+    </div>
+    <div class="combo-pill" id="comboPill">🔥 Chuỗi x2</div>
+    <div class="feedback-float" id="feedbackFloat">PERFECT! ✨</div>
+
+    <canvas id="cupCanvas"></canvas>
+
+    <div class="helper-badge" id="helperBadge">🐱 <span id="helperStatus">Phụ bếp sẵn sàng</span></div>
+    <div class="day-buff-bar" id="dayBuffBar" style="display:none;"></div>
+    <div class="snack-tray-bar" id="snackTrayBar" style="display:none;"></div>
+
+    <div class="side-controls">
+      <button class="shake-btn" id="btnShake">
+        <span style="font-size:18px;line-height:1;">🌀</span>
+        <span id="shakeBtnText">LẮC 0/3</span>
+      </button>
+      <button class="serve-btn" id="btnServe" disabled>
+        <span style="font-size:20px;line-height:1;">🛎️</span>
+        <span>GIAO LY</span>
+      </button>
+      <button class="out-stock-btn" id="btnOutOfStock" style="display:none;">
+        <span style="font-size:15px;line-height:1;">😔</span>
+        <span>Hết hàng</span>
+      </button>
+      <button class="trash-btn" id="btnTrash">🗑️ Pha lại<br><small>(Đổ bỏ)</small></button>
+    </div>
+  </main>
+
+  <!-- BOTTOM: LIQUIDS (HOLD TO POUR) + TOPPINGS (TAP TO ADD) -->
+  <footer class="ingredients-dock">
+    <div class="dock-row-label">
+      <div class="dock-label-left">
+        <span>🫖 Bình ủ trà</span>
+        <div class="tray-pager" id="liquidTrayPager"></div>
+      </div>
+      <span id="fillPctText">Mực nước: 0%</span>
+    </div>
+    <div class="liquids-row" id="liquidsRow"></div>
+
+    <div class="dock-row-label">
+      <div class="dock-label-left">
+        <span>✨ Khay topping</span>
+        <div class="tray-pager" id="toppingTrayPager"></div>
+      </div>
+      <span id="iceCountText">Đá: 0 viên</span>
+    </div>
+    <div class="toppings-row" id="toppingsRow"></div>
+  </footer>
+
+  <!-- MODAL: END OF DAY SUMMARY -->
+  <div class="modal-overlay" id="dayModal">
+    <div class="modal-box">
+      <h2 id="daySummaryTitle">🌅 Kết thúc Ngày 1!</h2>
+      <p id="dayUnlockNote">Mở khóa nguyên liệu mới cho ngày mai!</p>
+      <div class="score-breakdown" id="dayBreakdown"></div>
+      <button class="next-goal-btn" id="btnDayNextGoal" style="display:none;"></button>
+      <button class="journal-link" id="dayTale" hidden></button>
+      <button class="journal-link" id="dayWorkshop" hidden></button>
+      <button class="journal-link" id="dayGraduation" hidden></button>
+      <div id="dayJourney" hidden></div>
+      <button class="journal-link" id="btnDayJournal">📊 Thống kê và thành tích</button>
+      <button class="btn-soft" id="btnDayReviews" style="margin-bottom:6px;background:#fff4d9;border-color:#d49d52;">📝 Xem lịch sử đánh giá hôm nay</button>
+      <button class="btn-amber" id="btnDoubleCoinsAd">🎬 Xem QC: Nhận thêm +30 🪙</button>
+      <button class="btn-main" id="btnStartNextDay">📦 Nhập kho Ngày 2 →</button>
+      <button class="btn-soft" id="btnDayOpenShop">🏠 Nâng cấp quán trước</button>
+    </div>
+  </div>
+
+  <!-- MODAL: MORNING RESTOCK / INVENTORY PREP -->
+  <div class="modal-overlay" id="restockModal">
+    <div class="modal-box restock-modal-box">
+      <h2 id="restockTitle">📦 Nhập Kho Sáng Ngày 2</h2>
+      <div class="restock-forecast" id="restockForecast"></div>
+      <div class="restock-tut-box" id="restockTutBox" style="display:none;">
+        <div class="restock-tut-head">
+          <span>💡 Quy tắc Kho & Hạn Sử Dụng</span>
+          <button class="restock-tut-close" id="btnDismissRestockTut">Đã hiểu ✓</button>
+        </div>
+        <ul>
+          <li>🧴 <b>Nước (HSD 3 ngày):</b> Trừ lô cũ trước, qua 3 ngày sẽ hỏng.</li>
+          <li>🧋 <b>Topping (HSD 1 ngày):</b> Hết ngày bỏ phần dư <i>(Đá miễn phí)</i>.</li>
+          <li>🔒 <b>Khóa nhập trong ca:</b> Hết hàng giữa ca phải từ chối khách!</li>
+        </ul>
+      </div>
+      <div class="restock-wallet-row">
+        <span>🪙 Ví hiện có: <b id="restockCoins">0</b> 🪙</span>
+        <span id="restockSpentTag">Đã nhập: 0 🪙</span>
+      </div>
+      <button class="forecast-link" id="btnForecast"></button>
+      <div class="restock-bailout" id="restockBailout" style="display:none;"></div>
+      <div class="restock-maint" id="restockMaintBox" style="display:none;"></div>
+      <div class="list-col restock-list" id="restockList"></div>
+      <button class="btn-main" id="btnConfirmOpenDay">▶ Mở Quán Ngay!</button>
+      <button class="btn-soft" id="btnRestockOpenShop">🏪 Qua Cửa Hàng Nâng Cấp</button>
+    </div>
+  </div>
+
+  <!-- MODAL: DAILY REVIEW HISTORY (RESETS NEXT DAY) -->
+  <div class="modal-overlay" id="forecastModal">
+    <section class="modal-box plan-box" role="dialog" aria-labelledby="forecastTitle">
+      <h2 id="forecastTitle">📦 Dự báo &amp; nhập nhanh</h2>
+      <p id="forecastRange"></p>
+      <div class="budget-row">
+        <label for="stockBudget">Ngân sách tối đa</label>
+        <output id="stockLimit" for="stockBudget"></output>
+      </div>
+      <input type="range" min="0" step="1" id="stockBudget" aria-label="Ngân sách nhập hàng">
+      <div class="plan-grid plan-header"><span>Mặt hàng</span><span>Còn</span><span>Dự kiến</span><span>Mua</span></div>
+      <div id="planItems"></div>
+      <p id="planNote"></p>
+      <div id="planTotal" role="status"></div>
+      <button class="btn-main" id="btnBuyPlan">Nhập nhanh</button>
+      <button class="btn-soft" id="btnCancelPlan">Quay lại nhập thủ công</button>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="practiceModal">
+    <section class="modal-box" role="dialog" aria-labelledby="practiceTitle">
+      <h2 id="practiceTitle">🧋 Chọn món luyện pha</h2>
+      <p>Không giới hạn thời gian hay nguyên liệu. Không nhận xu, sao hoặc tim. Ca đang bán được giữ nguyên.</p>
+      <div class="list-col" id="practiceList"></div>
+      <button class="btn-soft" id="btnClosePractice">Quay lại</button>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="practiceResult">
+    <section class="modal-box" role="dialog" aria-labelledby="practiceScore">
+      <h2 id="practiceScore"></h2>
+      <div id="practiceDetails"></div>
+      <button class="btn-main" id="btnRepeatPractice">Pha lại món này</button>
+      <button class="btn-amber" id="btnChangePractice">Chọn món khác</button>
+      <button class="btn-soft" id="btnFinishPractice">Kết thúc luyện pha</button>
+    </section>
+  </div>
+
+  <!-- MODAL: 30 CHALLENGE STAGES -->
+  <div class="modal-overlay" id="challengesModal">
+    <section class="modal-box" role="dialog" aria-labelledby="challengesTitle">
+      <h2 id="challengesTitle">🏆 30 Màn Thử Thách</h2>
+      <p id="challengesSub" style="font-size:11px;margin-bottom:8px;">Không hao kho · Không mất ca Sự nghiệp · Thưởng lần đầu Xu, XP & 🎟️ Tem!</p>
+      <div class="list-col" id="challengesList" style="max-height:340px;"></div>
+      <button class="btn-soft" id="btnCloseChallenges">Đóng</button>
+    </section>
+  </div>
+
+  <!-- MODAL: CHALLENGE STAGE RESULT -->
+  <div class="modal-overlay" id="challengeResultModal">
+    <section class="modal-box" role="dialog" aria-labelledby="challengeResultTitle">
+      <h2 id="challengeResultTitle">🏆 Kết Quả Thử Thách</h2>
+      <div class="score-breakdown" id="challengeResultBody"></div>
+      <button class="btn-main" id="btnNextChallenge">▶ Màn kế tiếp</button>
+      <button class="btn-amber" id="btnRetryChallenge">↺ Chơi lại màn này</button>
+      <button class="btn-soft" id="btnBackChallenges">📋 Danh sách 30 màn</button>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="dayReviewsModal">
+    <div class="modal-box">
+      <h2 id="dayReviewsTitle">📝 Đánh Giá Ngày 1</h2>
+      <p style="font-size:11px;margin-bottom:8px;">Chi tiết đánh giá của khách hôm nay (tự làm mới khi sang ngày mới).</p>
+      <div class="list-col" id="dayReviewsList" style="max-height:340px;"></div>
+      <button class="btn-soft" data-close-modal>← Quay lại Báo Cáo Ngày</button>
+    </div>
+  </div>
+
+  <!-- MODAL: SHOP UPGRADES (4 TABS) -->
+  <div class="modal-overlay" id="shopModal">
+    <div class="modal-box">
+      <h2>🏪 Cửa Hàng Đầu Tư Quán</h2>
+      <div class="shop-tabs shop-tabs-4">
+        <button class="shop-tab active" data-shop-tab="ingredients">🍓 Vị mới</button>
+        <button class="shop-tab" data-shop-tab="equipment">⚙️ Thiết bị</button>
+        <button class="shop-tab" data-shop-tab="decors">🎨 Trang trí</button>
+        <button class="shop-tab" data-shop-tab="branches">🏠 Chi nhánh</button>
+      </div>
+      <div class="list-col" id="shopList"></div>
+      <button class="btn-amber" id="btnSponsorAd" style="padding:8px;font-size:12px;">🎬 Tài trợ nguyên liệu (+45 🪙)</button>
+      <button class="btn-soft" data-close-modal>Đóng</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="journalModal">
+    <section class="modal-box journal-box" role="dialog" aria-labelledby="journalHeading">
+      <h2 id="journalHeading">📔 Sổ quán</h2>
+      <div class="journal-tabs">
+        <button data-journal="week">Tuần</button>
+        <button data-journal="badges">Huy hiệu</button>
+        <button data-journal="cards">Bưu thiếp</button>
+        <button data-journal="stats">Thống kê</button>
+        <button data-journal="themes">Trang trí</button>
+        <button data-journal="journey">Hành trình</button>
+        <button data-journal="tales">Tri kỷ</button>
+        <button data-journal="workshop">Chủ đề</button>
+        <button data-journal="projects">Dự án</button>
+      </div>
+      <div id="journalContent"></div>
+      <button class="btn-soft" id="btnCloseJournal">Quay lại</button>
+    </section>
+  </div>
+
+  <!-- MODAL: DAILY QUESTS & SHOP RANK -->
+  <div class="modal-overlay" id="questsModal">
+    <div class="modal-box">
+      <h2>🎯 Nhiệm Vụ & Hạng Quán</h2>
+      <div class="shop-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:6px;">
+        <button class="shop-tab active" data-quest-tab="shift">🎯 Ca hiện tại</button>
+        <button class="shop-tab" data-quest-tab="daily">📅 Hôm nay (🎟️)</button>
+      </div>
+      <button class="journal-link" id="btnQuestJournal">📔 Sổ quán</button>
+      <div class="rank-card" id="rankSummaryCard"></div>
+      <div class="xp-card" id="baristaXpCard"></div>
+      <div class="list-col" id="questsList" style="margin:8px 0 12px;max-height:270px;"></div>
+      <button class="btn-soft" data-close-modal>Đóng</button>
+    </div>
+  </div>
+
+  <!-- MODAL: RECIPE BOOK, R&D LAB & CUSTOMER HEARTS -->
+  <div class="modal-overlay" id="recipesModal">
+    <div class="modal-box">
+      <h2>📖 Sổ Quán Boba Paws</h2>
+      <div class="shop-tabs" style="grid-template-columns:1fr 1fr 1fr;">
+        <button class="shop-tab active" data-book-tab="recipes">🧋 Công thức</button>
+        <button class="shop-tab" data-book-tab="rnd">🧪 R&D</button>
+        <button class="shop-tab" data-book-tab="customers">❤️ Khách quen</button>
+      </div>
+      <div class="list-col" id="recipesList"></div>
+      <button class="btn-soft" data-close-modal>Đóng</button>
+    </div>
+  </div>
+
+  <!-- MODAL: ENDLESS RUSH RESULT -->
+  <div class="modal-overlay" id="endlessModal">
+    <div class="modal-box">
+      <h2>⚡ Kết thúc Giờ Cao Điểm!</h2>
+      <p id="endlessSub">Tuyệt lắm! Doanh thu đua điểm đã được chuyển về ví quán chính.</p>
+      <div class="score-breakdown" id="endlessBreakdown"></div>
+      <button class="btn-main" id="btnRetryEndless">⚡ Đua lại kỷ lục mới</button>
+      <button class="btn-soft" id="btnExitEndless">🏠 Quay về Quán chính</button>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS & SAVE MANAGER -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal-box">
+      <h2>⚙️ Cài Đặt & Lưu Tiến Trình</h2>
+      <div class="save-status-box">
+        <div class="score-line"><span>💾 Chế độ lưu</span><span id="saveModeText">LocalStorage</span></div>
+        <div class="score-line"><span>🕒 Lưu gần nhất</span><span id="saveTimeText">Vừa xong</span></div>
+        <div class="score-line"><span>📦 Phiên bản dữ liệu</span><span id="saveSchemaText">v3</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+        <button class="btn-soft" id="btnToggleMusic" style="padding:8px;font-size:12px;">🎵 Nhạc: Bật</button>
+        <button class="btn-soft" id="btnToggleSound" style="padding:8px;font-size:12px;">🔊 SFX: Bật</button>
+      </div>
+      <button class="btn-soft" id="btnSettingsHelp" style="margin-bottom:10px;padding:8px;font-size:12.5px;">❓ Xem Hướng Dẫn Cách Chơi</button>
+
+      <div style="text-align:left;font-size:11.5px;font-weight:800;margin-bottom:4px;color:#5a3214;">
+        🔐 Sao lưu / Chuyển máy (Mã có Checksum):
+      </div>
+      <textarea class="save-textarea" id="saveCodeBox" placeholder="Bấm 'Tạo mã sao lưu' để lấy mã, hoặc dán mã BP3... từ máy khác vào đây rồi bấm 'Khôi phục'."></textarea>
+      <div class="save-msg" id="saveMsg"></div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <button class="btn-amber" id="btnExportSave" style="margin:0;padding:9px;font-size:12px;">📋 Tạo & Copy mã</button>
+        <button class="btn-main" id="btnImportSave" style="margin:0;padding:9px;font-size:12px;">📥 Khôi phục mã</button>
+      </div>
+
+      <button class="btn-danger" id="btnResetSave">🗑️ Xóa tiến trình & Chơi lại từ Ngày 1</button>
+      <button class="btn-amber" id="btnBackToTitle" style="padding:9px;font-size:12.5px;">🏠 Về Màn Hình Chính</button>
+      <button class="btn-soft" data-close-modal>Đóng</button>
+    </div>
+  </div>
+
+  <!-- MODAL: HOW TO PLAY GUIDE -->
+  <div class="modal-overlay" id="helpModal">
+    <div class="modal-box">
+      <h2>❓ Hướng Dẫn Pha Chế</h2>
+      <div class="list-col" style="margin:10px 0 14px;">
+        <div class="howto-step">
+          <div class="howto-num">1</div>
+          <div>
+            <div class="ht">💧 Nhấn GIỮ vòi để rót đúng vạch</div>
+            <div class="hd">Xem đơn khách ở trên, nhấn giữ vòi đồ uống và thả tay đúng vạch xanh trên ly để đạt <b>PERFECT!</b> (Món 2 tầng nhớ rót đúng thứ tự từ dưới lên).</div>
+          </div>
+        </div>
+        <div class="howto-step">
+          <div class="howto-num">2</div>
+          <div>
+            <div class="ht">🧊 Thêm Đá, Topping & 🌀 Lắc ly</div>
+            <div class="hd">Chạm khay dưới để thả đủ số lần đá (mỗi lần chạm 3 viên), trân châu, kem tươi, lát trái cây. Món có nhãn <b>🌀 Lắc</b> thì bấm nút LẮC (hoặc chạm vào ly) 3 lần!</div>
+          </div>
+        </div>
+        <div class="howto-step">
+          <div class="howto-num">3</div>
+          <div>
+            <div class="ht">🔥 Giữ chuỗi 3⭐ & 🕵️ Giải Đơn Ẩn Ý</div>
+            <div class="hd">3 ly đạt 3⭐ liên tiếp kích hoạt <b>FEVER ×1,6 tiền boa</b>! Từ Ngày 3 sẽ có Khách Ẩn Ý tự suy luận món thưởng +15 🪙.</div>
+          </div>
+        </div>
+        <div class="howto-step">
+          <div class="howto-num">4</div>
+          <div>
+            <div class="ht">🏪 Đầu tư quán & ⚡ Đua Điểm</div>
+            <div class="hd">Dùng 🪙 Xu vào <b>Shop</b> mua thêm Vị mới đắt tiền, thuê <b>Mèo Phụ Bếp</b> tự thêm topping và lên đời Chi nhánh Sân Vườn / Rooftop!<br>⚡ Đua dùng kho miễn phí. Ly từ 2⭐ nhận 65% tiền bán và boa, cộng 1⭐. Thưởng thêm 15 xu ở ly 5, 30 xu ở ly 10 và 50 xu mỗi 10 ly sau đó. Ly 1⭐ mất một mạng và không nhận thưởng.</div>
+          </div>
+        </div>
+        <div class="howto-step">
+          <div class="howto-num">5</div>
+          <div>
+            <div class="ht">📦 Nhập Kho & Hạn Sử Dụng (HSD)</div>
+            <div class="hd">Chốt nhập nguyên liệu trước khi mở quán! <b>Nước có HSD 3 ngày</b> (tự trừ lô cũ trước), <b>Topping dùng trong ngày</b> (cuối ngày bỏ dư, riêng Đá miễn phí). Trong ca không thể nhập thêm — hết hàng phải từ chối khách!</div>
+          </div>
+        </div>
+      </div>
+      <button class="btn-amber" id="btnHelpPractice" style="padding:10px;font-size:13px;">👆 Bật bàn tay chỉ dẫn từng bước</button>
+      <button class="btn-main" id="btnHelpGotIt">Đã hiểu, pha chế thôi! 🧋</button>
+    </div>
+  </div>
+
+  <!-- MOCK AD OVERLAY -->
+  <div class="ad-overlay" id="adOverlay">
+    <div class="spinner"></div>
+    <div style="font-weight:800;font-size:14px;">Đang phát quảng cáo có thưởng…</div>
+    <div style="font-size:11px;opacity:0.75;">(Mô phỏng Poki / CrazyGames SDK trên local)</div>
+  </div>
+
+  <!-- FX LAYER FOR FLYING CUP, COINS & CUSTOMER REACTIONS -->
+  <div class="fx-overlay" id="fxOverlay"></div>
+
+  <!-- Interactive Tutorial Hand INSIDE game-frame so it scales 1:1 with the game! -->
+  <div class="tut-pointer" id="tutPointer">
+    <div class="tut-pointer-inner">
+      <div class="tut-action-tag" id="tutActionTag">NHẤN GIỮ!</div>
+      <svg class="tut-hand-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M26 8 C26 4 34 4 34 8 L34 25 L38 23 C41 22 44 24 44 27 L44 29 L47 28 C50 27 53 29 53 33 L53 40 C53 49 46 56 36 56 L28 56 C20 56 15 51 14 43 L11 32 C10 28 13 25 16 26 L23 30 L23 8 Z"
+              fill="#fffdf8" stroke="#4d2912" stroke-width="4" stroke-linejoin="round" transform="rotate(180 32 32)"/>
+        <circle cx="34" cy="52" r="3" fill="#ff9f1c"/>
+      </svg>
+      <div class="tut-ripple"></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/sdk.js?v=barista63"></script>
+<script src="js/journal.js?v=barista63"></script>
+<script src="js/friendship.js?v=barista63"></script>
+<script src="js/barista-xp.js?v=barista63"></script>
+<script src="js/daily-meta.js?v=barista63"></script>
+<script src="js/decor-studio.js?v=barista63"></script>
+<script src="js/challenges.js?v=barista63"></script>
+<script src="js/goals.js?v=barista63"></script>
+<script src="js/journey.js?v=barista63"></script>
+<script src="js/journey-view.js?v=barista63"></script>
+<script src="js/workshop.js?v=barista63"></script>
+<script src="js/projects.js?v=barista63"></script>
+<script src="js/graduation.js?v=barista63"></script>
+<script src="js/tales.js?v=barista63"></script>
+<script src="js/tales-view.js?v=barista63"></script>
+<script src="js/save-manager.js?v=barista63"></script>
+<script src="js/liquid-physics.js?v=barista63"></script>
+<script src="js/audio.js?v=barista63"></script>
+<script src="js/recipes.js?v=barista63"></script>
+<script src="js/dock-art.js?v=barista63"></script>
+<script src="js/journal-view.js?v=barista63"></script>
+<script src="js/game.js?v=barista63"></script>
+</body>
+</html>
