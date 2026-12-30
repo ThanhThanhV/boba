@@ -39,7 +39,7 @@ VIP mua bằng gói quảng bá vẫn đến từ ngày 2. Doanh thu/phút trong
 ## 4. Kinh tế đầu game
 
 - Ngày 1–2 miễn tiền thuê ("🎉 Miễn phí khai trương"). Topping được tặng ngày 1 không bị hủy cuối ngày.
-- Màn nhập kho có nút "⚡ Nhập theo gợi ý" dùng thuật toán dự báo có sẵn với toàn bộ ví. Gói quảng bá ẩn khi ví chưa đủ gói rẻ nhất (45 🪙).
+- Màn nhập kho có nút "⚡ Nhập theo gợi ý" dùng thuật toán dự báo có sẵn. Từ ngày 3 nút giữ lại trong ví một khoản bằng tiền thuê của ngày đó, nhưng luôn đủ để nhập một bình cà phê. Gói quảng bá ẩn khi ví chưa đủ gói rẻ nhất (45 🪙).
 - Khay topping chỉ báo "HẾT" đỏ khi đơn hiện tại cần món đó, còn lại hiện "0" xám.
 
 ## 5. Sửa giao diện theo báo cáo Gemini
@@ -48,6 +48,7 @@ VIP mua bằng gói quảng bá vẫn đến từ ngày 2. Doanh thu/phút trong
 - Nhập kho và báo cáo cuối ngày: cả hộp thoại cuộn chung, nút chính ghim ở đáy, thanh cuộn mảnh.
 - HUD khi Đua ở màn hẹp tự rút gọn số (3000 → 3k), nút thoát chỉ còn 🏠 nếu vẫn chật. Đua mở từ màn đầu thì thoát về màn đầu.
 - Bàn tay ấn lên nắp bình để tên bình luôn đọc được. Nhãn vàng không tràn mép màn hình.
+- Bong bóng hướng dẫn tự thu hẹp khi sắp chạm miệng ly (màn thấp như 320×568, 1366×768).
 - Bảng thời tiết tự đặt ở hàng trên, cạnh nhãn chuỗi, khi kệ để trống chỗ đó, và tránh cụm nút bên phải.
 - Thông báo nổi dài có nền đặc, hiện phía trên ly. Chữ cổ vũ ngắn (PERFECT!) không còn đè lên bong bóng và nhãn FEVER.
 - Nhãn phím tắt chỉ hiện trên màn hình rộng từ 500px có chuột. Nút gợi ý Ẩn Ý có nhãn [H].
@@ -56,8 +57,7 @@ VIP mua bằng gói quảng bá vẫn đến từ ngày 2. Doanh thu/phút trong
 ## 6. Còn lại
 
 - Bàn tay và nhãn "NHẤN GIỮ!" vẫn che một phần tiêu đề "BÌNH Ủ TRÀ". Đây là lựa chọn có chủ ý để tên bình luôn đọc được.
-- Ở 320×568 và 1366×768, bong bóng hướng dẫn có 2 khối chữ chạm nhẹ miệng ly.
-- Chưa xử lý: nút "Nhập theo gợi ý" có thể tiêu gần hết ví, topping hết hạn mỗi ngày, nút "Xem QC", và các rủi ro giữ chân dài hạn trong [đánh giá chức năng](danh-gia-game.md).
+- Giữ nguyên theo thiết kế: topping hết hạn mỗi ngày (Tủ lạnh cấp 3 trở lên giữ lại một phần qua đêm) và nút "Xem QC" (thưởng qua `GameSDK.showRewardedAd`).
 
 ## 7. Kiểm thử (2026-12-31)
 
@@ -71,6 +71,6 @@ $env:PROBE_RETENTION='1'; node docs/browser-test.cjs
 ```
 
 - 88/88 test Node đạt. Audit, `economy` và `journey-balance` đạt (doanh thu/phút lệch dưới 1%).
-- Chrome đạt 736 kiểm tra ở 390×844 và 320×568, 735 ở 1366×768; lượt biên đạt 177.
-- `testOnboarding` trong `browser-test.cjs` (26 kiểm tra) phủ: mở dần tính năng và save cũ, miễn tiền thuê, lịch khách đặc biệt, hướng dẫn rót bù 95% và tầng thứ hai, hết hàng và Khách Ẩn Ý, ghi nhận cơ chế đã học, nút phát sáng, chuyển đổi save cũ, nút nhập kho gợi ý và ẩn quảng bá. Làm hỏng logic rót bù thì test báo đúng chỗ.
+- Chrome đạt 738 kiểm tra ở 390×844 và 320×568, 737 ở 1366×768; lượt biên đạt 177.
+- `testOnboarding` trong `browser-test.cjs` (28 kiểm tra) phủ: bong bóng không chạm miệng ly, nút nhập gợi ý giữ tiền thuê, mở dần tính năng và save cũ, miễn tiền thuê, lịch khách đặc biệt, hướng dẫn rót bù 95% và tầng thứ hai, hết hàng và Khách Ẩn Ý, ghi nhận cơ chế đã học, nút phát sáng, chuyển đổi save cũ, nút nhập kho gợi ý và ẩn quảng bá. Làm hỏng logic rót bù thì test báo đúng chỗ.
 - Gemini kiểm UI bằng trình duyệt, 4 phần × 3 kích thước, có danh sách kiểm lại sau mỗi lượt sửa. Không có lỗi JavaScript.

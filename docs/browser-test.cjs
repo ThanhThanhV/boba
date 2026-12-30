@@ -654,6 +654,12 @@ async function browserTests() {
     dayState.index = 1;
     loadNextCustomer();
     check(order.layers.length === 2 && orderNewsLine().includes('Mới!'), 'first layered order shows a new note');
+    {
+      updateChecklistAndHints();
+      const g = getCupGeom(), sc = currentFrameScale || 1, cr = canvas.getBoundingClientRect(), gr = el('pourGuide').getBoundingClientRect();
+      const touches = gr.bottom > cr.top + g.topY * sc - 4 * sc && gr.right > cr.left + (g.cx - g.topHalfW) * sc - 4 * sc;
+      check(!touches, 'guide bubble with a new note stays clear of the cup rim');
+    }
     cup.layers = [{ liquid: order.layers[0].liquid, amount: order.layers[0].amount - 0.08 }];
     updateChecklistAndHints();
     check(guide().includes(LIQUIDS[order.layers[1].liquid].short) && !guide().includes('GIAO LY'), 'second layer guided after a short first one');
@@ -689,6 +695,11 @@ async function browserTests() {
     profile.coins = 500;
     openRestockModal(2);
     check(el('restockList').querySelectorAll('.mkt-card').length === MARKETING_PACKS.length, 'marketing shown when affordable');
+    profile.liquidBatches = {}; profile.toppingStock = { boba: 0, cream: 0, berry: 0, citrus: 0 }; profile.coins = 60;
+    pendingRestockCost = 0;
+    openRestockModal(3);
+    if (el('btnQuickRestock')) el('btnQuickRestock').click();
+    check(profile.coins >= getDailyRent(3), 'quick restock keeps the day 3 rent');
     closeAllModals();
     showStartScreen();
   }

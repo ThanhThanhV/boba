@@ -1220,12 +1220,14 @@
   // so a new player never has to understand shelf life or demand ranges before opening the shop.
   function createQuickRestockCard(targetDay) {
     const forecast = forecastStock(targetDay, pendingMarketingId);
-    const plan = planStock(forecast, profile.coins);
+    const reserve = Math.min(profile.coins, getDailyRent(targetDay));
+    const budget = Math.max(profile.coins - reserve, Math.min(profile.coins, LIQUIDS.coffee.restockPrice));
+    const plan = planStock(forecast, budget);
     const card = document.createElement('div');
     card.className = 'quick-restock';
     const range = forecast.min === forecast.max ? forecast.min : `${forecast.min}–${forecast.max}`;
     if (!plan.spent) {
-      const short = planStock(forecast, Infinity).spent > 0;
+      const short = planStock(forecast, Infinity).spent > 0 && profile.coins > 0;
       card.innerHTML = `<div class="quick-restock-note">${short
         ? '💸 Ví chưa đủ cho gói gợi ý. Nhập tay những vị cần nhất bên dưới.'
         : `✅ Kho đủ theo dự báo (khoảng ${range} khách). Khách có thể dặn thêm topping khác.`}</div>`;
@@ -1234,9 +1236,9 @@
     const items = plan.rows.filter((r) => r.buy).map((r) => r.item.icon).join(' ');
     card.innerHTML = `
       <button class="quick-restock-btn" id="btnQuickRestock">⚡ Nhập theo gợi ý • ${plan.spent} 🪙</button>
-      <div class="quick-restock-note">${items} · <span class="nowrap">Dự kiến ${range} khách</span> · <span class="nowrap">Còn lại ${profile.coins - plan.spent} 🪙</span></div>`;
+      <div class="quick-restock-note">${items} · <span class="nowrap">Dự kiến ${range} khách</span> · <span class="nowrap">Còn lại ${profile.coins - plan.spent} 🪙</span>${reserve > 0 && profile.coins - plan.spent >= reserve ? ` <span class="nowrap">(giữ ${reserve} 🪙 tiền thuê)</span>` : ''}</div>`;
     card.querySelector('button').onclick = () => {
-      const fresh = planStock(forecastStock(targetDay, pendingMarketingId), profile.coins);
+      const fresh = planStock(forecastStock(targetDay, pendingMarketingId), budget);
       if (!fresh.spent || fresh.spent > profile.coins || pendingRestockDay !== targetDay) return;
       applyStockPlan(fresh.rows, fresh.spent);
     };
@@ -3297,6 +3299,7 @@
     if (news) guide.innerHTML = `<span class="guide-news">${news}</span>` + guide.innerHTML;
     const basicStepsOn = gameMode === 'practice' || guidedTutorialActive || profile.day <= 5;
     guide.hidden = !basicStepsOn && !news && !missingNow.length && !hidden && !toppingUp;
+    fitGuideBubble(guide);
 
     document.getElementById('fillPctText').textContent = `Mực nước: ${Math.min(100, Math.round(getTotalFill() * 100))}%`;
     // Counted in taps, like the "0/2 Đá" chip on the ticket (each tap drops 3 cubes).
@@ -4734,6 +4737,23 @@
         life: 0.35 + Math.random() * 0.25,
         maxLife: 0.6
       });
+    }
+  }
+
+  // Short frames (320x568, desktop 768px) leave little room above the cup: a two-part bubble used to touch
+  // the rim. Narrow it to end left of the rim; the cup body slopes inward, so a taller bubble stays clear.
+  function fitGuideBubble(guide) {
+    if (!guide?.getBoundingClientRect || !canvas?.getBoundingClientRect || guide.hidden) return;
+    guide.style.maxWidth = '';
+    const g = getCupGeom();
+    const sc = currentFrameScale || 1;
+    const cr = canvas.getBoundingClientRect();
+    if (!cr.width) return;
+    const rimTop = cr.top + g.topY * sc;
+    const rimLeft = cr.left + (g.cx - g.topHalfW) * sc;
+    const gr = guide.getBoundingClientRect();
+    if (gr.bottom > rimTop - 4 * sc && gr.right > rimLeft - 4 * sc) {
+      guide.style.maxWidth = `${Math.max(104, Math.floor((rimLeft - gr.left) / sc - 10))}px`;
     }
   }
 
