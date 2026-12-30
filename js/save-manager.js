@@ -219,7 +219,7 @@ window.SaveManager = (() => {
       },
       decors,
       ownedSkins: [...new Set(['classic', ...(Array.isArray(raw.ownedSkins) ? raw.ownedSkins.filter((s) => validSkins.has(s)) : [])])],
-      equippedSkin: validSkins.has(raw.equippedSkin) ? raw.equippedSkin : 'classic',
+      equippedSkin: validSkins.has(raw.equippedSkin) && (raw.equippedSkin === 'classic' || (Array.isArray(raw.ownedSkins) && raw.ownedSkins.includes(raw.equippedSkin))) ? raw.equippedSkin : 'classic',
       unlockedSignatures: [...new Set(Array.isArray(raw.unlockedSignatures) ? raw.unlockedSignatures.filter((s) => validSigs.has(s)) : [])],
       branch: clampInt(raw.branch, 0, 2, 0),
       sponsorUsedDay: clampInt(raw.sponsorUsedDay, 0, 9999, 0),
@@ -377,8 +377,9 @@ window.SaveManager = (() => {
       try {
         const offlineKey = STORAGE_KEY + '_offline';
         if (localStorage.getItem(offlineKey) && cloudRes.ok && localRes.ok) {
-          localStorage.setItem(STORAGE_KEY + '_offline_backup', localRaw);
+          // The cloud career wins even when there is no room left for the backup copy.
           localRes.ok = false;
+          try { localStorage.setItem(STORAGE_KEY + '_offline_backup', localRaw); } catch (_) {}
         }
         if (!cloudRaw || cloudRes.ok) localStorage.removeItem(offlineKey);
       } catch (_) { cloudBlocked = true; }

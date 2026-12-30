@@ -259,7 +259,7 @@ window.BaristaGoals = (() => {
     if (xpMod) {
       const info = xpMod.getLevelInfo(profile.baristaXp || 0);
       if (info.level < xpMod.MAX_LEVEL) {
-        const next = [15, 20, 30, 32, 45, xpMod.MAX_LEVEL].find(lv => lv > info.level);
+        const next = xpMod.nextMilestone ? xpMod.nextMilestone(info.level).level : xpMod.MAX_LEVEL;
         const reward = xpMod.nextMilestoneReward(info.level);
         return {
           id: 'barista_lv', text: `Barista Lv.${info.level} → ${reward}`,

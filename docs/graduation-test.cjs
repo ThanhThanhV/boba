@@ -78,3 +78,70 @@ test('5E Graduation sanitizes corrupted save data safely', () => {
   assert.equal(c.partnerId, 'cat');
   assert.equal(c.postShifts, 0);
 });
+
+function gradProfile(lv, extra = {}) {
+  return {
+    day: 300, stars: 200, baristaXp: lvXp(lv), hearts: {},
+    journal: { days: 1, served: 1, excellent: 1, cards: [] },
+    journey: { stamps: 0 }, challenges: { stars: {} }, projects: { items: {} },
+    graduation: G.clean(), ...extra
+  };
+}
+
+test('5E render() shows the right steps from Lv.46 to Lv.50', () => {
+  for (const lv of [46, 47, 48, 49, 50]) {
+    const html = G.render(gradProfile(lv), D.RECIPES);
+    assert.ok(html.includes('grad-card'), 'card at Lv.' + lv);
+    assert.equal(html.includes('grad-stats'), true, 'summary at Lv.' + lv);
+    assert.equal(html.includes('data-grad-drink'), lv >= 47, 'drink picker at Lv.' + lv);
+    assert.equal(html.includes('data-grad-partner'), lv >= 48, 'partner picker at Lv.' + lv);
+    assert.equal(html.includes('BẰNG TỐT NGHIỆP'), lv >= 50, 'diploma at Lv.' + lv);
+  }
+});
+
+test('5E Lv.47 drink picker lists every owned recipe, not only the first 12', () => {
+  const owned = [...D.RECIPES, ...D.SIGNATURE_RECIPES, ...D.CHARACTER_RECIPES, ...D.TRIPLE_LAYER_RECIPES];
+  assert.ok(owned.length > 12);
+  const p = gradProfile(47);
+  const html = G.render(p, owned);
+  for (const r of owned) assert.ok(html.includes(`data-grad-drink="${r.id}"`), 'listed ' + r.id);
+  const sig = D.SIGNATURE_RECIPES[0], tri = D.TRIPLE_LAYER_RECIPES[0], chr = D.CHARACTER_RECIPES[0];
+  for (const r of [sig, tri, chr]) assert.equal(G.setSignatureDrink(p, r.id, owned), true, 'pick ' + r.id);
+});
+
+test('5E the graduation shift itself is not a post-Lv.50 shift', () => {
+  // Reached Lv.50 during the shift of day 300 (shiftDay passed in).
+  const p = gradProfile(50);
+  assert.equal(G.sync(p, 300), true);
+  assert.equal(p.graduation.graduatedDay, 300);
+  assert.equal(G.recordPostShift(p, 300), false);
+  assert.equal(p.graduation.postShifts, 0);
+  assert.equal(G.recordPostShift(p, 301), true);
+  assert.equal(p.graduation.postShifts, 1);
+
+  // Legacy Lv.50 save opened between shifts (day 300 not played yet): day 300 counts.
+  const legacy = gradProfile(50);
+  assert.equal(G.sync(legacy), true);
+  assert.equal(G.recordPostShift(legacy, 300), true);
+  assert.equal(legacy.graduation.postShifts, 1);
+});
+
+test('5E clean() zeroes post-50 counters until graduated', () => {
+  const c = G.clean({ graduated: false, postShifts: 7, lastPostDay: 99 });
+  assert.equal(c.postShifts, 0);
+  assert.equal(c.lastPostDay, 0);
+  const g = G.clean({ graduated: true, graduatedDay: 10, postShifts: 7, lastPostDay: 99 });
+  assert.equal(g.postShifts, 7);
+  assert.equal(g.lastPostDay, 99);
+});
+
+test('5E celebration fires exactly once and survives a save round-trip', () => {
+  const p = gradProfile(49);
+  assert.equal(G.markCelebrated(p), false, 'not graduated yet');
+  p.baristaXp = lvXp(50);
+  G.sync(p);
+  assert.equal(G.markCelebrated(p), true);
+  assert.equal(G.markCelebrated(p), false);
+  const reloaded = { ...p, graduation: G.clean(JSON.parse(JSON.stringify(p.graduation))) };
+  assert.equal(G.markCelebrated(reloaded), false, 'not again after reload');
+});

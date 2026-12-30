@@ -13,9 +13,9 @@ Triển khai đủ **5/5 chủ đề** trong [kế hoạch 5C](giai-doan-5-de-xu
 ## Luật và ảnh hưởng
 
 - Một ca là một đơn riêng. Cần đạt tối thiểu 2 sao theo bộ chấm điểm luyện pha và đúng điều kiện chủ đề. Câu trả lời sai được chọn lại. Pha hỏng được thử lại miễn phí. Không giới hạn theo ngày hay giờ.
-- Mỗi chủ đề tiến theo số ca đạt. Người chơi có thể xen kẽ hai chủ đề và nghỉ sau bất kỳ ca nào. Sổ ưu tiên đưa chủ đề chưa hoàn thành lên trước. Đạt ca thứ tư tự trưng phần thưởng. Có thể gỡ và trưng lại từng món độc lập.
+- Mỗi chủ đề tiến theo số ca đạt. Người chơi có thể xen kẽ các chủ đề và nghỉ sau bất kỳ ca nào. Sổ ưu tiên đưa chủ đề chưa hoàn thành lên trước. Đạt ca thứ tư tự trưng phần thưởng. Có thể gỡ và trưng lại từng món độc lập.
 - Trong Đêm ba tầng, muỗng phân tầng tự giữ màu khi trình tự đang rót khớp công thức. Các nguyên liệu gốc không có bộ ba nào đủ chênh lệch khối lượng riêng để giữ cả ba tầng theo quy tắc thường. Không sửa hệ số vật lý chung hay thêm biến thể vào thực đơn sinh ngẫu nhiên.
-- Mượn nguyên liệu và bánh cho từng đơn. Không trừ kho, không tính xu, XP, tim, điểm Đua, tiến độ ca Sự nghiệp, 5A hoặc 5B. Thời gian hiện diện trong phiên vẫn tăng. Chi phí cơ hội là thời gian người chơi dành cho 8 đơn này thay vì tích XP.
+- Mượn nguyên liệu và bánh cho từng đơn. Không trừ kho, không tính xu, XP, tim, điểm Đua, tiến độ ca Sự nghiệp, 5A hoặc 5B. Thời gian hiện diện trong phiên vẫn tăng. Chi phí cơ hội là thời gian người chơi dành cho 20 đơn chủ đề (5 chủ đề × 4 ca) thay vì tích XP.
 - Không có tiến độ theo ngày thực. Thoát hoặc tải lại khi đang pha thì cần làm lại đơn chủ đề dở. Các ca đã đạt vẫn được giữ. Khi quay lại Sự nghiệp, dùng cơ chế khôi phục ly và hàng khách hiện có.
 
 ## Bản lưu
@@ -49,4 +49,4 @@ foreach ($probe in '0','1') {
 }
 ```
 
-Chưa đo trên thiết bị cảm ứng thật, cloud thật hoặc người chơi thật. Trước khi mở thêm Bàn thử vị và Lễ hội bạn bè, cần đo số người bắt đầu, số ca đạt, số lần thử lại, thời gian mỗi ca và tỷ lệ quay lại Sự nghiệp. Tuần lễ Barista cũng chưa thuộc đợt thử này.
+Chưa đo trên thiết bị cảm ứng thật, cloud thật hoặc người chơi thật. Cần đo cho cả 5 chủ đề: số người bắt đầu, số ca đạt, số lần thử lại, thời gian mỗi ca và tỷ lệ quay lại Sự nghiệp.

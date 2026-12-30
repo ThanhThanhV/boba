@@ -42,13 +42,15 @@ window.BaristaGraduation = (() => {
       showTrophy: graduated && r.showTrophy !== false,
       sigDrinkId: typeof r.sigDrinkId === 'string' && (!drinks.size || drinks.has(r.sigDrinkId)) ? r.sigDrinkId : 'iced_coffee',
       partnerId: typeof r.partnerId === 'string' && (!custs.size || custs.has(r.partnerId)) ? r.partnerId : 'cat',
-      postShifts: count(r.postShifts),
-      lastPostDay: count(r.lastPostDay)
+      postShifts: graduated ? count(r.postShifts) : 0,
+      lastPostDay: graduated ? count(r.lastPostDay) : 0
     };
   }
 
   // Idempotent sync: players who reach Lv.50 (including legacy Lv.50 saves) unlock graduation immediately once.
-  function sync(p) {
+  // shiftDay = the career day being played or closed right now (0 when outside a shift).
+  // That shift is the graduation shift, so it never counts as a post-Lv.50 shift.
+  function sync(p, shiftDay = 0) {
     if (!p) return false;
     if (!p.graduation) p.graduation = clean();
     const lv = getLevel(p);
@@ -56,9 +58,17 @@ window.BaristaGraduation = (() => {
       p.graduation.graduated = true;
       p.graduation.graduatedDay = Math.max(1, count(p.day));
       p.graduation.showTrophy = true;
+      p.graduation.lastPostDay = count(shiftDay) || Math.max(0, p.graduation.graduatedDay - 1);
       return true;
     }
     return false;
+  }
+
+  // Returns true exactly once per save: the first time a graduated profile should be congratulated.
+  function markCelebrated(p) {
+    if (!p?.graduation?.graduated || p.graduation.celebrated) return false;
+    p.graduation.celebrated = true;
+    return true;
   }
 
   function recordPostShift(p, day) {
@@ -128,7 +138,7 @@ window.BaristaGraduation = (() => {
     const drinkPickerHtml = lv >= DRINK_LV ? `
       <div class="grad-picker">
         <label>🧋 Món đại diện: <b>${drink?.name || 'Cà Phê Đá'}</b></label>
-        <div class="grad-chips">${(unlockedRecipes.length ? unlockedRecipes : allRecs.slice(0, 6)).slice(0, 12).map((r) =>
+        <div class="grad-chips">${(unlockedRecipes.length ? unlockedRecipes : allRecs.slice(0, 6)).map((r) =>
           `<button data-grad-drink="${r.id}" aria-pressed="${g.sigDrinkId === r.id}">${r.name}</button>`
         ).join('')}</div>
       </div>` : '';
@@ -172,6 +182,6 @@ window.BaristaGraduation = (() => {
 
   return {
     PREVIEW_LV, SUMMARY_LV, DRINK_LV, PARTNER_LV, READY_LV, GRAD_LV,
-    clean, sync, recordPostShift, setSignatureDrink, setPartner, toggleTrophy, render
+    clean, sync, markCelebrated, recordPostShift, setSignatureDrink, setPartner, toggleTrophy, render
   };
 })();

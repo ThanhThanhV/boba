@@ -56,21 +56,32 @@ window.BaristaXP = (() => {
     return Math.min(9999999, Math.round(served * 14 + exc * 6 + wins * 80));
   }
 
+  // Single source of truth for level milestones (Next Goal label and progress bar both use it).
+  const MILESTONES = [
+    { level: 6, text: 'Lv.6: Mở hiệu ứng tia rót Ánh Vàng ✨' },
+    { level: MASTER_UNLOCK_LEVEL, text: `Lv.${MASTER_UNLOCK_LEVEL}: Mở Nâng Cấp Bậc Thầy (Lv.4–5 thiết bị)!` },
+    { level: 15, text: 'Lv.15: Mở hiệu ứng tia rót Sao Đêm 🌟' },
+    { level: 20, text: 'Lv.20: Danh hiệu Nghệ Nhân Trà Sữa 🧋' },
+    { level: 25, text: 'Lv.25 · Tiệc trà Sân Vườn trong Sổ quán 🌿' },
+    { level: 30, text: 'Lv.30 · Tia rót Cầu Vồng và Đêm ba tầng 🌙' },
+    { level: 32, text: 'Lv.32: Danh hiệu Bậc Thầy Pha Chế 🏅' },
+    { level: 35, text: 'Lv.35 · Ca chủ đề Bàn thử vị 🧪' },
+    { level: 40, text: 'Lv.40 · Ca chủ đề Lễ hội bạn bè 🎉' },
+    { level: 45, text: 'Lv.45: Huyền Thoại Boba 👑 · Tuần lễ Barista' },
+    { level: 50, text: 'Lv.50: Đạt đỉnh cao Barista tối thượng 🏆' }
+  ];
+
+  function nextMilestone(level) {
+    return MILESTONES.find((m) => m.level > level) || null;
+  }
+
   function nextMilestoneReward(level) {
-    if (level < 6) return 'Lv.6: Mở hiệu ứng tia rót Ánh Vàng ✨';
-    if (level < MASTER_UNLOCK_LEVEL) return `Lv.${MASTER_UNLOCK_LEVEL}: Mở Nâng Cấp Bậc Thầy (Lv.4–5 thiết bị)!`;
-    if (level < 15) return 'Lv.15: Mở hiệu ứng tia rót Sao Đêm 🌟';
-    if (level < 20) return 'Lv.20: Danh hiệu Nghệ Nhân Trà Sữa 🧋';
-    if (level < 25) return 'Lv.25 · Tiệc trà Sân Vườn trong Sổ quán 🌿';
-    if (level < 30) return 'Lv.30 · Tia rót Cầu Vồng và Đêm ba tầng 🌙';
-    if (level < 32) return 'Lv.32: Danh hiệu Bậc Thầy Pha Chế 🏅';
-    if (level < 45) return 'Lv.45: Danh hiệu Huyền Thoại Boba 👑';
-    if (level < 50) return 'Lv.50: Đạt đỉnh cao Barista tối thượng 🏆';
-    return '👑 Đã chạm đỉnh Barista Lv.50!';
+    const m = nextMilestone(level);
+    return m ? m.text : '👑 Đã chạm đỉnh Barista Lv.50!';
   }
 
   return {
     MAX_LEVEL, MASTER_UNLOCK_LEVEL, TITLES,
-    xpForLevel, getLevelInfo, estimateLegacyXp, nextMilestoneReward
+    MILESTONES, xpForLevel, getLevelInfo, estimateLegacyXp, nextMilestone, nextMilestoneReward
   };
 })();

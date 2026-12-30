@@ -135,8 +135,7 @@ window.JournalView = (() => {
     const tm = profile.tales?.metrics || {};
     const wm = profile.workshop?.metrics || {};
     const tDone = Object.values(profile.tales?.records || {}).filter(r => r.chapter >= 3).length;
-    const wDone = Object.values(window.BaristaWorkshop?.series || {}).reduce((n, _, i) => n, 0) +
-      Object.keys(window.BaristaWorkshop?.series || {}).reduce((n, k) => n + (profile.workshop?.[k]?.done?.length || 0), 0);
+    const wDone = Object.keys(window.BaristaWorkshop?.series || {}).reduce((n, k) => n + (profile.workshop?.[k]?.done?.length || 0), 0);
     const wTotal = Object.values(window.BaristaWorkshop?.series || {}).reduce((n, s) => n + s.rounds.length, 0);
     return `<section class="trip-book"><b>Tri kỷ &amp; Chủ đề</b>
       <div>Chuyện Tri kỷ · Hoàn thành ${tDone}/6 · Đơn riêng mở ${tm.starts || 0} · Đạt ${tm.clears || 0} · Thử lại ${tm.retries || 0} · Bỏ dở ${tm.aborts || 0}</div>

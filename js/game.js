@@ -76,6 +76,16 @@
     return [12, 15, 18, 22, 26, 30][getEquipLvl('fridge')] || 12;
   }
 
+  // The career day being played (or being closed by finishDay) right now; 0 outside a shift.
+  function currentShiftDay() {
+    return gameMode === 'career' && dayState && dayState.day === profile.day ? dayState.day : 0;
+  }
+
+  function celebrateGraduationIfDue() {
+    if (!ready || !graduation || !graduation.markCelebrated(profile)) return;
+    popFeedback('🎓 CHÚC MỪNG TỐT NGHIỆP BARISTA LV.50! Mở Cúp Huyền Thoại!');
+  }
+
   function awardBaristaXp(amount) {
     if (!baristaXp || amount <= 0 || gameMode === 'practice') return;
     const setBonus = decorStudio?.getActiveSetBonus(profile.decorStudio)?.xpBonus || 0;
@@ -84,9 +94,8 @@
     profile.baristaXp = Math.min(99999999, (profile.baristaXp || 0) + finalAmt);
     const afterInfo = baristaXp.getLevelInfo(profile.baristaXp);
     if (afterInfo.level > before) {
-      if (graduation && graduation.sync(profile)) {
-        applyBranchTheme();
-        popFeedback('🎓 CHÚC MỪNG TỐT NGHIỆP BARISTA LV.50! Mở Cúp Huyền Thoại!');
+      if (graduation && graduation.sync(profile, currentShiftDay())) {
+        applyBranchTheme(); // shows the one-time graduation celebration
         return;
       }
       const unlockedTheme = workshop
@@ -639,6 +648,12 @@
     updateServeButton();
   }
 
+  // What the player actually earns for a snack (Sân Vườn branch pays +15%).
+  function snackSellPrice(id) {
+    const base = SNACKS[id]?.sellPrice || 0;
+    return profile.branch === 1 ? Math.round(base * 1.15) : base;
+  }
+
   function renderSnackTrayBar() {
     const bar = document.getElementById('snackTrayBar');
     if (!bar) return;
@@ -665,7 +680,7 @@
         + (isNeeded ? ' needed-hint' : '')
         + (cnt <= 0 && !isAdded ? ' out-of-stock' : '');
       btn.innerHTML = `<span>${s.icon}</span><span class="snack-cnt">${isAdded ? '✓' : tasting ? '∞' : cnt > 0 ? '×' + cnt : 'HẾT'}</span>`;
-      btn.title = tasting ? s.name : `${s.name} (+${s.sellPrice} 🪙)`;
+      btn.title = tasting ? s.name : `${s.name} (+${snackSellPrice(id)} 🪙)`;
       btn.onclick = () => addSnackToCup(id);
       bar.appendChild(btn);
     });
@@ -1329,7 +1344,7 @@
         <div class="restock-meta">
           <div class="restock-name-row">
             <span>${s.name}</span>
-            <span class="restock-hsd-pill">Bán +${s.sellPrice}🪙/cái</span>
+            <span class="restock-hsd-pill">Bán +${snackSellPrice(s.id)}🪙/cái</span>
           </div>
           <div class="restock-sub">Trong tủ: <b>${cur}</b> / ${maxCap} cái</div>
           <div class="restock-bar"><div class="restock-bar-inner" style="width:${pct}%"></div></div>
@@ -1474,11 +1489,11 @@
     if (gameMode === 'practice') {
       goalText.textContent = privateOrder?.key ? (
         privateOrder.key === 'week'
-          ? (privateOrder.speedSec ? '👑 Tốc độ ' + Math.ceil(order?.patience || privateOrder.speedSec) + 's · 3 tầng ±5% + ' + SNACKS[privateOrder.snack].short : '👑 Thư giãn · 3 tầng ±5% + ' + SNACKS[privateOrder.snack].short)
+          ? (privateOrder.speedSec ? '👑 Tốc độ ' + Math.ceil(order?.patience ?? privateOrder.speedSec) + 's · 3 tầng ±5% + ' + SNACKS[privateOrder.snack].short : '👑 Thư giãn · 3 tầng ±5% + ' + SNACKS[privateOrder.snack].short)
           : privateOrder.key === 'lab'
           ? '🧪 Đạt 2 sao · Khớp 2 tiêu chí biến thể · Kho miễn phí'
           : privateOrder.snack
-          ? '🌿 Đạt 2 sao · Kèm '+SNACKS[privateOrder.snack].short+' · Kho miễn phí'
+          ? (privateOrder.key === 'festival' ? '🎉' : '🌿') + ' Đạt 2 sao · Kèm '+SNACKS[privateOrder.snack].short+' · Kho miễn phí'
           : '🌙 Đạt 2 sao · Đúng thứ tự · Mỗi tầng ±5 điểm %')
         : privateOrder ? '💌 Đơn Tri kỷ · Đạt 2 sao · Không dùng kho · Không tính giờ'
         : '🧋 Miễn phí · Không tính thưởng · Chạm để đổi món →';
@@ -2155,15 +2170,26 @@
       const shown = projects.getDisplayed(profile);
       projShowcase.hidden = shown.length === 0;
       if (shown.length > 0) {
-        projShowcase.textContent = shown.map((x) => x.icon).join(' ');
-        projShowcase.style.borderColor = shown[0].color;
+        // One badge per displayed project so each bought ticket tint is visible on the counter.
+        projShowcase.replaceChildren(...shown.map((x) => {
+          const badge = document.createElement('span');
+          badge.className = 'proj-badge';
+          badge.textContent = x.icon;
+          badge.style.borderColor = x.color;
+          badge.style.background = x.color + '33';
+          return badge;
+        }));
         projShowcase.title = shown.map((x) => `${x.name} (${x.stage}/3 · ${x.tintName})`).join(' · ');
+      } else {
+        projShowcase.textContent = '';
+        projShowcase.title = '';
       }
     }
     const gradEl = document.getElementById('gradTrophy');
     if (gradEl && graduation) {
-      graduation.sync(profile);
+      graduation.sync(profile, currentShiftDay());
       gradEl.hidden = !profile.graduation?.showTrophy;
+      celebrateGraduationIfDue();
     }
     const rack = document.getElementById('soulmateMascotRack');
     if (rack && friendship) {
@@ -2207,6 +2233,8 @@
             Number.isFinite(q.rewardCoins) && Number.isFinite(q.rewardStars)) ||
           !d.reviews.every(rv => Number.isInteger(rv.stars) && rv.stars >= 0 && rv.stars <= 3 &&
             /^assets\/cust_\w+\.(png|svg)$/.test(rv.custExprImg))) return null;
+      // Older or hand-edited saves may lack waste tracking; never let it turn the day report into NaN.
+      d.wasteCost = Number.isFinite(d.wasteCost) && d.wasteCost >= 0 ? d.wasteCost : 0;
       for (const o of d.queue) {
         o.customer = CUSTOMERS.find(c => c.id === o.customerId);
         if (!o.customer || !o.recipe || !layersOK(o.layers) || !o.layers.length ||
@@ -2264,6 +2292,8 @@
     pendingRestockDay = null;
     comboStreak = 0;
     document.getElementById('gameFrame').classList.add('practicing');
+    // Barista Week speed run: keep the 24s countdown bar visible.
+    document.getElementById('gameFrame').classList.toggle('practicing-speed', !!privateOrder?.speedSec);
     document.getElementById('btnEndless').classList.remove('active-endless');
     document.getElementById('btnEndless').textContent = '↩ Thoát';
     document.getElementById('btnEndless').title = 'Kết thúc luyện pha';
@@ -2289,7 +2319,7 @@
       document.getElementById('btnFinishPractice').textContent = 'Kết thúc luyện pha';
       document.getElementById('btnRepeatPractice').disabled = false;
     }
-    document.getElementById('gameFrame').classList.remove('practicing');
+    document.getElementById('gameFrame').classList.remove('practicing', 'practicing-speed');
     document.getElementById('btnEndless').title = 'Chế độ Đua Điểm Vô Tận (3 mạng)';
     document.getElementById('goalStrip').title = 'Bấm để mở mục Chi nhánh & Nâng cấp';
   }
@@ -2300,6 +2330,7 @@
     if (session && !session.settled) {
       if (session.key && profile.workshop?.metrics) profile.workshop.metrics.aborts++;
       else if (!session.key && profile.tales?.metrics) profile.tales.metrics.aborts++;
+      saveProfile();
     }
     if (practiceFromTitle) showStartScreen();
     else if (session?.finished) {
@@ -2313,6 +2344,7 @@
       updateTopResources();
       updateTaleReport();
       updateWorkshopReport();
+      updateGraduationReport();
       document.getElementById('dayModal').classList.add('open');
     } else enterCareer();
     if (session?.key) openJournal('workshop');
@@ -2422,8 +2454,10 @@
     challengeState.index++;
     setCustomerExpression('angry', true);
     popFeedback('⏱️ Khách bỏ đi trong Thử Thách!');
+    const mySeq = ++serveSeqId;
     setTimeout(() => {
-      if (gameMode === 'challenge' && challengeState?.active) loadNextCustomer();
+      // A newer stage or customer bumps serveSeqId, so this stale timeout must not reset it.
+      if (mySeq === serveSeqId && gameMode === 'challenge' && challengeState?.active) loadNextCustomer();
     }, 550);
   }
 
@@ -2480,7 +2514,9 @@
       challengeState = endlessState = dayState = order = cup = null;
       pendingRestockCost = profile.pendingRestockCost || 0;
       pendingMarketingId = profile.pendingMarketingId || 'none';
+      if (graduation) graduation.sync(profile);
       openRestockModal(profile.day);
+      celebrateGraduationIfDue();
     } else {
       startDay(profile.day);
     }
@@ -2721,9 +2757,7 @@
     ticket.classList.toggle('mystery-order', order.isMystery && !order.mysteryRevealed);
     ticket.classList.toggle('custom-order', !!order.isCustomMix && !order.isVip && !order.isMystery && !order.isCritic);
 
-    const custHearts = profile.hearts[order.customer.id] || 0;
-    const favorite = gameMode === 'career' && !isMysteryHidden() && journal.likes(order, order.snack);
-    const loyalTag = (custHearts >= 3 ? ' ❤️' : '') + (favorite ? ' 💌' : '') + (order.isGoldenHour ? ' <span class="golden-hour-badge">🌙 GIỜ VÀNG</span>' : '');
+    const loyalTag = orderLoyalTag();
 
     if (order.isMystery && !order.mysteryRevealed) {
       document.getElementById('orderTitle').innerHTML = `<span class="mystery-badge">🕵️ ẨN Ý ${gameMode === 'endless' ? '+≈10' : '+15'}🪙</span>Đoán món${loyalTag}`;
@@ -2759,10 +2793,10 @@
       document.getElementById('orderTitle').innerHTML = `<span class="mod-badge">📝 TÙY CHỈNH</span>${order.recipe.name}${loyalTag}`;
       document.getElementById('orderQuote').textContent = order.quote;
     } else {
-      document.getElementById('orderTitle').textContent = `${order.recipe.name}${loyalTag}`;
+      document.getElementById('orderTitle').innerHTML = `${order.recipe.name}${loyalTag}`;
       document.getElementById('orderQuote').textContent = order.quote;
     }
-    const snackPriceTxt = order.snack ? ` (+${SNACKS[order.snack].sellPrice}🪙)` : '';
+    const snackPriceTxt = order.snack ? ` (+${snackSellPrice(order.snack)}🪙)` : '';
     document.getElementById('orderPrice').textContent = gameMode === 'practice' ? '∞' :
       gameMode === 'endless' ? `≈${Math.round(order.price * .65)} 🪙` : `${order.price} 🪙${snackPriceTxt}`;
 
@@ -2843,6 +2877,13 @@
     });
   }
 
+  // ❤️ regular, 💌 favourite and 🌙 golden-hour tags shown after the order name.
+  function orderLoyalTag() {
+    const custHearts = profile.hearts[order.customer.id] || 0;
+    const favorite = gameMode === 'career' && !isMysteryHidden() && journal.likes(order, order.snack);
+    return (custHearts >= 3 ? ' ❤️' : '') + (favorite ? ' 💌' : '') + (order.isGoldenHour ? ' <span class="golden-hour-badge">🌙 GIỜ VÀNG</span>' : '');
+  }
+
   function revealMysteryHint() {
     if (!order || order.serving || !isMysteryHidden()) return;
     if (gameMode === 'challenge') {
@@ -2854,7 +2895,7 @@
     order.mysteryRevealed = true;
     saveProfile();
     document.getElementById('orderTicket').classList.remove('mystery-order');
-    document.getElementById('orderTitle').textContent = order.recipe.name;
+    document.getElementById('orderTitle').innerHTML = `${order.recipe.name}${orderLoyalTag()}`;
     window.BaristaAudio.playPop();
     updateChecklistAndHints();
     updateShakeButton();
@@ -3786,8 +3827,7 @@
       journal.recordMilestones(profile, window.BARISTA_DATA);
     }
     const mysteryBonus = (order.isMystery && !order.mysteryRevealed && stars >= 2) ? 15 : 0;
-    const snackBase = (order.snack && cup.snack === order.snack) ? SNACKS[order.snack].sellPrice : 0;
-    const snackEarned = profile.branch === 1 ? Math.round(snackBase * 1.15) : snackBase;
+    const snackEarned = (order.snack && cup.snack === order.snack) ? snackSellPrice(order.snack) : 0;
 
     let criticBonusCoins = 0;
     let criticBonusStars = 0;
@@ -4070,7 +4110,7 @@
       });
     }
     const allQuestCoins = dayState.quests.reduce((sum,q) => sum + (q.claimed ? q.rewardCoins : 0), 0);
-    const costs = rent + helperWage + (dayState.restockCost || 0) + dayState.wasteCost;
+    const costs = rent + helperWage + (dayState.restockCost || 0) + (dayState.wasteCost || 0);
     const locked = journal.themes.filter(theme => !theme[4](profile.journal));
     const eventBonus = journal.closeDay(profile.journal, dayState, luckyBonus + allQuestCoins, costs);
     if (eventBonus > 0) awardBaristaXp(80);
@@ -4103,8 +4143,9 @@
     }
     journey.observe(profile,todayIsoDate());
     if (graduation) {
-      const justGrad = graduation.sync(profile);
-      if (!justGrad && latestShift) graduation.recordPostShift(profile, latestShift.day);
+      // sync() marks the graduation shift itself as already counted.
+      graduation.sync(profile, dayState.day);
+      if (latestShift) graduation.recordPostShift(profile, latestShift.day);
     }
     profile.nextWeather = rollNextWeather(dayState.day + 1, dayState.weather);
     profile.day = dayState.day + 1;
@@ -5575,6 +5616,7 @@
 
   function closeAllModals() {
     lastTs = performance.now();
+    armedProjectKey = '';
     document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.remove('open'));
     const gf = document.getElementById('gameFrame');
     if (gf) gf.scrollTop = 0;
@@ -5714,20 +5756,25 @@
     box.insertAdjacentHTML('beforeend',tripView.choices(profile,true));
   }
 
+  // Same layout as renderJournal('journey'): the 5E card stays above the 5A album.
+  function journeyTabHtml(page) {
+    return (graduation ? graduation.render(profile, getUnlockedRecipes()) : '') + tripView.album(profile, page);
+  }
+
   function changeJourney(button) {
     if (!button?.isConnected || button.disabled || !journey.unlocked(profile)) return;
     const j = profile.journey;
     if (button.hasAttribute('data-album')) return openJournal('journey');
     const content = document.getElementById('journalContent');
     if (button.hasAttribute('data-trip-page')) {
-      content.innerHTML = tripView.album(profile,Number(button.dataset.tripPage));
+      content.innerHTML = journeyTabHtml(Number(button.dataset.tripPage));
       return;
     }
     if (button.hasAttribute('data-label')) {
       const n = Number(button.dataset.label);
       if (!Number.isInteger(n) || n<0 || n>Math.floor(j.stamps/4) || n===j.label) return;
       j.label = n;
-      content.innerHTML = tripView.album(profile,n ? Math.floor((n-1)/8) : undefined);
+      content.innerHTML = journeyTabHtml(n ? Math.floor((n-1)/8) : undefined);
       if (cup) drawCupScene(0);
     } else {
       const shift = dayState?.active ? dayState : profile.career;
@@ -5735,11 +5782,19 @@
       profile.tales.pinned = false;
       const box = document.querySelector('#dayJourney .trip-board');
       if (box) box.outerHTML = tripView.choices(profile,true);
-      if (content.contains(button)) content.innerHTML = tripView.album(profile);
+      if (content.contains(button)) content.innerHTML = journeyTabHtml();
       updateJourneyPin();
     }
     saveProfile(true);
     window.BaristaAudio.playPop();
+  }
+
+  // Re-render the projects tab without jumping back to the top between the two confirm taps.
+  function rerenderProjects() {
+    const content = document.getElementById('journalContent');
+    const top = content ? content.scrollTop : 0;
+    renderJournal('projects');
+    if (content) content.scrollTop = top;
   }
 
   function projectAction(btn) {
@@ -5749,29 +5804,29 @@
       const id = btn.dataset.projBuild;
       const expectedStage = Number(btn.dataset.projStage);
       const curStage = profile.projects.items?.[id]?.stage || 0;
-      if (curStage !== expectedStage) return renderJournal('projects');
+      if (curStage !== expectedStage) return rerenderProjects();
       const key = `${id}:${curStage}`;
       const check = projects.canBuildNext(profile, id);
       if (!check.ok) {
         window.BaristaAudio.playTrash();
         popFeedback(check.reason);
         armedProjectKey = '';
-        return renderJournal('projects');
+        return rerenderProjects();
       }
       if (armedProjectKey !== key) {
         armedProjectKey = key;
         window.BaristaAudio.playPop();
-        return renderJournal('projects');
+        return rerenderProjects();
       }
       armedProjectKey = '';
       const res = projects.buildNext(profile, id);
-      if (!res.ok) return renderJournal('projects');
+      if (!res.ok) return rerenderProjects();
       saveProfile(true);
       updateTopResources();
       applyBranchTheme();
       window.BaristaAudio.playResult(3);
       popFeedback(`🏗️ ${res.proj.icon} Hoàn thành Bước ${res.stage}/3: ${res.step.name}!`);
-      return renderJournal('projects');
+      return rerenderProjects();
     }
     if (btn.dataset.projTint) {
       armedProjectKey = '';
@@ -5779,13 +5834,13 @@
       if (!res.ok) {
         window.BaristaAudio.playTrash();
         popFeedback(res.reason);
-        return;
+        return rerenderProjects(); // drops any stale "Bấm lần nữa…" label
       }
       saveProfile(true);
       applyBranchTheme();
       window.BaristaAudio.playPop();
       popFeedback(res.purchased ? `🎨 Đã mở màu ${res.tint.name} (-${res.cost}🎟️)!` : `🎨 Đã đổi màu ${res.tint.name}!`);
-      return renderJournal('projects');
+      return rerenderProjects();
     }
     if (btn.dataset.projToggle) {
       armedProjectKey = '';
@@ -5793,7 +5848,7 @@
       saveProfile(true);
       applyBranchTheme();
       window.BaristaAudio.playPop();
-      return renderJournal('projects');
+      return rerenderProjects();
     }
   }
 
@@ -6174,7 +6229,8 @@
     if (tab === 'recipes') {
       const branch = getCurrentBranch();
       const unlockedSigs = new Set(profile.unlockedSignatures || []);
-      const unlockedChars = friendship ? friendship.getUnlockedCharacterRecipes(profile, window.BARISTA_DATA) : [];
+      // Friend recipes appear at 25 ❤️ even before their liquids are bought (shown locked, like 3-layer drinks).
+      const unlockedChars = friendship ? CHARACTER_RECIPES.filter((r) => (profile.hearts[r.ownerCustId] || 0) >= 25) : [];
       const unlockedTriples = profile.branch >= 2 ? TRIPLE_LAYER_RECIPES : [];
       const allMenu = [...RECIPES, ...SIGNATURE_RECIPES.filter((s) => unlockedSigs.has(s.id)), ...unlockedChars, ...unlockedTriples];
       allMenu.forEach((r) => {
@@ -6209,11 +6265,14 @@
       });
     } else if (tab === 'rnd') {
       const unlockedSigs = new Set(profile.unlockedSignatures || []);
+      const allSigsFound = SIGNATURE_RECIPES.every((r) => unlockedSigs.has(r.id));
       const box = document.createElement('div');
       box.className = 'rnd-box';
       box.innerHTML = `
         <div class="rnd-title">🧪 Bàn Thử Nghiệm Công Thức Bí Mật (${unlockedSigs.size}/${SIGNATURE_RECIPES.length})</div>
-        <div class="rnd-sub">Chọn <b>2 loại nước</b> bạn đang có rồi bấm Thử Nghiệm (<b>${RND_COST} 🪙</b>) để khám phá món <b>⭐ SIGNATURE</b> giá siêu cao! (Trật hoàn 50% xu)</div>
+        <div class="rnd-sub">${allSigsFound
+          ? '✨ Bạn đã khám phá đủ <b>6/6 món ⭐ SIGNATURE</b>! Bàn thử nghiệm không còn công thức bí mật nào (không trừ xu).'
+          : `Chọn <b>2 loại nước</b> bạn đang có rồi bấm Thử Nghiệm (<b>${RND_COST} 🪙</b>) để khám phá món <b>⭐ SIGNATURE</b> giá siêu cao! (Trật hoàn 50% xu)`}</div>
       `;
       const grid = document.createElement('div');
       grid.className = 'rnd-liq-grid';
@@ -6241,12 +6300,13 @@
       testBtn.style.margin = '0';
       testBtn.style.padding = '8px';
       testBtn.style.fontSize = '12px';
-      testBtn.textContent = rndSelection.length === 2
+      testBtn.textContent = allSigsFound ? '✨ Đã mở hết 6/6 Signature'
+        : rndSelection.length === 2
         ? `🧪 Thử Nghiệm: ${LIQUIDS[rndSelection[0]].short} + ${LIQUIDS[rndSelection[1]].short} (${RND_COST} 🪙)`
         : 'Chọn đủ 2 loại nước ở trên để thử nghiệm';
-      testBtn.disabled = rndSelection.length !== 2 || profile.coins < RND_COST;
+      testBtn.disabled = allSigsFound || rndSelection.length !== 2 || profile.coins < RND_COST;
       testBtn.onclick = () => {
-        if (!testBtn.isConnected || rndSelection.length !== 2 || profile.coins < RND_COST) return;
+        if (allSigsFound || !testBtn.isConnected || rndSelection.length !== 2 || profile.coins < RND_COST) return;
         const pairKey = [...rndSelection].sort().join('+');
         const match = SIGNATURE_RECIPES.find((s) => [...s.reqLiquids].sort().join('+') === pairKey);
         if (match && (profile.unlockedSignatures || []).includes(match.id)) {
@@ -6364,6 +6424,7 @@
             updateTopResources();
             applyBranchTheme();
             refreshDispenserStockBadges();
+            renderSnackTrayBar();
             saveProfile(true);
             window.BaristaAudio.playResult(3);
             const snackLabel = viaSnack ? (SNACKS[recheck.snackId]?.name || 'bánh ngọt') : 'quà';
@@ -6524,6 +6585,7 @@
     window.addEventListener('touchcancel', stopPouring);
   }
   window.addEventListener('blur', stopPouring);
+  window.addEventListener('focus', () => { lastTs = performance.now(); });
   window.addEventListener('resize', () => {
     fitGameFrame();
     updateChecklistAndHints();
@@ -6735,6 +6797,7 @@
         journey: profile.journey.metrics,
         tales: profile.tales.metrics,
         workshop: profile.workshop.metrics,
+        projects: profile.projects,
         graduation: profile.graduation
       });
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -6839,6 +6902,9 @@
     challengeState = dayState = endlessState = order = cup = pouringLiquid = null;
     challengeFromTitle = false;
     profile = res.state;
+    armedProjectKey = '';
+    if (graduation) graduation.sync(profile);
+    journal.recordMilestones(profile, window.BARISTA_DATA);
     beginSession(true);
     pendingRestockDay = null;
     pendingRestockCost = 0;
@@ -6861,6 +6927,7 @@
       return;
     }
     resetArmed = false;
+    armedProjectKey = '';
     comboStreak = 0;
     pendingRestockDay = null;
     pendingRestockCost = 0;
@@ -7006,9 +7073,10 @@
   window.GameSDK.init().then(async () => {
     profile = await window.SaveManager.init();
     if (graduation) graduation.sync(profile);
+    // Milestones first so legacy Full Shop saves are observed as existing in beginSession().
+    journal.recordMilestones(profile, window.BARISTA_DATA);
     beginSession(true);
     journal.recordDate(profile.journal, todayIsoDate());
-    journal.recordMilestones(profile, window.BARISTA_DATA);
     preloadCustomerExpressions();
     if (window.DockArt && window.DockArt.preload) window.DockArt.preload();
     window.BaristaAudio.setEnabled(profile.settings.sound);

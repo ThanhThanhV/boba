@@ -33,16 +33,16 @@ window.BaristaWorkshop = (() => {
       title:'🎉 Lễ hội bạn bè',level:40,reward:'Bảng hiệu Lễ hội & Ảnh nhóm',
       rounds:[
         {id:'duo_cb',mode:'festival',slot:1,base:'dirty_matcha',snack:'croissant',wrong:'mochi',other:'ocean_soda',pair:['cat','bear'],hint:'Mèo Mochi & Gấu Bơ: ly kết hợp cà phê cùng matcha, kèm bánh sừng bò.'},
-        {id:'duo_fb',mode:'festival',slot:0,base:'sunset_tea',snack:'macaron',wrong:'croissant',other:'iced_coffee',pair:['fox','bunny'],hint:'Cáo Kính & Thỏ Bông: ly xoài dâu hai sắc, kèm macaron ngọt ngào.'},
+        {id:'duo_fb',mode:'festival',slot:0,base:'sunset_tea',snack:'macaron',wrong:'croissant',other:'iced_coffee',pair:['fox','bunny'],hint:'Cáo Kính & Thỏ Bông: ly đào cam dâu hai sắc, kèm macaron ngọt ngào.'},
         {id:'duo_cc',mode:'festival',slot:2,base:'taro_boba',snack:'mochi',wrong:'macaron',other:'bac_xiu',pair:['corgi','capybara'],hint:'Corgi & Capybara: ly khoai môn trân châu dịu vị, kèm bánh mochi.'},
-        {id:'duo_bf',mode:'festival',slot:1,base:'mango_tea',snack:'croissant',wrong:'mochi',other:'taro_latte',pair:['bear','fox'],hint:'Gấu Bơ & Cáo Kính: trà xoài tươi mát lát cam, kèm bánh sừng bò.'}
+        {id:'duo_bf',mode:'festival',slot:1,base:'mango_tea',snack:'croissant',wrong:'mochi',other:'taro_latte',pair:['bear','fox'],hint:'Gấu Bơ & Cáo Kính: trà đào cam tươi mát lát cam, kèm bánh sừng bò.'}
       ]
     },
     week: {
       title:'👑 Tuần lễ Barista',level:45,reward:'Bộ vật phẩm Tốt nghiệp',
       rounds:[
         {id:'grand_1',mode:'week',slot:0,base:'triple_matcha_mocha',seq:'012',ratio:[40,30,30],snack:'mochi',wrong:'macaron',hint:'Phối hợp 3 kỹ năng: Sữa đáy → Matcha → Cà phê trên cùng, kèm mochi.'},
-        {id:'grand_2',mode:'week',slot:2,base:'triple_sunset_berry',seq:'021',ratio:[35,30,35],snack:'croissant',wrong:'mochi',hint:'Phối hợp 3 kỹ năng: Sữa đáy → Xoài giữa → Dâu trên cùng, kèm sừng bò.'},
+        {id:'grand_2',mode:'week',slot:2,base:'triple_sunset_berry',seq:'021',ratio:[35,30,35],snack:'croissant',wrong:'mochi',hint:'Phối hợp 3 kỹ năng: Sữa đáy → Đào cam giữa → Dâu trên cùng, kèm sừng bò.'},
         {id:'grand_3',mode:'week',slot:1,base:'triple_midnight_galaxy',seq:'102',ratio:[30,40,30],snack:'macaron',wrong:'croissant',hint:'Phối hợp 3 kỹ năng: Dâu đáy → Khoai môn giữa → Soda trên cùng, kèm macaron.'},
         {id:'grand_4',mode:'week',slot:2,base:'triple_matcha_mocha',seq:'210',ratio:[30,25,45],snack:'mochi',wrong:'croissant',hint:'Chặng cuối Tuần lễ: Cà phê đáy → Matcha giữa → Sữa trên cùng, kèm mochi.'}
       ]

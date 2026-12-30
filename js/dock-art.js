@@ -7,7 +7,7 @@
 window.DockArt = (() => {
   const JAR_IDS = ['coffee', 'milk', 'matcha', 'strawberry', 'mango', 'taro', 'soda'];
   const TRAY_IDS = ['ice', 'boba', 'cream', 'berry', 'citrus'];
-  const VER = 'barista28';
+  const VER = 'barista63';
 
   function preload() {
     JAR_IDS.forEach((id) => {

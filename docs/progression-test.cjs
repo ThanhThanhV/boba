@@ -83,3 +83,16 @@ test('All 6 character recipes sum to 1.0 liquid and map to real customers', () =
     assert.ok(Math.abs(total - 1) < 1e-6, r.id);
   }
 });
+
+test('Barista level milestones: label and progress target agree for every level, incl. 5C theme levels', () => {
+  const levels = Array.from(XP.MILESTONES, (m) => m.level);
+  for (const lv of [25, 30, 35, 40, 45, 50]) assert.ok(levels.includes(lv), 'milestone Lv.' + lv);
+  for (let lv = 1; lv < XP.MAX_LEVEL; lv++) {
+    const m = XP.nextMilestone(lv);
+    assert.ok(m && m.level > lv, 'next milestone above Lv.' + lv);
+    assert.ok(XP.nextMilestoneReward(lv).startsWith('Lv.' + m.level), 'label matches target at Lv.' + lv);
+    assert.ok(!levels.some((x) => x > lv && x < m.level), 'no milestone skipped at Lv.' + lv);
+  }
+  assert.equal(XP.nextMilestone(XP.MAX_LEVEL), null);
+  assert.ok(XP.nextMilestoneReward(XP.MAX_LEVEL).includes('Lv.50'));
+});

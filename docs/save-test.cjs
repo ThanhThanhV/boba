@@ -12,13 +12,13 @@ function manager(store = {}, data) {
     TextEncoder, TextDecoder, btoa, atob, setTimeout, clearTimeout,
     localStorage: {
       getItem: k => store[k] ?? null,
-      setItem: (k,v) => { store[k] = v; },
+      setItem: (k,v) => { if (store.__quotaKeys?.includes(k)) throw Error('QuotaExceededError'); store[k] = v; },
       removeItem: k => { delete store[k]; }
     },
     CrazyGames: data && { SDK: { data } }
   };
   env.window = env;
-  for (const file of ['journal','journey','workshop','projects','graduation','tales','friendship','barista-xp','daily-meta','decor-studio','challenges']) {
+  for (const file of ['recipes','journal','journey','workshop','projects','graduation','tales','friendship','barista-xp','daily-meta','decor-studio','challenges']) {
     vm.runInNewContext(fs.readFileSync('js/'+file+'.js','utf8'), env);
   }
   vm.runInNewContext(source, env);
@@ -369,4 +369,70 @@ test('new journal, cosmetics and pending restock survive local, cloud and BP3', 
     assert.equal(restored.pendingMarketingId,'ads');
   }
   assert.equal(db.reset().journal.wins,0);
+});
+
+test('5D projects and 5E graduation round trip through local, cloud and BP3', async () => {
+  let cloud;
+  const data = {getItem:()=>cloud, setItem:(k,v)=>{cloud=v;}};
+  const store = {}, db = manager(store, data), p = await db.init();
+  p.day = 320;
+  p.baristaXp = 76199;
+  p.projects.items.terrace = {stage:3, tints:['warm','rose'], tint:'rose', show:true};
+  p.projects.items.photo_corner = {stage:1, tints:['cream'], tint:'cream', show:false};
+  Object.assign(p.graduation, {graduated:true, graduatedDay:300, celebrated:true, showTrophy:false,
+    sigDrinkId:'matcha_latte', partnerId:'bear', postShifts:19, lastPostDay:319});
+  db.save(p, true);
+  for (const r of [await manager(store).init(), await manager({}, data).init(), manager().importCode(db.exportCode(p)).state]) {
+    assert.deepEqual(JSON.parse(JSON.stringify(r.projects)), JSON.parse(JSON.stringify(p.projects)));
+    assert.deepEqual(JSON.parse(JSON.stringify(r.graduation)), JSON.parse(JSON.stringify(p.graduation)));
+  }
+});
+
+test('v9 save from before 5D/5E loads with default projects and graduation, other fields intact', async () => {
+  const old = manager().createDefaultState();
+  delete old.projects;
+  delete old.graduation;
+  old.day = 140;
+  old.coins = 9000;
+  old.baristaXp = 30000;
+  const raw = legacy(old, 9), store = {[key]:raw}, state = await manager(store).init();
+  assert.equal(store[key], raw);
+  assert.ok(Object.values(state.projects.items).every(it => it.stage === 0));
+  assert.equal(state.graduation.graduated, false);
+  assert.equal(state.graduation.postShifts, 0);
+  for (const k of ['day','coins','baristaXp','journal','hearts'])
+    assert.deepEqual(JSON.parse(JSON.stringify(state[k])), JSON.parse(JSON.stringify(old[k])), k);
+});
+
+test('quota error while writing _offline_backup still prefers the cloud career', async () => {
+  const store = {};
+  const data = {getItem:()=>{throw Error('offline');}, setItem:()=>{}};
+  const db = manager(store, data);
+  db.save(await db.init(), true); // offline new game on day 1, newer updatedAt than the cloud copy
+  assert.ok(store[key+'_offline']);
+  store.__quotaKeys = [key+'_offline_backup'];
+  data.getItem = () => legacy({updatedAt:100, day:32, coins:1000});
+  const db2 = manager(store, data), remote = await db2.init();
+  assert.equal(remote.day, 32);
+  assert.equal(store[key+'_offline'], undefined);
+  assert.equal(store[key+'_offline_backup'], undefined);
+  assert.equal(db2.getStatus().cloudError, false);
+});
+
+test('BP3 import keeps the previous local save in _before_import', async () => {
+  const store = {}, db = manager(store), p = await db.init();
+  db.save({...p, coins:777}, true);
+  const before = store[key];
+  const res = db.importCode(db.exportCode({...p, coins:4242}));
+  assert.equal(res.ok, true);
+  assert.equal(store[key+'_before_import'], before);
+  assert.equal(JSON.parse(store[key+'_before_import']).d.coins, 777);
+});
+
+test('equipped skin must be owned, otherwise falls back to classic', () => {
+  const db = manager();
+  const base = db.createDefaultState();
+  assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic','cat_ears'], equippedSkin:'cat_ears'}).equippedSkin, 'cat_ears');
+  assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic'], equippedSkin:'royal_crown'}).equippedSkin, 'classic');
+  assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic'], equippedSkin:'__nope__'}).equippedSkin, 'classic');
 });

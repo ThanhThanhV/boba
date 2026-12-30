@@ -40,6 +40,8 @@ if (!result?.startsWith('PASS')) process.exitCode = 1;
 async function browserTests() {
   const el = id => document.getElementById(id);
   const click = id => el(id).click();
+  const shown = id => !el(id).hidden && getComputedStyle(el(id)).display !== 'none';
+  const gone = id => el(id).hidden && getComputedStyle(el(id)).display === 'none';
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const saved = () => JSON.parse(localStorage.getItem('boba_paws_barista_save_v3')).d;
   const checks = [];
@@ -167,7 +169,7 @@ async function browserTests() {
     click('btnCloseJournal');
     check(dayState===report && el('dayModal').classList.contains('open') && snapshot()===settled,'return to closed day, no repeat rent');
     // Extended 5C (barista61): #dayWorkshop button, lab/festival/week themes, pace toggle, #workshopShowcase & pendingRestockDay fix
-    check(!el('dayWorkshop').hidden,'dayWorkshop visible at Lv.25+');
+    check(shown('dayWorkshop'),'dayWorkshop visible at Lv.25+');
     click('dayWorkshop');
     check(el('journalModal').classList.contains('open'),'dayWorkshop opens journal workshop tab');
     // Test pace switch on week theme (chill -> speed -> chill)
@@ -176,6 +178,7 @@ async function browserTests() {
     const wkStart = () => pick('week', workshop.choices(workshop.current(profile,'week')).answer);
     wkStart();
     check(privateOrder.speedSec===24 && order.patience===24,'week speed mode starts 24s timer');
+    check(getComputedStyle(document.querySelector('.goal-progress-wrap')).display!=='none' && el('goalText').textContent.includes('24s'),'week speed countdown bar visible');
     tick(lastTs + 25000);
     check(el('practiceResult').classList.contains('open') && el('practiceScore').textContent.includes('Hết giờ'),'week speed timeout opens free retry modal');
     click('btnFinishPractice');
@@ -197,7 +200,7 @@ async function browserTests() {
         click('btnFinishPractice');
       }
     }
-    check(!el('workshopShowcase').hidden && el('workshopShowcase').textContent.includes('📜') && el('workshopShowcase').textContent.includes('🎪') && el('workshopShowcase').textContent.includes('🎓'), 'all 3 extended 5C rewards displayed on counter');
+    check(shown('workshopShowcase') && el('workshopShowcase').textContent.includes('📜') && el('workshopShowcase').textContent.includes('🎪') && el('workshopShowcase').textContent.includes('🎓'), 'all 3 extended 5C rewards displayed on counter');
     check(profile.workshop.metrics.clears >= 12 && profile.workshop.metrics.starts >= 13, 'workshop telemetry recorded');
     // Stage 5D: Long-Term Decor Projects (2-step confirm, 15k debit, ticket tint, showcase & Full Shop isolation)
     profile.coins = 50000;
@@ -216,20 +219,20 @@ async function browserTests() {
     check(profile.coins === 35000 && profile.projects.items.terrace.stage === 1, 'stale project button cannot double debit');
     book.querySelector('[data-proj-tint="terrace"][data-tint-id="rose"]').click();
     check(saved().dailyMeta.tickets === 2 && saved().projects.items.terrace.tint === 'rose', 'ticket tint unlocked and applied');
-    check(!el('projectShowcase').hidden && el('projectShowcase').textContent.includes('🌅'), 'project showcase visible on counter');
+    check(shown('projectShowcase') && el('projectShowcase').textContent.includes('🌅'), 'project showcase visible on counter');
     book.querySelector('[data-proj-toggle="terrace"]').click();
-    check(el('projectShowcase').hidden, 'project showcase hidden when toggled off');
+    check(gone('projectShowcase') && el('projectShowcase').textContent === '', 'project showcase hidden when toggled off');
     // Stage 5E: Lv.50 Graduation Trophy, Signature Drink, Partner & Post-50 replay links
-    check(!el('gradTrophy').hidden, 'Lv.50 graduation trophy shown on counter');
+    check(shown('gradTrophy'), 'Lv.50 graduation trophy shown on counter');
     document.querySelector('[data-journal="journey"]').click();
     check(book.textContent.includes('BẰNG TỐT NGHIỆP'), 'Lv.50 graduation diploma rendered in journey tab');
     book.querySelector('[data-grad-drink="matcha_latte"]').click();
     book.querySelector('[data-grad-partner="bear"]').click();
     check(saved().graduation.sigDrinkId === 'matcha_latte' && saved().graduation.partnerId === 'bear', 'graduation drink and partner saved');
     book.querySelector('[data-grad-trophy="1"]').click();
-    check(el('gradTrophy').hidden && !saved().graduation.showTrophy, 'graduation trophy toggles off');
+    check(gone('gradTrophy') && !saved().graduation.showTrophy, 'graduation trophy toggles off');
     book.querySelector('[data-grad-trophy="1"]').click();
-    check(!el('gradTrophy').hidden && saved().graduation.showTrophy, 'graduation trophy toggles back on');
+    check(shown('gradTrophy') && saved().graduation.showTrophy, 'graduation trophy toggles back on');
     document.querySelector('[data-journal="workshop"]').click();
     click('btnCloseJournal');
     // Edge case: entering workshop while restockModal is active must not pop restockModal on closing Settings
@@ -692,7 +695,8 @@ async function browserTests() {
       for (let level = 12; level < 50; level++) {
         profile.baristaXp = Array.from({length:level-1}, (_,i)=>baristaXp.xpForLevel(i+1)).reduce((a,b)=>a+b,0);
         const g = next();
-        check(g.id === 'barista_lv' && g.shortLabel === baristaXp.nextMilestoneReward(level) && g.pct < 100,
+        check(g.id === 'barista_lv' && g.shortLabel === baristaXp.nextMilestoneReward(level) && g.pct < 100 &&
+          g.pct === Math.round(level / baristaXp.nextMilestone(level).level * 100),
           'XP milestone ' + level);
       }
       profile.baristaXp = 76199;
@@ -1192,6 +1196,7 @@ async function browserTests() {
       return;
     }
     check(dayState.queue.length === 4 && order.recipe.id === 'iced_coffee', 'first day');
+    check(['gradTrophy','projectShowcase','workshopShowcase','dayWorkshop','dayGraduation'].every(gone), 'Lv.1 hides late-game counter items');
     const original = JSON.stringify(saved().career.queue.map(o => [o.recipe.id, o.customerId, o.price, o.layers]));
     const dispenser = document.querySelector('.liquid-btn[data-liquid="coffee"]');
     dispenser.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1}));
