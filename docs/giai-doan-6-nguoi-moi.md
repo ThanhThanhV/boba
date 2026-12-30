@@ -71,6 +71,6 @@ $env:PROBE_RETENTION='1'; node docs/browser-test.cjs
 ```
 
 - 88/88 test Node đạt. Audit, `economy` và `journey-balance` đạt (doanh thu/phút lệch dưới 1%).
-- Chrome đạt 738 kiểm tra ở 390×844 và 320×568, 737 ở 1366×768; lượt biên đạt 177.
-- `testOnboarding` trong `browser-test.cjs` (28 kiểm tra) phủ: bong bóng không chạm miệng ly, nút nhập gợi ý giữ tiền thuê, mở dần tính năng và save cũ, miễn tiền thuê, lịch khách đặc biệt, hướng dẫn rót bù 95% và tầng thứ hai, hết hàng và Khách Ẩn Ý, ghi nhận cơ chế đã học, nút phát sáng, chuyển đổi save cũ, nút nhập kho gợi ý và ẩn quảng bá. Làm hỏng logic rót bù thì test báo đúng chỗ.
-- Gemini kiểm UI bằng trình duyệt, 4 phần × 3 kích thước, có danh sách kiểm lại sau mỗi lượt sửa. Không có lỗi JavaScript.
+- Chrome đạt 739 kiểm tra ở 390×844 và 320×568, 738 ở 1366×768; lượt biên đạt 177.
+- `testOnboarding` trong `browser-test.cjs` (29 kiểm tra) phủ: bong bóng không chạm miệng ly, chữ cổ vũ không đè bong bóng, nút nhập gợi ý giữ tiền thuê, mở dần tính năng và save cũ, miễn tiền thuê, lịch khách đặc biệt, hướng dẫn rót bù 95% và tầng thứ hai, hết hàng và Khách Ẩn Ý, ghi nhận cơ chế đã học, nút phát sáng, chuyển đổi save cũ, nút nhập kho gợi ý và ẩn quảng bá. Làm hỏng logic rót bù thì test báo đúng chỗ.
+- Gemini kiểm UI bằng trình duyệt, 4 phần × 3 kích thước, có danh sách kiểm lại sau mỗi lượt sửa. Không có lỗi JavaScript. Lượt cuối (phần 1 và 4) chấm 8,5/10 cả hai; các mục còn chưa đạt (chữ SHAKEN PERFECT đè bong bóng, vệt chữ dưới nút ghim, nhãn bàn tay đè nhãn Chuỗi, HUD cũ sau khi nhập save, nền thẻ lỗ trong Thống kê) đã sửa sau lượt đó.

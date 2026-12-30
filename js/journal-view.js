@@ -94,7 +94,7 @@ window.JournalView = (() => {
         const net = book.profit(r);
         return `<details class="log-day"><summary>Ngày ${r.day}
           <span class="log-track"><i style="width:${100*Math.abs(net)/peak}%;background:${net<0?'#b3483d':'#468655'}"></i></span>
-          <b>${signed(net)} xu</b></summary>
+          <b${net < 0 ? ' class="neg"' : ''}>${signed(net)} xu</b></summary>
           Bán ${r.served} ly · ${r.excellent} ly 3⭐ · ${r.lost} khách bỏ đi<br>
           Bán hàng ${r.sales} · Boa ${r.tips} · Thưởng ${r.other+r.bonus} · Chi ${r.cost} xu</details>`;
       }).join('')}

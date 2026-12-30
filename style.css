@@ -3539,17 +3539,31 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
    bottom padding, which used to show a sliver of the next card under the button). */
 .restock-modal-box #btnConfirmOpenDay,
 #dayModal #btnStartNextDay {
-  box-shadow: 0 4px 0 #266b32, 0 -10px 0 2px var(--cream), 0 14px 0 8px var(--cream);
+  /* the band below covers exactly the modal's bottom padding; the next button starts below it */
+  margin-bottom: 20px;
+  box-shadow: 0 4px 0 #266b32, 0 -8px 0 2px var(--cream), 0 18px 0 2px var(--cream);
 }
 .restock-modal-box #btnConfirmOpenDay:disabled {
-  box-shadow: 0 4px 0 #a39784, 0 -10px 0 2px var(--cream), 0 14px 0 8px var(--cream);
+  box-shadow: 0 4px 0 #a39784, 0 -8px 0 2px var(--cream), 0 18px 0 2px var(--cream);
+}
+/* soft fade above pinned buttons instead of a hard cut through the scrolling text */
+.restock-modal-box #btnConfirmOpenDay::before,
+#dayModal #btnStartNextDay::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: calc(100% + 8px);
+  height: 18px;
+  background: linear-gradient(to bottom, transparent, var(--cream));
+  pointer-events: none;
 }
 /* Floating long messages: fully opaque so text behind never shows through */
 .feedback-float.long { background: #4a2810; }
 /* Scrolling lists keep a little room for the scrollbar */
 .list-col { scrollbar-gutter: stable; }
 /* The button after a pinned one paints above the pinned button's cream band once scrolled to the end */
-#btnRestockOpenShop, #btnDayOpenShop { position: relative; z-index: 4; }
+
 /* Journal stats: a loss must not look like a profit */
 .log-metrics .loss { background: #fdeaea; border-color: #e3a3a3; }
 .log-metrics .loss b { color: #b42318; }
@@ -3590,3 +3604,17 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
   80% { transform: translate(-50%, -4px); opacity: 1; }
   100% { transform: translate(-50%, -10px); opacity: 0; }
 }
+
+/* Long messages: top of the station (clear of the wall shelf), fading in place */
+.feedback-float.long { top: 8px; }
+/* Hand on the side buttons: label sits left of the hand */
+.tut-pointer.tag-left .tut-action-tag {
+  position: absolute;
+  right: 100%;
+  top: 42%;
+  margin: 0 4px 0 0;
+  transform: translateY(-50%);
+}
+/* Journal stats: loss card fully red, daily losses red */
+.log-metrics div.loss { background: #fdeaea; }
+.log-day b.neg { color: #b42318; }

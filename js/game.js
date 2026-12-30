@@ -2724,6 +2724,8 @@
       pendingRestockCost = profile.pendingRestockCost || 0;
       pendingMarketingId = profile.pendingMarketingId || 'none';
       if (graduation) graduation.sync(profile);
+      document.getElementById('dayText').textContent = `Ngày ${profile.day}`;
+      updateTopResources();
       openRestockModal(profile.day);
       celebrateGraduationIfDue();
     } else {
@@ -3448,14 +3450,16 @@
     // doesn't sit on the button stacked above (e.g. ĐÃ LẮC above GIAO LY).
     const onLid = targetEl.matches('.liquid-btn, .top-btn');
     const onMiddle = targetEl.matches('#btnServe, #btnShake, #btnOutOfStock');
+    if (tag && onMiddle) tag.style.transform = '';
     ptr.classList.toggle('on-lid', onLid);
+    ptr.classList.toggle('tag-left', onMiddle);
     ptr.style.top = onLid
       ? `${(rect.top + rect.height * 0.36 - frameRect.top) / sc}px`
       : onMiddle
         ? `${(rect.top + rect.height * 0.55 - frameRect.top) / sc}px`
         : `${(rect.top - frameRect.top) / sc + 8}px`;
     // Keep the yellow label inside the frame (BẤM LẮC sits on the right edge).
-    if (tag) {
+    if (tag && !onMiddle) {
       tag.style.transform = '';
       // Measure from the target, not the label's current box: the hand may still be gliding there.
       const half = tag.getBoundingClientRect().width / 2;
@@ -3512,6 +3516,7 @@
     const el = document.getElementById('feedbackFloat');
     el.textContent = text;
     el.classList.toggle('long', text.length > 22);
+    placeCheer(el);
     el.classList.remove('pop');
     void el.offsetWidth;
     el.classList.add('pop');
@@ -4755,6 +4760,26 @@
     if (gr.bottom > rimTop - 4 * sc && gr.right > rimLeft - 4 * sc) {
       guide.style.maxWidth = `${Math.max(104, Math.floor((rimLeft - gr.left) / sc - 10))}px`;
     }
+  }
+
+  function placeCheer(el) {
+    el.style.top = el.style.left = '';
+    if (el.classList.contains('long') || !el.offsetParent || !canvas?.getBoundingClientRect) return;
+    const sc = currentFrameScale || 1;
+    const host = el.offsetParent.getBoundingClientRect();
+    const cr = canvas.getBoundingClientRect();
+    if (!cr.width) return;
+    const g = getCupGeom();
+    const w = el.offsetWidth;
+    let cx = (cr.left - host.left) / sc + g.cx;
+    const guide = document.getElementById('pourGuide');
+    if (guide && !guide.hidden && guide.offsetParent) {
+      const gr = guide.getBoundingClientRect();
+      cx = Math.max(cx, (gr.right - host.left) / sc + w / 2 + 6);
+    }
+    cx = Math.min(cx, host.width / sc - w / 2 - 4);
+    el.style.left = `${Math.round(cx)}px`;
+    el.style.top = `${Math.round((cr.top - host.top) / sc + g.topY - 34)}px`;
   }
 
   function getCupGeom() {
@@ -6995,7 +7020,7 @@
     const lvTag = baristaXp ? ` • Lv.${baristaXp.getLevelInfo(profile.baristaXp || 0).level}` : '';
     const nw = (t) => `<span class="nowrap">${t}</span>`;
     document.getElementById('startSaveSummary').innerHTML = isReturning
-      ? `💾 Đã lưu: ${nw('Ngày ' + profile.day + lvTag)} • ${nw(profile.coins + ' 🪙')} • ${nw(profile.stars + ' ⭐')} • ${nw('Kỷ lục Đua: ' + profile.bestEndless + ' 🏆')}`
+      ? `💾 Đã lưu: ${nw('Ngày ' + profile.day + lvTag)} ${nw('• ' + profile.coins + ' 🪙')} ${nw('• ' + profile.stars + ' ⭐')} ${nw('• Kỷ lục Đua: ' + profile.bestEndless + ' 🏆')}`
       : '🌱 Chào mừng chủ quán mới! Tự tay rót, lắc & pha chế phục vụ thú cưng!';
 
     const titleWeek = journal.week(profile.journal, profile.day);

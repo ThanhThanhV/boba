@@ -659,6 +659,9 @@ async function browserTests() {
       const g = getCupGeom(), sc = currentFrameScale || 1, cr = canvas.getBoundingClientRect(), gr = el('pourGuide').getBoundingClientRect();
       const touches = gr.bottom > cr.top + g.topY * sc - 4 * sc && gr.right > cr.left + (g.cx - g.topHalfW) * sc - 4 * sc;
       check(!touches, 'guide bubble with a new note stays clear of the cup rim');
+      popFeedback('SHAKEN PERFECT! 🌀');
+      const fr = el('feedbackFloat').getBoundingClientRect(), gb = el('pourGuide').getBoundingClientRect();
+      check(fr.left >= gb.right - 1 || fr.bottom <= gb.top + 1 || fr.top >= gb.bottom - 1, 'cheer text clear of the guide bubble');
     }
     cup.layers = [{ liquid: order.layers[0].liquid, amount: order.layers[0].amount - 0.08 }];
     updateChecklistAndHints();
