@@ -4,6 +4,7 @@ window.BaristaProjects = (() => {
   const fmt = n => window.I18N ? window.I18N.fmt(n) : n.toLocaleString('vi');
   // Names and labels are getters so cards follow the live language; saves keep only ids.
   const tr = (key, vars) => window.I18N.t(key, vars);
+  const UNLOCK_LEVEL = 25;
   const TINT_COST = 3; // Tickets per extra color palette
   // Career shifts to play after building a step before the next one opens (index = next step).
   // Rich players still live through each step; legacy saves without builtAtDays start unblocked.
@@ -90,7 +91,7 @@ window.BaristaProjects = (() => {
           cost: 25000,
           get name() { return tr('proj.roastery.step.1'); },
           get reqLabel() { return tr('goal.project.roastery.1'); },
-          check: (p) => (p.journal?.served || 0) >= 100
+          check: (p) => seriesComplete(p, 'night') || getLevel(p) >= 35
         },
         {
           cost: 40000,
@@ -120,7 +121,7 @@ window.BaristaProjects = (() => {
           cost: 25000,
           get name() { return tr('proj.gallery.step.1'); },
           get reqLabel() { return tr('goal.project.gallery.1'); },
-          check: (p) => (p.journey?.stamps || 0) >= 4 || getLevel(p) >= 38
+          check: (p) => seriesComplete(p, 'lab') || getLevel(p) >= 38
         },
         {
           cost: 40000,
@@ -133,9 +134,15 @@ window.BaristaProjects = (() => {
   ];
 
   const BY_ID = Object.fromEntries(CATALOG.map((c) => [c.id, c]));
+  const LEVEL_FINAL_STEPS = { 38: 'roastery', 42: 'gallery' };
 
   function getLevel(p) {
     return window.BaristaXP ? window.BaristaXP.getLevelInfo(p?.baristaXp || 0).level : 1;
+  }
+
+  function seriesComplete(p, key) {
+    const total = window.BaristaWorkshop?.series?.[key]?.rounds?.length ?? 4;
+    return p.workshop?.[key]?.done?.length === total;
   }
 
   function soulmateCount(p) {
@@ -144,7 +151,7 @@ window.BaristaProjects = (() => {
 
   function unlocked(p) {
     if (!p) return false;
-    if (getLevel(p) >= 30) return true;
+    if (getLevel(p) >= UNLOCK_LEVEL) return true;
     const ms = p.journal?.metrics?.milestones;
     if (ms?.allShopDay && ms?.masterShopDay) return true;
     // Also unlock if all coin-priced Studio items (24 items) are owned
@@ -199,6 +206,13 @@ window.BaristaProjects = (() => {
       return { ok: false, reason: tr('proj.short', { n: fmt(step.cost - (p.coins || 0)) }), cost: step.cost };
     }
     return { ok: true, step, nextStage: st.stage + 1, cost: step.cost };
+  }
+
+  function readySteps(p) {
+    return CATALOG.flatMap(({ id }) => {
+      const check = canBuildNext(p, id);
+      return check.ok ? [{ id, step: check.step, nextStage: check.nextStage }] : [];
+    });
   }
 
   function buildNext(p, projId) {
@@ -382,8 +396,8 @@ window.BaristaProjects = (() => {
   }
 
   return {
-    TINT_COST, CATALOG, BY_ID, STEP_WAIT, waitLeft,
-    unlocked, clean, canBuildNext, buildNext, selectOrBuyTint, toggleDisplay, getDisplayed, render,
+    UNLOCK_LEVEL, TINT_COST, CATALOG, BY_ID, LEVEL_FINAL_STEPS, STEP_WAIT, waitLeft,
+    unlocked, clean, canBuildNext, readySteps, buildNext, selectOrBuyTint, toggleDisplay, getDisplayed, render,
     emblem, wallSvg, thumb
   };
 })();

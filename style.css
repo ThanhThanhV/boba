@@ -2183,7 +2183,9 @@ html, body {
    PACKAGE 1: 4-TAB SHOP, MACHINE MAINTENANCE, SHOP RANK & DAILY QUESTS
    ========================================================================== */
 .shop-tabs.shop-tabs-4 {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
 }
 .shop-tabs.shop-tabs-4 .shop-tab {
@@ -3540,9 +3542,33 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
 #dayModal .modal-box { display:flex; flex-direction:column; max-height:94%; padding:12px; overflow:hidden; }
 #dayModal h2, .day-actions { flex:none; }
 .day-body { overflow-y:auto; padding:0 3px 6px; }
+#dayLevelNotice { color:#854208; font-size:12px; font-weight:900; line-height:1.25; text-align:center; }
+.day-body:has(#dayLevelNotice:not([hidden])) { padding-bottom:0; }
+.day-links { display:flex; gap:4px; }
+.day-links .journal-link { flex:1; min-width:0; padding:5px 3px; margin-bottom:3px; font-size:12px; line-height:1.2; }
+@media (min-width:500px) {
+  /* Four reminders wrap to several lines in the standard report. */
+  #dayModal:has(.day-links > :nth-child(4 of :not([hidden]))) { padding:8px; }
+  #dayModal:has(.day-links > :nth-child(4 of :not([hidden]))) .modal-box { max-width:390px; max-height:98%; }
+}
+@media (max-width:360px), (max-height:600px) {
+  .day-links > :nth-child(n+3 of :not([hidden])) { display:none; }
+}
+.day-body:has(#dayLevelNotice:not([hidden])) #dayFriends { margin-block:3px; gap:3px; }
 #daySummary { margin:4px 0; padding:6px 10px; }
+.has-save-warning { position:relative; }
+.has-save-warning::after {
+  content:"⚠️"; position:absolute; top:-5px; right:-4px;
+  font-size:14px; line-height:1; pointer-events:none;
+}
+#dayComeback:not([hidden]), #daySaveWarning:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  background:#fff4d9; border-radius:10px; padding:5px 9px;
+  font-size:12px; font-weight:800; line-height:1.35; text-align:left;
+}
+#dayModal .start-today-claim { width:auto; }
 #daySummary .score-line:last-child { border-top:1px dashed #dfc099; padding-top:4px; font-weight:900; }
-#dayDetails summary { cursor:pointer; padding:7px; font-size:12px; font-weight:800; }
+#dayDetails summary, #dayJourney summary { cursor:pointer; padding:7px; font-size:12px; font-weight:800; }
 .day-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:8px; }
 .day-actions button { margin:0; padding:7px 3px; font-size:12px; min-height:40px; }
 #btnStartNextDay { grid-column:1 / -1; font-size:15px; }
@@ -3662,16 +3688,22 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
 .start-today { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 8px 10px; border-radius: 14px;
   background: #fff6e3; border: 2px solid #f0c987; font-size: 12px; font-weight: 800; color: #5c310d; box-sizing: border-box; }
 .start-today-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.start-today-hot { color: #a23e16; line-height: 1.25; text-wrap: balance; }
 .start-today-row span { min-width: 0; }
 .start-today-claim { flex: none; margin: 0; padding: 6px 14px; font-size: 12px; }
 .start-today-quests { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: #8a5c36; cursor: pointer; }
 
 /* Day report: a regular reached a new friendship tier this shift */
 #dayFriends { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
-.friend-moment { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 12px;
-  background: #fff0f3; border: 2px solid #f2a7b8; color: #5c310d; font: inherit; font-size: 12px; cursor: pointer; }
+.friend-moment { display: grid; grid-template-columns: 40px 1fr; gap: 2px 8px; text-align: left; padding: 5px 7px; border-radius: 12px;
+  background: #fff0f3; border: 2px solid #f2a7b8; color: #5c310d; font: inherit; font-size: 12px; line-height: 1.25; cursor: pointer; }
+.friend-moment img { grid-row: 1 / 3; align-self: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
 .friend-moment b { font-weight: 900; }
 .friend-moment span { font-style: italic; font-weight: 700; color: #7a4a2a; }
+#dayModal:has(.friend-moment) { padding: 8px; }
+#dayModal:has(.friend-moment) .modal-box { max-width: 390px; max-height: 98%; padding: 8px; }
+.day-body:has(.friend-moment) #daySummary { line-height: 1.25; padding-block: 4px; }
+.day-body:has(.friend-moment) .unlock-news { padding-block: 4px; margin-bottom: 4px; line-height: 1.3; }
 
 /* Daily special card in today's quests */
 .daily-challenge-card { width: 100%; margin: 0 0 8px; padding: 9px 10px; border-radius: 12px; text-align: left;
@@ -3699,6 +3731,7 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
   text-align: left;
   box-shadow: 0 6px 18px rgba(45, 20, 6, 0.34);
 }
+.coach-bubble .coach-icon { flex: none; font-size: 20px; line-height: 1; }
 .coach-bubble .coach-text { flex: 1 1 auto; min-width: 0; }
 .coach-bubble .coach-ok {
   flex: 0 0 auto;

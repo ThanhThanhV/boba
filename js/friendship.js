@@ -77,8 +77,7 @@ window.BaristaFriendship = (() => {
   function getStory(custId, hearts) {
     const tier = getTier(hearts);
     const s = STORIES[custId];
-    if (!s || tier.level < 2) return '';
-    return s[tier.level] || s[2] || '';
+    return s?.[tier.level] || '';
   }
 
   // Tier-ups between two heart snapshots (start and end of a shift), highest new tier per guest.
@@ -88,7 +87,7 @@ window.BaristaFriendship = (() => {
       const from = getTier(before?.[c.id] || 0).level;
       const to = getTier(after?.[c.id] || 0);
       if (to.level > from && STORIES[c.id]?.[to.level]) {
-        out.push({ id: c.id, name: c.name, tier: to, line: STORIES[c.id][to.level] });
+        out.push({ id: c.id, name: c.name, img: c.expressions?.star3 || c.img, tier: to, line: STORIES[c.id][to.level] });
       }
     });
     return out.sort((a, b) => b.tier.level - a.tier.level).slice(0, limit);

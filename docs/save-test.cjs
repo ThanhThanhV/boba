@@ -26,6 +26,17 @@ function manager(store = {}, data) {
   return env.SaveManager;
 }
 
+test('storage probe writes and removes the Poki-ignored key', async () => {
+  const operations = [];
+  const store = new Proxy({}, {
+    set(target, k, v) { operations.push(['set', k]); return Reflect.set(target, k, v); },
+    deleteProperty(target, k) { operations.push(['remove', k]); return Reflect.deleteProperty(target, k); }
+  });
+  await manager(store).init();
+  assert.deepEqual(operations.slice(0, 2), [['set', 'poki_ignore_bp_test'], ['remove', 'poki_ignore_bp_test']]);
+  assert.equal('poki_ignore_bp_test' in store, false);
+});
+
 test('barista60 loads v9 before workshop without rewriting career, stories or legacy fields',async()=>{
   const old=manager().createDefaultState();
   delete old.workshop;
@@ -48,6 +59,7 @@ test('barista59 reads the original v9 bytes and retains journey progress and old
   delete old.tales;
   delete old.workshop;
   old.journey.stamps=old.journey.metrics.completed=12;
+  old.journey.metrics.first.lv20={day:29,sec:900,date:'2026-12-30',existing:false,continued:true};
   old.journey.label=3;
   old.journey.active='perfect';
   old.journey.slots[1].progress=7;
@@ -128,6 +140,7 @@ test('journey stamps, paused goals, first observations and reward guards round t
   j.slots[0].progress=9;
   j.slots[1].progress=7;
   Object.assign(j.metrics,{picks:13,switches:4,completed:8,sessionSec:1024,sessions:3});
+  j.metrics.first.lv15={day:18,sec:540,date:'2026-12-29',existing:false,continued:true};
   j.metrics.first.lv20={day:29,sec:900,date:'2026-12-30',existing:false,continued:true};
   db.save(p,true);
   const code=db.exportCode(p);
@@ -384,11 +397,24 @@ test('5D projects and 5E graduation round trip through local, cloud and BP3', as
   p.projects.items.terrace = {stage:3, tints:['warm','rose'], tint:'rose', show:true, builtAtDays:301};
   p.projects.items.photo_corner = {stage:1, tints:['cream'], tint:'cream', show:false, builtAtDays:0};
   Object.assign(p.graduation, {graduated:true, graduatedDay:300, celebrated:true, showTrophy:false,
-    sigDrinkId:'matcha_latte', partnerId:'bear', postShifts:19, lastPostDay:319});
+    sigDrinkId:'matcha_latte', partnerId:'bear', drinkPicked:true, partnerPicked:false, postShifts:19, lastPostDay:319});
   db.save(p, true);
   for (const r of [await manager(store).init(), await manager({}, data).init(), manager().importCode(db.exportCode(p)).state]) {
     assert.deepEqual(JSON.parse(JSON.stringify(r.projects)), JSON.parse(JSON.stringify(p.projects)));
     assert.deepEqual(JSON.parse(JSON.stringify(r.graduation)), JSON.parse(JSON.stringify(p.graduation)));
+  }
+});
+
+test('Only legacy graduates default to both graduation picks completed', async () => {
+  for (const graduated of [false, true]) {
+    const old = manager().createDefaultState();
+    delete old.tutorials.c_grad_card;
+    old.graduation = { graduated, sigDrinkId: 'matcha_latte', partnerId: 'bear' };
+    const state = await manager({[key]: legacy(old, 9)}).init();
+    assert.equal(state.graduation.drinkPicked, graduated);
+    assert.equal(state.graduation.partnerPicked, graduated);
+    assert.equal(state.graduation.sigDrinkId, 'matcha_latte');
+    assert.equal(state.tutorials.c_grad_card, graduated);
   }
 });
 

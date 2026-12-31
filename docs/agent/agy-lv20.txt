@@ -1,0 +1,6 @@
+Bạn là game designer phản biện. Dự án "Boba Paws Barista" (vanilla JS, phát hành Poki). Đọc kỹ docs/giai-doan-10-lv20-25.md (số đo nhịp, kết luận, hướng xử lý lv-garden: dời Ca chủ đề Sân Vườn từ Lv.25 xuống Lv.20), và các file: js/workshop.js, js/tales.js, js/tales-view.js, js/projects.js, js/graduation.js, js/journey.js, js/journal-view.js, js/goals.js, js/coach.js, js/barista-xp.js, js/game.js (awardBaristaXp, chỗ dùng workshop), js/i18n.js (rank.milestone.*, unlock.shift.*, ws.*), docs/workshop-test.cjs, docs/journey-test.cjs, docs/browser-test.cjs, docs/save-test.cjs.
+
+KHÔNG sửa file nào. Trả lời tiếng Việt, ngắn gọn, theo mục:
+1. Số đo và kết luận có đúng với code không? Có chỗ nào đọc sai (file:dòng)? Đặc biệt: điều kiện mở Dự án, điều kiện chương Tri kỷ, những gì thật sự mở ở Lv.20 và Lv.25.
+2. lv-garden: liệt kê MỌI chỗ code/test/i18n phải đổi (file:dòng). Rủi ro: save cũ, workshop metrics/ thứ tự series (có code giả định series đầu là Lv.25 hoặc các series cách nhau 5 Lv?), goals stageFiveNow, thông báo lên cấp (unlock.theme vs milestone), journey metrics lv25, món/bánh cần cho Sân Vườn có chắc đã có ở Lv.20 không (snack mở Ngày 7, mango Ngày 4...).
+3. Có phương án tốt hơn cho đoạn Lv.15 → Lv.25 không (chỉ nêu phương án có cơ sở trong code)?

@@ -1,0 +1,7 @@
+Bạn là game designer phản biện. Dự án "Boba Paws Barista" (vanilla JS, phát hành Poki). Đọc docs/giai-doan-13-lv40-45.md (đoạn Lv.40→45, hướng xử lý lv-gradpeek và lv-gate), docs/giai-doan-12-lv35-40.md (bối cảnh), và: js/graduation.js, js/journey-view.js, js/game.js (levelNotice, chỗ gọi graduation.render, finishDay), js/projects.js, js/workshop.js (series week, festival), js/goals.js (levelGoal, barista_lv, stageFiveNow), js/barista-xp.js, js/i18n.js, docs/graduation-test.cjs, docs/browser-test.cjs.
+
+KHÔNG sửa file nào. Được chạy node để đo (không ghi file trong repo). Trả lời tiếng Việt, ngắn gọn:
+1. Kết luận đúng với code không? Chỗ đọc sai (file:dòng)? Ở Lv.40–44 người chơi thực sự còn những việc gì (đo nếu được: Dự án xong lúc nào, Tri kỷ, Thử Thách, Hành trình)?
+2. lv-gradpeek: đồng ý không? Chỗ đặt thẻ (tab Hành trình hay chỗ khác người chơi thật sự thấy), rủi ro (sync() có side effect, bố cục 320px, test graduation), câu chữ vi/en.
+3. lv-gate: đồng ý không? Có đáng không so với độ dài thông báo 1,6 giây? Cách làm đơn giản nhất có cơ sở trong code.
+4. Điểm đáng sửa khác ở Lv.40→45 có bằng chứng trong code mà tài liệu bỏ sót (ví dụ Ca Tuần lễ Barista, Lễ hội bạn bè cần cặp khách, thanh mục tiêu).

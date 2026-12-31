@@ -13,7 +13,8 @@ window.BaristaJourney = (() => {
     task('busy', '🏡', 4, true)
   ];
   const byId = new Map(tasks.map(t => [t.id,t]));
-  const levels = [20,25,30,32,35,40,45,50];
+  const UNLOCK_LEVEL = 15;
+  const levels = [UNLOCK_LEVEL,20,25,30,32,35,40,45,50];
   const keys = [...levels.map(n=>'lv'+n),'friends','shop'];
   const count = n => Number.isSafeInteger(n) && n>0 ? Math.min(n,99999999) : 0;
   const stats = ['views','picks','switches','completed','nextShifts','afterReward','sessionSec','sessions'];
@@ -42,7 +43,7 @@ window.BaristaJourney = (() => {
   }
   const current = j => j.slots.find(s=>s.id===j.active);
   const done = s => !!s && s.progress>=byId.get(s.id).target;
-  const unlocked = p => window.BaristaXP.getLevelInfo(p.baristaXp).level>=20 ||
+  const unlocked = p => window.BaristaXP.getLevelInfo(p.baristaXp).level>=UNLOCK_LEVEL ||
     Object.values(p.hearts || {}).some(n=>n>=50);
   function observe(p,date,existing=false) {
     const j=p.journey, m=j.metrics;
@@ -108,5 +109,5 @@ window.BaristaJourney = (() => {
     j.metrics.completed=++j.stamps;
     return reward;
   }
-  return {XP,byId,clean,current,done,unlocked,observe,start,viewed,choose,advance,served,settle};
+  return {XP,UNLOCK_LEVEL,byId,clean,current,done,unlocked,observe,start,viewed,choose,advance,served,settle};
 })();

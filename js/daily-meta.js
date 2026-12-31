@@ -3,6 +3,8 @@
 window.BaristaDailyMeta = (() => {
   const { t } = window.I18N;
   const EXCHANGE_PRICES = [600, 1200]; // Max 2 exchanges per real day
+  const GRADUATE_EXCHANGE_PRICE = 10000;
+  const MAX_TICKETS = 999999;
   const VALID_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
   const CHECKIN_REWARDS = [
@@ -38,15 +40,13 @@ window.BaristaDailyMeta = (() => {
     return h >>> 0;
   }
 
-  function generateQuestsForDate(isoDate) {
-    let seed = hashDate(VALID_DATE.test(isoDate) ? isoDate : '2026-01-01');
-    const pool = QUEST_POOL.slice();
-    for (let i = pool.length - 1; i > 0; i--) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const j = seed % (i + 1);
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    return pool.slice(0, 3).map((q) => ({
+  function isQuestAllowed(id) {
+    const fn = window.BaristaPace?.questOk;
+    return typeof fn === 'function' ? !!fn(id) : true;
+  }
+
+  function makeQuestEntry(q) {
+    return {
       id: q.id,
       get title() { return t('daily.' + this.id); },
       target: q.target,
@@ -54,7 +54,27 @@ window.BaristaDailyMeta = (() => {
       rewardTickets: q.rewardTickets,
       rewardXp: q.rewardXp,
       claimed: false
-    }));
+    };
+  }
+
+  function shufflePoolForDate(isoDate, items) {
+    let seed = hashDate(VALID_DATE.test(isoDate) ? isoDate : '2026-01-01');
+    const pool = items.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const j = seed % (i + 1);
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool;
+  }
+
+  function eligibleQuestPool() {
+    const filtered = QUEST_POOL.filter((q) => isQuestAllowed(q.id));
+    return filtered.length >= 3 ? filtered : QUEST_POOL;
+  }
+
+  function generateQuestsForDate(isoDate) {
+    return shufflePoolForDate(isoDate, eligibleQuestPool()).slice(0, 3).map(makeQuestEntry);
   }
 
   const DAILY_CHALLENGE_REWARD = { tickets: 1, xp: 40, minStars: 2 };
@@ -107,7 +127,7 @@ window.BaristaDailyMeta = (() => {
       : [];
 
     return {
-      tickets: clamp(r.tickets, 0, 999999),
+      tickets: clamp(r.tickets, 0, MAX_TICKETS),
       lastCheckinDate: typeof r.lastCheckinDate === 'string' && VALID_DATE.test(r.lastCheckinDate) ? r.lastCheckinDate : '',
       checkinStep: clamp(r.checkinStep, 0, 6),
       checkinCycles: clamp(r.checkinCycles, 0, 9999),
@@ -126,6 +146,23 @@ window.BaristaDailyMeta = (() => {
       meta.questDate = isoDate;
       meta.quests = generateQuestsForDate(isoDate);
       changed = true;
+    } else {
+      const replaceIdx = [];
+      for (let i = 0; i < meta.quests.length; i++) {
+        const q = meta.quests[i];
+        if (!isQuestAllowed(q.id) && !q.claimed && q.progress === 0) replaceIdx.push(i);
+      }
+      if (replaceIdx.length > 0) {
+        const used = new Set(meta.quests.map((q) => q.id));
+        const candidates = shufflePoolForDate(isoDate, eligibleQuestPool());
+        for (const i of replaceIdx) {
+          const next = candidates.find((c) => isQuestAllowed(c.id) && !used.has(c.id));
+          if (!next) continue;
+          meta.quests[i] = makeQuestEntry(next);
+          used.add(next.id);
+          changed = true;
+        }
+      }
     }
     if (meta.exchangeDate !== isoDate) {
       meta.exchangeDate = isoDate;
@@ -175,6 +212,11 @@ window.BaristaDailyMeta = (() => {
     return q;
   }
 
+  function exchangeGraduate(meta, coins) {
+    if (!Number.isFinite(coins) || coins < GRADUATE_EXCHANGE_PRICE || meta.tickets >= MAX_TICKETS) return null;
+    return { coins: coins - GRADUATE_EXCHANGE_PRICE, tickets: meta.tickets + 1 };
+  }
+
   function getExchangeOffer(meta, isoDate) {
     syncDate(meta, isoDate);
     const used = meta.exchangeCount || 0;
@@ -192,7 +234,7 @@ window.BaristaDailyMeta = (() => {
   }
 
   return {
-    EXCHANGE_PRICES, CHECKIN_REWARDS, QUEST_POOL, DAILY_CHALLENGE_REWARD,
+    EXCHANGE_PRICES, GRADUATE_EXCHANGE_PRICE, exchangeGraduate, CHECKIN_REWARDS, QUEST_POOL, DAILY_CHALLENGE_REWARD,
     clean, syncDate, canCheckin, claimCheckin, settleDaily, dailyBest,
     addProgress, claimQuest, getExchangeOffer, hasPendingClaims
   };

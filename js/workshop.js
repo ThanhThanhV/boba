@@ -1,11 +1,11 @@
-// Approved 5C themed workshop variants (5 series, Lv.25..45).
+// Approved 5C themed workshop variants (5 series, Lv.20..45).
 // Saves contain only the completed prefix of each series, display flags, pace preference and local metrics.
 window.BaristaWorkshop = (() => {
   // Display copy is resolved on read so it follows the live language; saves hold only ids.
   const tr = (key, vars) => window.I18N.t(key, vars);
   const series = {
     garden: {
-      get title(){return tr('unlock.shift.25');},level:25,get reward(){return tr('goal.reward.25');},
+      get title(){return tr('unlock.shift.25');},level:20,get reward(){return tr('goal.reward.25');},
       rounds:[
         {id:'leaf',slot:1,base:'matcha_latte',snack:'mochi',get hint(){return tr('ws.hint.leaf');},other:'bac_xiu',wrong:'macaron'},
         {id:'dawn',slot:0,base:'bac_xiu',snack:'croissant',get hint(){return tr('ws.hint.dawn');},other:'iced_coffee',wrong:'mochi'},
@@ -50,6 +50,7 @@ window.BaristaWorkshop = (() => {
       ]
     }
   };
+  const FIRST_LEVEL = Math.min(...Object.values(series).map(s => s.level));
   const valid = key => typeof key==='string' && Object.hasOwn(series,key);
   const count = n => Number.isSafeInteger(n) && n>0 ? Math.min(n,99999999) : 0;
   // Player signature on the 5C recipe sheet: plain text, max 20 chars, no markup or control chars.
@@ -99,6 +100,18 @@ window.BaristaWorkshop = (() => {
     if(!valid(key) || window.BaristaXP.getLevelInfo(p.baristaXp).level<series[key].level) return null;
     return series[key].rounds[p.workshop[key].done.length] || null;
   }
+  // Replay is session-only. Goals and reports still use current() for first clears.
+  const replays = new WeakMap();
+  function startReplay(p,key) {
+    if(!valid(key) || window.BaristaXP.getLevelInfo(p.baristaXp).level<series[key].level ||
+      p.workshop[key].done.length!==series[key].rounds.length) return false;
+    replays.set(p,{key,index:0});
+    return true;
+  }
+  function replayFor(p,key) {
+    const run=replays.get(p);
+    return run && run.key===key && p.workshop[key].done.length===series[key].rounds.length ? run : null;
+  }
   function nextOpen(p) {
     for(const [key,s] of Object.entries(series)){
       const r=current(p,key);
@@ -136,7 +149,8 @@ window.BaristaWorkshop = (() => {
     return {options,answer,recipe};
   }
   function ticket(p,key,id,choice) {
-    const r=current(p,key);
+    const replay=replayFor(p,key);
+    const r=replay ? series[key].rounds[replay.index] : current(p,key);
     if(!r || r.id!==id) return null;
     const {answer,recipe}=choices(r);
     if(answer!==choice) return null;
@@ -155,7 +169,7 @@ window.BaristaWorkshop = (() => {
     const partnerCustomer=r.pair ? custList.find(c=>c.id===r.pair[1]) || null : null;
     const speedSec=r.mode==='week' && p.workshop.pace==='speed' ? 24 : 0;
     return {
-      key,id,choice,recipe:variant,snack:r.snack||null,
+      key,id,choice,replay:!!replay,recipe:variant,snack:r.snack||null,
       reqTop:r.reqTop||null,reqShake:!!r.reqShake,reqIce:Number.isInteger(r.reqIce)?r.reqIce:null,
       keepLayers:!!r.seq,customer,partnerCustomer,speedSec
     };
@@ -163,7 +177,7 @@ window.BaristaWorkshop = (() => {
   // Use the normal practice score once, then verify only the theme's extra constraint.
   function finish(p,t,stars,cup) {
     const req=t && ticket(p,t.key,t.id,t.choice);
-    if(!req) return {ok:false,text:tr('ws.closed')};
+    if(!req || req.replay!==t.replay) return {ok:false,text:tr('ws.closed')};
     if(req.snack && cup.snack!==req.snack) return {ok:false,text:tr('ws.needSnack',{item:window.BARISTA_DATA.SNACKS[req.snack].short})};
     if(req.reqTop){
       const hasTop=req.reqTop==='boba' ? (Array.isArray(cup.boba)&&cup.boba.length>0) : !!cup[req.reqTop];
@@ -176,20 +190,29 @@ window.BaristaWorkshop = (() => {
       return {ok:false,text:tr('ws.needOrder')};
     if(![2,3].includes(stars)) return {ok:false,text:tr('ws.needStars')};
     const s=series[t.key], progress=p.workshop[t.key];
+    if(p.workshop.metrics) p.workshop.metrics.clears++;
+    if(req.replay){
+      const n=++replays.get(p).index;
+      if(n===s.rounds.length) replays.delete(p);
+      return {ok:true,unlocked:false,text:tr('ws.cleared',{n,total:s.rounds.length})};
+    }
     progress.done.push(t.id);
     progress.show=progress.done.length===s.rounds.length;
-    if(p.workshop.metrics) p.workshop.metrics.clears++;
-    return {ok:true,text:progress.show?tr('ws.unlocked',{reward:s.reward}):tr('ws.cleared',{n:progress.done.length,total:s.rounds.length})};
+    return {ok:true,unlocked:progress.show,text:progress.show?tr('ws.unlocked',{reward:s.reward}):tr('ws.cleared',{n:progress.done.length,total:s.rounds.length})};
   }
   function render(p) {
     const lv=window.BaristaXP.getLevelInfo(p.baristaXp).level;
     const pace=p.workshop.pace==='speed'?'speed':'chill';
     const cards=Object.entries(series).map(([key,s])=>{
-      const {done,show}=p.workshop[key], r=current(p,key);
-      const heading='<h3>'+s.title+' · '+done.length+'/'+s.rounds.length+'</h3>';
+      const {done,show}=p.workshop[key], replay=replayFor(p,key);
+      const n=replay ? replay.index : done.length;
+      const r=replay ? s.rounds[n] : current(p,key);
+      const heading='<h3>'+(replay?'🔁 ':'')+s.title+' · '+n+'/'+s.rounds.length+'</h3>';
       let body;
       if(lv<s.level) body=tr('ws.lock',{n:s.level});
-      else if(!r) body=(key==='lab'?labSheet(p):key==='festival'?festivalPhoto():'')+'<button data-workshop="'+key+'" data-display>'+tr(show?'ws.hide':'ws.show',{reward:s.reward})+'</button>';
+      else if(!r) body=(key==='lab'?labSheet(p):key==='festival'?festivalPhoto():'')+
+        '<button data-workshop="'+key+'" data-display>'+tr(show?'ws.hide':'ws.show',{reward:s.reward})+'</button>'+
+        '<button data-workshop="'+key+'" data-replay>'+tr('ws.replay')+'</button>';
       else {
         const prompt=r.mode==='week'
           ? tr('ws.prompt.week',{ratio:r.ratio.join('% / ')})+(pace==='speed'?tr('ws.pace.speed24'):tr('ws.pace.relax'))
@@ -203,14 +226,16 @@ window.BaristaWorkshop = (() => {
         const paceSwitch=r.mode==='week'
           ? '<div class="workshop-pace"><button data-workshop-pace="chill" aria-pressed="'+(pace==='chill')+'">'+tr('ws.pace.chill')+'</button><button data-workshop-pace="speed" aria-pressed="'+(pace==='speed')+'">'+tr('ws.pace.speed')+'</button></div>'
           : '';
-        body=paceSwitch+'<b>'+tr('ws.round',{n:done.length+1,hint:r.hint})+'</b><p>'+prompt+'</p>'+
+        body=paceSwitch+'<b>'+tr('ws.round',{n:n+1,hint:r.hint})+'</b><p>'+prompt+'</p>'+
           choices(r).options.map((label,i)=>'<button data-workshop="'+key+'" data-round="'+r.id+'" data-choice="'+i+'">'+label+'</button>').join('')+
-          '<div role="status"></div><small>🎁 '+s.reward+'</small>';
+          '<div role="status"></div>'+(replay
+            ? '<button data-workshop="'+key+'" data-stop-replay>'+tr('ws.stopReplay')+'</button>'
+            : '<small>🎁 '+s.reward+'</small>');
       }
-      return {complete:done.length===s.rounds.length,locked:lv<s.level,html:'<section class="workshop '+key+'">'+heading+body+'</section>'};
+      return {replay:!!replay,complete:done.length===s.rounds.length,locked:lv<s.level,html:'<section class="workshop '+key+'">'+heading+body+'</section>'};
     });
     return '<h3>'+tr('ws.title')+'</h3><p>'+tr('ws.intro')+'</p>'+
-      cards.sort((a,b)=>(Number(a.complete)-Number(b.complete))||(Number(a.locked)-Number(b.locked))).map(c=>c.html).join('');
+      cards.sort((a,b)=>Number(b.replay)-Number(a.replay)||Number(a.complete)-Number(b.complete)||Number(a.locked)-Number(b.locked)).map(c=>c.html).join('');
   }
   // 5C festival reward: a group photo of all six regulars (existing art only).
   function festivalPhoto() {
@@ -227,5 +252,5 @@ window.BaristaWorkshop = (() => {
       '<div class="lab-sign-edit"><input data-lab-sign-input maxlength="'+SIGN_MAX+'" placeholder="'+esc(defaultSign())+'" value="'+esc(p.workshop.labSign||'')+'" aria-label="'+esc(tr('ws.signAria'))+'">'+
       '<button data-lab-sign>'+tr('ws.sign')+'</button></div></div>';
   }
-  return {series,clean,current,nextOpen,choices,ticket,finish,render,setLabSign,cleanSign,SIGN_MAX,get DEFAULT_SIGN(){return defaultSign();}};
+  return {series,FIRST_LEVEL,clean,current,nextOpen,startReplay,stopReplay:p=>replays.delete(p),choices,ticket,finish,render,setLabSign,cleanSign,SIGN_MAX,get DEFAULT_SIGN(){return defaultSign();}};
 })();

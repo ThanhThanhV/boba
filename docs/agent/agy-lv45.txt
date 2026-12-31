@@ -1,0 +1,6 @@
+Bạn là game designer phản biện. Dự án "Boba Paws Barista" (vanilla JS, phát hành Poki). Đọc docs/giai-doan-14-lv45-50.md (đoạn Lv.45→50 và sau Lv.50, nhận định ban đầu), docs/giai-doan-5e.md (thiết kế gốc), docs/giai-doan-13-lv40-45.md (bối cảnh gần nhất), và: js/graduation.js, js/game.js (updateGraduationReport, levelNotice, applyBaristaXp, finishDay, chỗ dùng graduation: khách đồng hành, món đại diện, cúp, postShifts), js/goals.js (stageFiveNow, complete, projectGoal sau Lv.50), js/workshop.js (series week), js/journey.js, js/journey-view.js, js/projects.js, js/i18n.js (grad.*), docs/graduation-test.cjs, docs/browser-test.cjs.
+
+KHÔNG sửa file nào. Được chạy node để đo (không ghi file trong repo). Trả lời tiếng Việt, ngắn gọn:
+1. Nhận định đúng với code không? Chỗ đọc sai (file:dòng)? Các bước Lv.46/47/48 (tổng kết, chọn món, chọn khách) người chơi có được nhắc và có thật sự thấy không? Có lỗi bị che / bị ghi đè thông báo kiểu giai đoạn 11–12 không? Có bước nào nếu người chơi không chọn thì dùng mặc định gây hụt (vd món mặc định iced_coffee, khách cat)?
+2. Sau Lv.50: người chơi còn gì để làm và lý do quay lại (có bằng chứng code)? Thanh mục tiêu hiện gì? Xu dư dùng vào đâu? Đề xuất tối đa 2 việc nhỏ, có cơ sở trong code, đáng làm nhất cho giai đoạn sau Lv.50 (không thêm hệ thống lớn).
+3. Lỗi/điểm đáng sửa khác ở Lv.45→50 có bằng chứng trong code.

@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=barista63" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=barista63" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=barista63" />
-  <link rel="stylesheet" href="style.css?v=barista64" />
+  <link rel="stylesheet" href="style.css?v=barista74" />
 </head>
 <body>
 
@@ -512,7 +512,16 @@
     <div class="modal-box">
       <h2 id="daySummaryTitle" data-i18n="day.title"></h2>
       <div class="day-body">
+        <div id="dayLevelNotice" hidden></div>
         <div class="score-breakdown" id="daySummary"></div>
+        <div id="dayComeback" hidden>
+          <span id="dayComebackText"></span>
+          <button class="btn-main start-today-claim" id="btnDayCheckin" data-i18n="today.claim"></button>
+        </div>
+        <div id="daySaveWarning" hidden>
+          <span data-i18n="report.saveWarning"></span>
+          <button class="btn-main start-today-claim" id="btnDayBackup" data-i18n="report.backup"></button>
+        </div>
         <details id="dayDetails">
           <summary data-i18n="report.details"></summary>
           <p id="dayUnlockNote" data-i18n="day.subtitle"></p>
@@ -523,9 +532,12 @@
         <button class="next-goal-btn" id="btnDayNextGoal" style="display:none;"></button>
         <div class="unlock-news" id="dayUnlockNews" hidden></div>
         <div id="dayFriends" hidden></div>
-        <button class="journal-link" id="dayTale" hidden></button>
-        <button class="journal-link" id="dayWorkshop" hidden></button>
-        <button class="journal-link" id="dayGraduation" hidden></button>
+        <div class="day-links">
+          <button class="journal-link" id="dayGraduation" hidden></button>
+          <button class="journal-link" id="dayTale" hidden></button>
+          <button class="journal-link" id="dayWorkshop" hidden></button>
+          <button class="journal-link" id="dayProject" data-i18n="late.project" hidden></button>
+        </div>
         <div id="dayJourney" hidden></div>
       </div>
       <div class="day-actions">
@@ -817,34 +829,35 @@
   <!-- Coach mark bubble INSIDE game-frame so it scales 1:1 with the game -->
   <div class="coach-bubble" id="coachBubble" role="status" aria-live="polite" hidden>
     <div class="coach-arrow" id="coachArrow"></div>
+    <span class="coach-icon" id="coachIcon" aria-hidden="true"></span>
     <div class="coach-text" id="coachText"></div>
     <button type="button" class="coach-ok" id="btnCoachOk" data-i18n="coach.ok"></button>
   </div>
 </div>
 
 <script src="js/sdk.js?v=barista63"></script>
-<script src="js/i18n.js?v=barista63"></script>
+<script src="js/i18n.js?v=barista77"></script>
 <script src="js/journal.js?v=barista63"></script>
-<script src="js/friendship.js?v=barista63"></script>
+<script src="js/friendship.js?v=barista70"></script>
 <script src="js/barista-xp.js?v=barista63"></script>
-<script src="js/daily-meta.js?v=barista63"></script>
+<script src="js/daily-meta.js?v=barista77"></script>
 <script src="js/decor-studio.js?v=barista63"></script>
 <script src="js/challenges.js?v=barista63"></script>
-<script src="js/goals.js?v=barista63"></script>
-<script src="js/journey.js?v=barista63"></script>
+<script src="js/goals.js?v=barista77"></script>
+<script src="js/journey.js?v=barista72"></script>
 <script src="js/journey-view.js?v=barista63"></script>
-<script src="js/workshop.js?v=barista63"></script>
-<script src="js/projects.js?v=barista63"></script>
-<script src="js/graduation.js?v=barista63"></script>
+<script src="js/workshop.js?v=barista77"></script>
+<script src="js/projects.js?v=barista76"></script>
+<script src="js/graduation.js?v=barista77"></script>
 <script src="js/tales.js?v=barista63"></script>
 <script src="js/tales-view.js?v=barista63"></script>
-<script src="js/coach.js?v=barista63"></script>
-<script src="js/save-manager.js?v=barista63"></script>
+<script src="js/coach.js?v=barista73"></script>
+<script src="js/save-manager.js?v=barista77"></script>
 <script src="js/liquid-physics.js?v=barista63"></script>
 <script src="js/audio.js?v=barista63"></script>
 <script src="js/recipes.js?v=barista63"></script>
 <script src="js/dock-art.js?v=barista63"></script>
-<script src="js/journal-view.js?v=barista63"></script>
-<script src="js/game.js?v=barista63"></script>
+<script src="js/journal-view.js?v=barista73"></script>
+<script src="js/game.js?v=barista77"></script>
 </body>
 </html>

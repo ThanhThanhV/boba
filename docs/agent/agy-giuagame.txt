@@ -1,0 +1,7 @@
+Bạn là game designer phản biện. Dự án "Boba Paws Barista" (vanilla JS, phát hành Poki). Đọc kỹ docs/giai-doan-9-giua-game-va-save.md (số đo nhịp chơi, kết luận và hướng xử lý mt-journey, sv-warn, sv-nudge), và các file liên quan: js/journey.js, js/journey-view.js, js/journal-view.js, js/barista-xp.js, js/goals.js, js/coach.js, js/save-manager.js, js/game.js (isFeatureOpen, phần startSaveSummary, báo cáo ngày renderDayComeback), js/i18n.js (chuỗi nhắc Lv.20, Hành trình), docs/journey-test.cjs, docs/journey-balance.cjs.
+
+KHÔNG sửa file nào. Trả lời tiếng Việt, ngắn gọn, theo mục:
+1. Số đo và kết luận "khoảng trống thật là Lv.12 → Lv.20, phút 30–45 không còn trống" có hợp lý không? Có chỗ đọc sai code không (file:dòng)?
+2. mt-journey (Hành trình Lv.20 → Lv.15): liệt kê MỌI chỗ trong code/test/i18n phải đổi để nhất quán (file:dòng). Rủi ro: save cũ, journey metrics 'lv20', graduation/workshop/tales phụ thuộc Hành trình, cân bằng XP (journey-balance), câu chữ mốc Lv.15/Lv.20. Có lựa chọn tốt hơn Lv.15 không (Lv.13, 14...)? 
+3. sv-warn, sv-nudge: đồng ý không? Rủi ro bố cục báo cáo ngày 320x568 (đã có dòng dayComeback, thẻ friend-moment), trùng với dòng startSaveSummary, coach backup. Cách tốt hơn?
+4. Điểm còn bỏ sót về mất save trên Poki (khách chưa đăng nhập, Safari, iframe), chỉ nêu điểm có bằng chứng trong code hoặc tài liệu.

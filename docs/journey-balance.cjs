@@ -35,7 +35,7 @@ for (const file of ['i18n','recipes','liquid-physics','journal','friendship','ba
 
 function simulate(){
   renderDayJourney=applyBranchTheme=updateQuestBadgeUI=updateComboUI=updateTopResources=
-    popFeedback=updateServeButton=saveProfile=setCustomerExpression=closeAllModals=stopPouring=()=>{};
+    showLevelFeedback=popFeedback=updateServeButton=saveProfile=setCustomerExpression=closeAllModals=stopPouring=()=>{};
   gameMode='career';
   function purchases(){
     const plan=[];

@@ -76,7 +76,7 @@ window.SaveManager = (() => {
       machineDurability: 100,
       tutorials: { restock: false, outOfStock: false, rushDay: false, layer: false, shake: false, topping: false, custom: false, favorite: false,
         u_shop: false, u_rnd: false, u_practice: false, u_journal: false, u_endless: false, u_challenges: false, pace: 'v2',
-        ...defaultCoachFlags() },
+        c_grad_card: false, ...defaultCoachFlags() },
       equip: { nozzle: 0, espresso_lvl: 0, speaker: 0, fridge: 0, helper: 0 },
       decors: [],
       ownedSkins: ['classic'],
@@ -256,7 +256,9 @@ window.SaveManager = (() => {
             pace
           };
         })(),
-        ...migrateCoachFlags(raw, rawTutorials)
+        ...migrateCoachFlags(raw, rawTutorials),
+        // Existing graduates had no card reminder before this flag was introduced.
+        c_grad_card: !!raw.graduation?.graduated && rawTutorials.c_grad_card !== false
       },
       equip: {
         nozzle: clampInt(rawEq.nozzle, 0, 5, 0),
@@ -406,8 +408,8 @@ window.SaveManager = (() => {
      PUBLIC API
      ========================================================================== */
   async function init() {
-    const localOk = writeLocal('__bp_test__', '1');
-    if (localOk) removeLocal('__bp_test__');
+    const localOk = writeLocal('poki_ignore_bp_test', '1');
+    if (localOk) removeLocal('poki_ignore_bp_test');
 
     if (hasCrazyCloud()) storageMode = 'cloud';
     else if (localOk) storageMode = 'local';

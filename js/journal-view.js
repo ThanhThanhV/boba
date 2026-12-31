@@ -116,16 +116,16 @@ window.JournalView = (() => {
     const any50 = Object.values(profile.hearts || {}).some(h => (Number(h) || 0) >= 50);
     if (tab === 'journey') {
       const j = profile.journey;
-      return lv >= 20 || any50 || !!profile.graduation?.graduated
+      return lv >= window.BaristaJourney.UNLOCK_LEVEL || any50 || !!profile.graduation?.graduated
         || !!(j && (j.stamps > 0 || j.active || j.label > 0 || (j.slots || []).some(s => s.progress > 0)));
     }
     if (tab === 'workshop') {
       const w = profile.workshop || {};
-      return lv >= 25 || Object.keys(window.BaristaWorkshop?.series || {}).some(k => (w[k]?.done?.length || 0) > 0);
+      return lv >= (window.BaristaWorkshop?.FIRST_LEVEL ?? 20) || Object.keys(window.BaristaWorkshop?.series || {}).some(k => (w[k]?.done?.length || 0) > 0);
     }
     if (tab === 'projects') {
       const items = Object.values(profile.projects?.items || {});
-      return lv >= 30 || !!window.BaristaProjects?.unlocked?.(profile) || items.some(it => (it.stage || 0) > 0);
+      return lv >= (window.BaristaProjects?.UNLOCK_LEVEL ?? 25) || !!window.BaristaProjects?.unlocked?.(profile) || items.some(it => (it.stage || 0) > 0);
     }
     if (tab === 'tales') {
       return any50 || Object.keys(profile.tales?.records || {}).length > 0;

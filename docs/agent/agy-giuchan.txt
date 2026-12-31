@@ -1,0 +1,9 @@
+Bạn là game designer phản biện. Dự án: game web "Boba Paws Barista" (vanilla JS, sắp phát hành Poki). Đọc kỹ file docs/giai-doan-8-giu-chan.md (bản phân tích điểm yếu Y1–Y7 và hướng xử lý gc-*), cùng các file code được nhắc trong đó: js/coach.js, js/goals.js, js/daily-meta.js, js/challenges.js, js/friendship.js, js/game.js (các hàm getDailyRent, openShopModal, renderStartToday, claimDailyCheckin, PACE, SALE, tierMoments), docs/lo-trinh-mo-khoa-va-huong-dan.md.
+
+KHÔNG sửa file nào. Chỉ đọc và trả lời bằng tiếng Việt:
+1. Với từng điểm Y1–Y7: kết quả kiểm chứng trên code có đúng không? Có chỗ nào tôi đọc sai code không (ghi file:dòng)?
+2. Với từng hướng xử lý gc-quests, gc-shop, gc-rent, gc-comeback, gc-moment, gc-icon: đồng ý hay không, rủi ro gì (save cũ, test, bố cục màn 320x568, kinh tế), có cách tốt hơn không.
+3. Các quyết định "không làm" (dời Thử thách ngày, giảm tiền thuê, mục tiêu phút 30–45) có hợp lý không.
+4. Có điểm yếu nào về giữ chân người mới / quay lại ngày hôm sau mà bản phân tích bỏ sót không? Chỉ nêu điểm có bằng chứng trong code.
+5. So với các game nấu ăn/quản lý quán cùng thể loại trên web (Papa's, Good Pizza Great Pizza, Cooking Fever...), cơ chế quay lại hằng ngày nào hợp với Poki (không có thông báo đẩy, save trong trình duyệt)?
+Trả lời ngắn gọn, có cấu trúc theo 5 mục.

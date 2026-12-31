@@ -1,0 +1,7 @@
+Bạn là game designer phản biện. Dự án "Boba Paws Barista" (vanilla JS, phát hành Poki). Đọc docs/giai-doan-12-lv35-40.md (đoạn Lv.35→40: kết luận và 2 hướng xử lý lv-next, lv-sink), docs/giai-doan-11-lv30-35.md (bối cảnh: lv-notice, readySteps, xu dư), và các file: js/barista-xp.js, js/game.js (levelNotice, awardBaristaXp/applyBaristaXp, showLevelFeedback, finishDay), js/projects.js, js/goals.js, js/graduation.js, js/workshop.js, js/i18n.js, docs/journey-balance.cjs, docs/economy.cjs, docs/projects-test.cjs, docs/progression-test.cjs.
+
+KHÔNG sửa file nào. Bạn được chạy node để đo nếu cần (không ghi file trong repo). Trả lời tiếng Việt, ngắn gọn:
+1. Kết luận đúng với code không? Chỗ đọc sai (file:dòng)?
+2. lv-next: đồng ý không? Chỗ phải đổi, rủi ro (độ dài chữ ở thông báo 1,6s và dòng báo cáo trên 320px, câu khi đã Lv.50, khi mốc kế là Tốt nghiệp 45–50, i18n vi/en).
+3. lv-sink (nhân giá bước Dự án): có nên làm không? Đo/ước tính: với giá x3 thì người chơi khá xây xong hết Dự án ở khoảng Lv/phút nào; người chơi chậm thì sao; có chỗ nào khác tiêu xu cuối game (Studio, quà, mời, quảng bá, sửa máy...) đáng kể không; ảnh hưởng save cũ đang xây dở; projectGoal trong goals.js; test nào vỡ. Nếu không nên nhân giá thì có cách nào tốt hơn có cơ sở trong code?
+4. Điểm đáng sửa khác ở Lv.35→40 có bằng chứng trong code mà tài liệu bỏ sót.

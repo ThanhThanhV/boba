@@ -36,7 +36,7 @@ function audit() {
       assert.equal(new Set(quests.map(q=>q.id)).size,3);
       if (quests.some(q => q.id === 'serve_special')) {
         assigned++;
-        assert.ok(queue.filter(o=>o.isCustomMix || o.hasToppingMod).length >= 2);
+        assert.ok(queue.filter(o => o.isCustomMix || isCustomizedOrder(o)).length >= 2);
       }
       assert.ok(queue.filter(o=>o.snack).length <= 3);
       assert.ok(queue.every(o=>validLayers(o) && o.ice <= 5 && o.price > 0));

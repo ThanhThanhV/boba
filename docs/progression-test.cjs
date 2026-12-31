@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 
 const env = require('./vi-context.cjs')();
-for (const file of ['journal', 'friendship', 'barista-xp', 'goals', 'recipes']) {
+for (const file of ['journal', 'friendship', 'barista-xp', 'goals', 'recipes', 'decor-studio', 'graduation']) {
   vm.runInNewContext(fs.readFileSync('js/' + file + '.js', 'utf8'), env);
 }
 const F = env.window.BaristaFriendship;
@@ -17,7 +17,8 @@ test('Friendship 5 tiers, stories, gifting rules & character recipes', () => {
   assert.equal(F.getTier(10).level, 2);
   assert.equal(F.getTier(25).level, 3);
   assert.equal(F.getTier(50).level, 4);
-  assert.equal(F.getStory('cat', 3), '');
+  assert.equal(F.getStory('cat', 2), '');
+  assert.equal(F.getStory('cat', 3), env.window.I18N.t('story.cat.1'));
   assert.ok(F.getStory('cat', 10).length > 10);
   assert.ok(F.getStory('bear', 50).length > 10);
 
@@ -84,9 +85,41 @@ test('All 6 character recipes sum to 1.0 liquid and map to real customers', () =
   }
 });
 
+test('Graduation takes priority over Studio from Lv.40 and tracks each milestone interval', () => {
+  const data = { ...D, EQUIPMENT: [], DECORS: [], CUP_SKINS: [], CUSTOMERS: [], SIGNATURE_RECIPES: [] };
+  const p = { branch: D.BRANCHES.length - 1, stars: 9999, ownedLiquids: Object.keys(D.LIQUIDS),
+    journal: { days: 100, excellent: 100, clean: 5, served: 500, wins: 4, cards: D.CUSTOMERS.map(c => c.id) },
+    unlockedSignatures: D.SIGNATURE_RECIPES.map(r => r.id), bestEndless: 10, baristaXp: 0 };
+  const goal = () => env.window.BaristaGoals.getNextGoal(p, data);
+  for (let i = 1; i < 39; i++) p.baristaXp += XP.xpForLevel(i);
+  assert.equal(goal().action.tab, 'shift');
+  assert.equal(goal().pct, 80);
+  p.decorStudio = { owned: [] };
+  assert.equal(goal().id, 'studio');
+  for (const [lv, pct] of [[40, 0], [41, 20], [42, 40], [43, 60], [44, 80], [45, 0]]) {
+    p.baristaXp += XP.xpForLevel(lv - 1);
+    const g = goal();
+    assert.equal(g.id, 'barista_lv');
+    assert.equal(g.action.tab, 'journey');
+    assert.equal(g.pct, pct);
+    if (lv < 45) assert.match(g.shortLabel, /^Lv\.45.*Tốt nghiệp/);
+  }
+});
+
+test('Each milestone has a short next-level label in both languages', () => {
+  for (const lang of ['vi', 'en']) {
+    for (const { level } of XP.MILESTONES) {
+      const key = 'rank.next.' + level;
+      const label = env.window.I18N.tables[lang][key];
+      assert.ok(label?.trim() && label.length <= 32, lang + ' ' + key);
+      assert.doesNotMatch(label, /^Lv\./);
+    }
+  }
+});
+
 test('Barista level milestones: label and progress target agree for every level, incl. 5C theme levels', () => {
   const levels = Array.from(XP.MILESTONES, (m) => m.level);
-  for (const lv of [25, 30, 35, 40, 45, 50]) assert.ok(levels.includes(lv), 'milestone Lv.' + lv);
+  for (const lv of [20, 25, 30, 35, 40, 45, 50]) assert.ok(levels.includes(lv), 'milestone Lv.' + lv);
   for (let lv = 1; lv < XP.MAX_LEVEL; lv++) {
     const m = XP.nextMilestone(lv);
     assert.ok(m && m.level > lv, 'next milestone above Lv.' + lv);

@@ -30,8 +30,8 @@ test('5E Graduation unlocks progressively from Lv.45 to Lv.50 without gating on 
     graduation: G.clean()
   };
 
-  // Lv.44 -> hidden
-  assert.equal(G.render(p, D.RECIPES), '');
+  // Lv.44 -> locked preview
+  assert.match(G.render(p, D.RECIPES), /Còn 1 cấp/);
   assert.equal(G.sync(p), false);
 
   // Lv.45 -> preview visible, drink/partner still locked
@@ -79,6 +79,26 @@ test('5E Graduation sanitizes corrupted save data safely', () => {
   assert.equal(c.postShifts, 0);
 });
 
+test('Lv.40–44 preview never accesses graduation state', () => {
+  assert.equal(G.render(gradProfile(39)), '');
+  for (let lv = 40; lv < 45; lv++) {
+    const p = gradProfile(lv);
+    const before = p.graduation;
+    const html = G.render(new Proxy(p, {
+      get(target, key) {
+        assert.notEqual(key, 'graduation');
+        return target[key];
+      }
+    }));
+    assert.equal(p.graduation, before);
+    assert.match(html, /Sắp mở: Chặng Tốt Nghiệp/);
+    assert.ok(html.includes('Còn ' + (45 - lv) + ' cấp'));
+    assert.equal(html.match(/<span /g).length, 5);
+    assert.doesNotMatch(html, /data-grad-|done|grad-stats/);
+  }
+  assert.match(G.render(gradProfile(45)), /class="done">Lv\.45/);
+});
+
 function gradProfile(lv, extra = {}) {
   return {
     day: 300, stars: 200, baristaXp: lvXp(lv), hearts: {},
@@ -107,6 +127,40 @@ test('5E Lv.47 drink picker lists every owned recipe, not only the first 12', ()
   for (const r of owned) assert.ok(html.includes(`data-grad-drink="${r.id}"`), 'listed ' + r.id);
   const sig = D.SIGNATURE_RECIPES[0], tri = D.TRIPLE_LAYER_RECIPES[0], chr = D.CHARACTER_RECIPES[0];
   for (const r of [sig, tri, chr]) assert.equal(G.setSignatureDrink(p, r.id, owned), true, 'pick ' + r.id);
+});
+
+test('Graduation picks require an explicit valid selection, even for the defaults', () => {
+  const p = gradProfile(48);
+  const dirty = G.clean({ drinkPicked: 'false', partnerPicked: 1 });
+  assert.equal(dirty.drinkPicked, false);
+  assert.equal(dirty.partnerPicked, false);
+  assert.equal(G.setSignatureDrink(p, 'missing', D.RECIPES), false);
+  assert.equal(G.setPartner(p, 'missing'), false);
+  assert.doesNotMatch(G.render(p, D.RECIPES), /aria-pressed="true"/);
+  assert.ok(G.setSignatureDrink(p, 'iced_coffee', D.RECIPES));
+  assert.equal(p.graduation.drinkPicked, true);
+  assert.equal(p.graduation.partnerPicked, false);
+  assert.ok(G.setPartner(p, 'cat'));
+  assert.equal(p.graduation.partnerPicked, true);
+  const html = G.render(p, D.RECIPES);
+  assert.match(html, /data-grad-drink="iced_coffee" aria-pressed="true"/);
+  assert.match(html, /data-grad-partner="cat" aria-pressed="true"/);
+  assert.equal(html.match(/aria-pressed="true"/g).length, 2);
+});
+
+test('Graduation picks the highest base price from the unlocked menu once unless already chosen', () => {
+  const menu = D.RECIPES.filter(r => ['iced_coffee', 'bac_xiu'].includes(r.id));
+  const p = gradProfile(50);
+  assert.ok(G.sync(p, 0, menu));
+  assert.equal(p.graduation.sigDrinkId, 'bac_xiu');
+  assert.equal(p.graduation.drinkPicked, false);
+  assert.equal(G.sync(p, 0, D.RECIPES), false);
+  assert.equal(p.graduation.sigDrinkId, 'bac_xiu');
+  const chosen = gradProfile(49);
+  assert.ok(G.setSignatureDrink(chosen, 'iced_coffee', menu));
+  chosen.baristaXp = lvXp(50);
+  G.sync(chosen, 0, menu);
+  assert.equal(chosen.graduation.sigDrinkId, 'iced_coffee');
 });
 
 test('5E the graduation shift itself is not a post-Lv.50 shift', () => {

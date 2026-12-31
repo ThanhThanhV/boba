@@ -10,6 +10,19 @@ for (const file of ['daily-meta', 'decor-studio']) {
 const DM = env.window.BaristaDailyMeta;
 const DS = env.window.BaristaDecorStudio;
 
+test('graduate trades are independent of the two daily offers and leave inputs unchanged', () => {
+  const meta = Object.freeze(DM.clean({ tickets: 7, exchangeCount: 2 }));
+  assert.equal(DM.exchangeGraduate(meta, 9999), null);
+  assert.equal(DM.exchangeGraduate({ tickets: 999999 }, 10000), null);
+  let balance = { coins: 30000, tickets: meta.tickets };
+  for (let i = 1; i <= 3; i++) {
+    balance = DM.exchangeGraduate({ ...meta, tickets: balance.tickets }, balance.coins);
+    assert.equal(balance.coins, 30000 - i * 10000);
+    assert.equal(balance.tickets, 7 + i);
+  }
+  assert.equal(DM.exchangeGraduate(meta, 10000).tickets, 8);
+});
+
 test('7-day check-in never resets streak when skipping days and cycles after day 7', () => {
   const m = DM.clean();
   assert.equal(DM.canCheckin(m, '2026-12-01'), true);
@@ -99,4 +112,200 @@ test('Daily special pays once per date from 2 stars and keeps the best result', 
   assert.deepEqual(plain(restored.dailyChallenge), { date: '2027-01-06', best: 2, claimed: true });
   assert.deepEqual(plain(DM.clean({ tickets: 3 }).dailyChallenge), { date: '', best: 0, claimed: false }, 'old saves load');
   assert.equal(DM.settleDaily(m, 'bad-date', 3).tickets, 0);
+});
+
+test('Without BaristaPace filter, quest selection stays identical and deterministic', () => {
+  delete env.window.BaristaPace;
+  const dates = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+  const seen = new Set();
+  const sample = {};
+  for (const d of dates) {
+    const m = DM.clean();
+    DM.syncDate(m, d);
+    const ids = m.quests.map((q) => q.id);
+    assert.equal(ids.length, 3);
+    assert.equal(new Set(ids).size, 3);
+    ids.forEach((id) => seen.add(id));
+    sample[d] = ids;
+  }
+  assert.ok(seen.has('real_vip'), 'unfiltered pool still draws real_vip');
+  assert.ok(seen.has('real_special'), 'unfiltered pool still draws real_special');
+  // Exact match against the legacy full-pool hash/shuffle for a fixed date
+  const ref = DM.clean();
+  DM.syncDate(ref, '2026-12-30');
+  assert.deepEqual(ref.quests.map((q) => q.id), sample['2026-12-30']);
+});
+
+test('BaristaPace.questOk filters new daily quests and replaces only 0-progress disallowed quests on same day', () => {
+  const dates = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+  try {
+    env.window.BaristaPace = { questOk: (id) => id !== 'real_vip' && id !== 'real_special' };
+    for (const d of dates) {
+      const m1 = DM.clean();
+      const m2 = DM.clean();
+      DM.syncDate(m1, d);
+      DM.syncDate(m2, d);
+      const ids1 = m1.quests.map((q) => q.id);
+      const ids2 = m2.quests.map((q) => q.id);
+      assert.deepEqual(ids1, ids2, 'deterministic per date: ' + d);
+      assert.equal(ids1.length, 3);
+      assert.equal(new Set(ids1).size, 3);
+      assert.ok(!ids1.includes('real_vip'), 'no real_vip on ' + d);
+      assert.ok(!ids1.includes('real_special'), 'no real_special on ' + d);
+    }
+
+    // Same-day save containing disallowed real_vip & real_special at progress 0 -> replaced deterministically
+    const makeLegacyDay = () => DM.clean({
+      questDate: '2026-12-15',
+      exchangeDate: '2026-12-15',
+      quests: [
+        { id: 'real_vip', progress: 0, claimed: false },
+        { id: 'real_3star', progress: 3, claimed: false },
+        { id: 'real_special', progress: 0, claimed: false }
+      ]
+    });
+    const a = makeLegacyDay();
+    const b = makeLegacyDay();
+    assert.equal(DM.syncDate(a, '2026-12-15'), true);
+    assert.equal(DM.syncDate(b, '2026-12-15'), true);
+    assert.deepEqual(a.quests.map((q) => q.id), b.quests.map((q) => q.id), 'same-day replacement is deterministic');
+    assert.equal(new Set(a.quests.map((q) => q.id)).size, 3);
+    assert.equal(a.quests[1].id, 'real_3star');
+    assert.equal(a.quests[1].progress, 3, 'existing valid quest keeps progress');
+    assert.ok(!a.quests.some((q) => q.id === 'real_vip' || q.id === 'real_special'));
+    assert.equal(DM.syncDate(a, '2026-12-15'), false, 'second same-day sync makes no further change');
+
+    // Disallowed quest WITH progress > 0 is preserved; 0-progress disallowed quest in same set is replaced
+    const inProgress = DM.clean({
+      questDate: '2026-12-15',
+      exchangeDate: '2026-12-15',
+      quests: [
+        { id: 'real_vip', progress: 1, claimed: false },
+        { id: 'real_special', progress: 0, claimed: false },
+        { id: 'real_shifts', progress: 0, claimed: false }
+      ]
+    });
+    assert.equal(DM.syncDate(inProgress, '2026-12-15'), true);
+    assert.equal(inProgress.quests[0].id, 'real_vip');
+    assert.equal(inProgress.quests[0].progress, 1, 'disallowed quest with progress is kept');
+    assert.notEqual(inProgress.quests[1].id, 'real_special', 'disallowed 0-progress quest is replaced');
+    assert.equal(inProgress.quests[2].id, 'real_shifts');
+    assert.equal(new Set(inProgress.quests.map((q) => q.id)).size, 3);
+
+    // Already-claimed disallowed quest is preserved
+    const claimed = DM.clean({
+      questDate: '2026-12-15',
+      exchangeDate: '2026-12-15',
+      quests: [
+        { id: 'real_vip', progress: 2, claimed: true },
+        { id: 'real_3star', progress: 0, claimed: false },
+        { id: 'real_clean', progress: 0, claimed: false }
+      ]
+    });
+    assert.equal(DM.syncDate(claimed, '2026-12-15'), false);
+    assert.equal(claimed.quests[0].id, 'real_vip');
+    assert.equal(claimed.quests[0].claimed, true);
+  } finally {
+    delete env.window.BaristaPace;
+  }
+});
+
+test('game.js BaristaPace.questOk gates v2 Day 2 quests and counts ice-only custom orders as special', () => {
+  const gEnv = {
+    console, TextEncoder, TextDecoder, atob, btoa, Math: Object.create(Math),
+    setTimeout, clearTimeout, performance, assert,
+    URLSearchParams, location: { search: '?lang=vi' },
+    document: require('./game-document.cjs')()
+  };
+  gEnv.window = gEnv;
+  function probe() {
+    // 1. v2 Day 2: never draws real_vip or real_special across 31 consecutive real dates
+    profile.tutorials.pace = 'v2';
+    profile.day = 2;
+    assert.equal(window.BaristaPace.questOk('real_vip'), false);
+    assert.equal(window.BaristaPace.questOk('real_special'), false);
+    assert.equal(window.BaristaPace.questOk('real_3star'), true);
+    for (let d = 1; d <= 31; d++) {
+      const iso = `2026-12-${String(d).padStart(2, '0')}`;
+      const m = dailyMeta.clean();
+      dailyMeta.syncDate(m, iso);
+      assert.equal(m.quests.length, 3);
+      assert.ok(!m.quests.some((q) => q.id === 'real_vip' || q.id === 'real_special'), 'Day 2 v2 got locked quest on ' + iso);
+    }
+
+    // v2 Day 3 unlocks real_special (custom orders) but still blocks real_vip
+    profile.day = 3;
+    assert.equal(window.BaristaPace.questOk('real_special'), true);
+    assert.equal(window.BaristaPace.questOk('real_vip'), false);
+
+    // v2 Day 5 unlocks real_vip as well
+    profile.day = 5;
+    assert.equal(window.BaristaPace.questOk('real_vip'), true);
+    assert.equal(window.BaristaPace.questOk('real_special'), true);
+
+    // Legacy save allows every quest even on Day 2
+    profile.tutorials.pace = 'legacy';
+    profile.day = 2;
+    assert.equal(window.BaristaPace.questOk('real_vip'), true);
+    assert.equal(window.BaristaPace.questOk('real_special'), true);
+
+    // 2. Ice-only customized regular order counts for both real_special and serve_special
+    profile.tutorials.pace = 'v2';
+    profile.day = 3;
+    gameMode = 'career';
+    const today = '2026-12-31';
+    const origToday = todayIsoDate;
+    todayIsoDate = () => today;
+    try {
+      profile.dailyMeta = dailyMeta.clean({
+        questDate: today,
+        quests: [
+          { id: 'real_special', progress: 0, claimed: false },
+          { id: 'real_3star', progress: 0, claimed: false },
+          { id: 'real_clean', progress: 0, claimed: false }
+        ]
+      });
+      const shiftSpecial = { id: 'serve_special', progress: 0, target: 2, claimed: false };
+      dayState = { day: 3, quests: [shiftSpecial] };
+
+      const base = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, false, 3, -1, { basic: true });
+      const iceOnly = { ...base, ice: base.recipe.ice === 0 ? 3 : 0 };
+      const plainSig = makeSingleOrder(SIGNATURE_RECIPES[0], CUSTOMERS[0], false, false, 8, -1, { basic: true });
+
+      assert.equal(isCustomizedOrder(base), false);
+      assert.equal(isShiftSpecialOrder(base), false);
+      assert.equal(isSpecialOrder(base), false);
+
+      assert.equal(isCustomizedOrder(iceOnly), true);
+      assert.equal(isShiftSpecialOrder(iceOnly), true);
+      assert.equal(isSpecialOrder(iceOnly), true);
+
+      progressSpecialOrders(base, 3);
+      assert.equal(profile.dailyMeta.quests[0].progress, 0);
+      assert.equal(shiftSpecial.progress, 0);
+
+      progressSpecialOrders(iceOnly, 1);
+      assert.equal(profile.dailyMeta.quests[0].progress, 0, '1-star ice-custom order gives no credit');
+      assert.equal(shiftSpecial.progress, 0);
+
+      progressSpecialOrders(iceOnly, 2);
+      assert.equal(profile.dailyMeta.quests[0].progress, 1, 'ice-only custom order advances real_special');
+      assert.equal(shiftSpecial.progress, 1, 'ice-only custom order advances serve_special');
+
+      progressSpecialOrders(plainSig, 3);
+      assert.equal(profile.dailyMeta.quests[0].progress, 2, 'plain Signature advances real_special');
+      assert.equal(shiftSpecial.progress, 1, 'plain Signature does not advance serve_special');
+    } finally {
+      todayIsoDate = origToday;
+    }
+  }
+  for (const file of ['i18n', 'recipes', 'liquid-physics', 'journal', 'friendship', 'barista-xp', 'daily-meta', 'decor-studio', 'challenges', 'goals', 'journey', 'workshop', 'tales', 'save-manager', 'game']) {
+    let src = fs.readFileSync('js/' + file + '.js', 'utf8');
+    if (file === 'game') {
+      const marker = "document.addEventListener('contextmenu'";
+      assert.ok(src.includes(marker), 'game boot marker changed');
+      src = src.split(marker)[0] + '(' + probe.toString() + ')();})();';
+    }
+    vm.runInNewContext(src, gEnv);
+  }
 });

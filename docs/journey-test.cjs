@@ -8,11 +8,11 @@ for (const file of ['recipes','journal','barista-xp','journey','journey-view']) 
   vm.runInNewContext(fs.readFileSync('js/'+file+'.js','utf8'),env);
 }
 const {BaristaJourney:J,BaristaXP:XP,BaristaJournal:book,BARISTA_DATA:D,JourneyView:V}=env.window;
-const player = () => ({day:5,baristaXp:10046,hearts:{},journal:book.clean(),journey:J.clean()});
+const player = () => ({day:5,baristaXp:5436,hearts:{},journal:book.clean(),journey:J.clean()});
 const row = (p,extra={}) => ({day:p.day,served:6,sales:100,tips:10,other:4,bonus:40,cost:153,...extra});
 const reload = p => {p.journey=J.clean(JSON.parse(JSON.stringify(p.journey)));return p.journey;};
 
-test('unlock strictly at level 20 or first soulmate, no retroactive progress',()=>{
+test('unlock strictly at level 15 or first soulmate, no retroactive progress',()=>{
   const p=player();
   p.baristaXp--;
   p.hearts.cat=49;
@@ -109,6 +109,9 @@ test('invalid extension data is isolated, no invented goals, labels or markup',(
 test('milestones reflect first observation; no extra view, session or shift on reentry',()=>{
   const p=player(),j=p.journey;
   J.observe(p,'2026-12-31',true);
+  assert.equal(j.metrics.first.lv20,undefined);
+  p.baristaXp=10046;
+  J.observe(p,'2026-12-31',true);
   j.metrics.sessionSec=150;
   for(const c of D.CUSTOMERS)p.hearts[c.id]=50;
   p.baristaXp=76199;
@@ -120,6 +123,8 @@ test('milestones reflect first observation; no extra view, session or shift on r
   const m=reload(p).metrics;
   assert.equal(m.views,1);
   assert.equal(m.nextShifts,1);
+  assert.equal(m.first.lv15.existing,true);
+  assert.equal(m.first.lv15.date,'2026-12-31');
   assert.equal(m.first.lv20.existing,true);
   assert.equal(m.first.lv20.date,'2026-12-31');
   for(const key of ['lv25','lv30','lv32','lv35','lv40','lv45','lv50','shop','friends']){

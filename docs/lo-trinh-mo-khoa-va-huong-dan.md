@@ -19,11 +19,11 @@ Nguồn: kiểm kê toàn bộ nút của Gemini (khảo sát lần 4 trong [age
 |---:|---|---|
 | **Ngày 1** | Mở quán, rót nước, topping, đá, lắc, Giao ly, Pha lại (đổ bỏ), Hết hàng (từ chối khách). HUD: 🎯 Nhiệm vụ (chỉ tab Ca này), 📖 Sổ công thức (chỉ tab Công thức và Khách quen), ⚙️ Cài đặt. Thanh mục tiêu chỉ hiện tiến độ ca khai trương, bấm không mở Cửa hàng | Bàn tay và `#pourGuide` cho 2 khách đầu (giữ như hiện tại) |
 | **Cuối Ngày 1** | Báo cáo ngày, nút 🏪 Cửa hàng & nâng cấp | Coach `shop` trên nút Cửa hàng của báo cáo |
-| **Ngày 2** | 📦 Nhập kho: ⚡ Nhập theo gợi ý, nhập tay từng vị. 🏪 Cửa hàng: Sữa Dâu, Thiết bị, Trang trí, Chi nhánh. Màn đầu: 🎁 Điểm danh và 📅 Nhiệm vụ hôm nay. Tab "Hôm nay" trong 🎯 (không có nút Đổi Xu lấy Tem) | Coach `quick_restock` (sáng Ngày 2), `restock_shop`, `shop_*` cho từng tab lần đầu mở, `checkin` ở màn đầu, `quests` đầu ca, `daily_tab` |
-| **Ngày 3** | 🎮 Chế độ → 🧋 Luyện pha, nút 🧋 Luyện trong Sổ công thức, 🌦️ Thời tiết, 📝 Khách dặn riêng, bắt đầu tính tiền thuê | Coach `modes`, `practice`, `practice_book`, `recipes` đầu ca |
-| **Ngày 4** | 📊 Dự báo chi tiết & tự chọn ngân sách, 📔 Sổ quán (5 tab: Tuần, Huy hiệu, Bưu thiếp, Thống kê, Màu tường), nút 💌 Album bưu thiếp trong tab Khách quen, 🍊 Trà Đào Cam (hoặc 12 ⭐) | Coach `forecast`, `budget_slider`, `journal`, `themes`, `invite` (lần đầu đủ tiền mời) |
+| **Ngày 2** | 📦 Nhập kho: ⚡ Nhập theo gợi ý, nhập tay từng vị. 🏪 Cửa hàng: chỉ tab Vị (🍓 Sữa Dâu). Màn đầu: 🎁 Điểm danh, 📅 Nhiệm vụ hôm nay (chỉ gồm nhiệm vụ làm được), 🔥 Món hot hôm nay (+30% giá ly, đổi theo ngày thật). Tab "Hôm nay" trong 🎯, ví Tem ghi "để dành cho Studio". Báo cáo ngày: dòng nhận quà điểm danh, lời hẹn ngày mai (một lần mỗi phiên). Báo cáo Ngày 2 báo trước tiền thuê | Coach `quick_restock` (sáng Ngày 2), `restock_shop`, `shop`, `checkin` ở màn đầu, `quests` đầu ca, `daily_tab` |
+| **Ngày 3** | 🎮 Chế độ → 🧋 Luyện pha, nút 🧋 Luyện trong Sổ công thức, 🌦️ Thời tiết, 📝 Khách dặn riêng, bắt đầu tính tiền thuê (dòng Chi phí ghi "gồm thuê"), tab ⚙️ Thiết bị trong Cửa hàng | Coach `modes`, `practice`, `practice_book`, `recipes` đầu ca, `shop_equipment` |
+| **Ngày 4** | 📊 Dự báo chi tiết & tự chọn ngân sách, 📔 Sổ quán (5 tab: Tuần, Huy hiệu, Bưu thiếp, Thống kê, Màu tường), nút 💌 Album bưu thiếp trong tab Khách quen, 🍊 Trà Đào Cam (hoặc 12 ⭐), tab 🎨 Trang trí trong Cửa hàng | Coach `forecast`, `budget_slider`, `journal`, `themes`, `invite` (lần đầu đủ tiền mời), `shop_decor` |
 | Khi máy < 70% | 🔧 Sửa máy ở màn nhập kho | Coach `repair` |
-| **Ngày 5** | 👑 Khách VIP, 🔥 Ngày cao điểm đầu tiên | Hộp ngày cao điểm (đã có) |
+| **Ngày 5** | 👑 Khách VIP, 🔥 Ngày cao điểm đầu tiên, tab 🏠 Chi nhánh trong Cửa hàng | Hộp ngày cao điểm (đã có), coach `shop_branches` |
 | **Ngày 6** | ⚡ Đua Điểm, 🧪 R&D (tab trong Sổ công thức, nút 📖 viền sáng) | Coach `endless`, `rnd` |
 | **Ngày 7** | 🥐 Bánh ngọt (mục nhập kho và khay bánh trong ca) | Coach `snacks` ở nhập kho, "✨ Mới!" chạm khay bánh trong ca |
 | **Ngày 8** | 📢 Quảng bá (khi ví ≥ 45 🪙), 🎨 Món mix | Coach `marketing` |
@@ -32,13 +32,36 @@ Nguồn: kiểm kê toàn bộ nút của Gemini (khảo sát lần 4 trong [age
 | **Ngày 10** | 🕵️ Khách Ẩn Ý, 🐾 Mèo phụ bếp | "✨ Mới!" Ẩn Ý (đoán đúng +15 🪙, gợi ý −5 🪙), coach `helper` |
 | **Ngày 12** | 🫧 Soda Biển (hoặc 45 ⭐), ✨ Mẫu ly | Coach `skins` |
 | **Ngày 13** | 🎩 Nhà phê bình | Ghi chú lần đầu (đã có) |
-| **Ngày 14** (hoặc 55 ⭐) | 🎨 Studio trang trí và 🎟️ Đổi Xu lấy Tem (mở cùng nhau) | Coach `studio`, `exchange` |
+| **Ngày 14** (hoặc 55 ⭐) | 🎨 Studio trang trí và 🎟️ Đổi Xu lấy Tem (mở cùng nhau; ai đã từng đổi thì vẫn thấy) | Coach `studio`, `exchange` |
 | Khách đạt 10 ❤️ | 🎁 Tặng quà, 🥐 Tặng bánh | Coach `gift` |
-| Barista Lv.20 | Tab Hành trình, ghim mục tiêu, nút ⇄ | Coach `journey_tab`, `swap_goal` |
-| Barista Lv.25 | Tab Ca chủ đề | Coach `workshop_tab` |
-| Barista Lv.30 | Tab Dự án | Coach `projects_tab` |
+| Barista Lv.15 (hoặc có một Tri kỷ) | Tab Hành trình, ghim mục tiêu, nút ⇄. Giai đoạn 9 dời từ Lv.20 xuống, xem [giai-doan-9-giua-game-va-save.md](giai-doan-9-giua-game-va-save.md) | Coach `journey_tab`, `swap_goal`. Thông báo lên Lv.15 ghi rõ mở Hành trình |
+| Khi trình duyệt không lưu được | Dòng ⚠️ trong báo cáo ngày (thay dòng điểm danh), nút 💾 Sao lưu mở Cài đặt, dấu ⚠️ trên ⚙️ | Không cần coach |
+| Barista Lv.20 | Tab Ca chủ đề với Tiệc trà Sân Vườn. Giai đoạn 10 dời từ Lv.25 xuống, xem [giai-doan-10-lv20-25.md](giai-doan-10-lv20-25.md) | Coach `workshop_tab`. Thông báo lên cấp dùng câu của mốc (danh hiệu và Sân Vườn) |
+| Barista Lv.25 (hoặc sớm hơn khi mua hết Cửa hàng và bậc thầy, hoặc đủ 24 món Studio xu) | Tab Dự án. Giai đoạn 10 hạ mốc Lv từ 30 xuống 25; khóa Lv riêng của từng bước giữ nguyên. Chương 2 Tri kỷ cũng cần Lv.25 (và đã xong chương 1) | Coach `projects_tab` |
+| Barista Lv.30 | Ca chủ đề Đêm ba tầng, tia rót Cầu Vồng | Thông báo lên cấp |
+| Barista Lv.32 | Danh hiệu Bậc Thầy Pha Chế, chương 3 Tri kỷ (đã xong chương 2), bước 1 Dự án Xưởng rang | Thông báo lên cấp ghi đủ ba ý (giai đoạn 11) |
+| Barista Lv.35 | Ca chủ đề Bàn thử vị, bước 1 Dự án Phòng tranh | Thông báo lên cấp ghi đủ hai ý |
+| Dự án bước 2 (giai đoạn 12, xem [giai-doan-12-lv35-40.md](giai-doan-12-lv35-40.md)) | Xưởng rang bước 2 cần xong Ca Đêm ba tầng hoặc Lv.35 (lối Lv thêm ở giai đoạn 13). Phòng tranh bước 2 cần xong Ca Bàn thử vị hoặc Lv.38 | Câu điều kiện trong tab Dự án |
+| Barista Lv.38 | Bước 3 Dự án Xưởng rang | Thông báo lên cấp ghi mốc kế tiếp |
+| Barista Lv.40 | Ca chủ đề Lễ hội bạn bè | Thông báo lên cấp |
+| Barista Lv.40–44 (giai đoạn 13, xem [giai-doan-13-lv40-45.md](giai-doan-13-lv40-45.md)) | Thẻ xem trước Chặng Tốt Nghiệp trong tab Hành trình (5 bước khóa, đếm số cấp còn lại). Thanh mục tiêu ưu tiên hướng tới Lv.45 | Không cần coach |
+| Barista Lv.38 / Lv.42 | Bước cuối Dự án Xưởng rang / Phòng tranh | Nếu xây được ngay thì thông báo ghi "📐 Mở bước cuối {tên}" |
+| Barista Lv.45 | Huyền Thoại, Tuần lễ Barista, thẻ Tốt nghiệp đầy đủ, nút 🎓 trong báo cáo ngày (trước đây tới Lv.47 mới hiện) | Thông báo lên cấp nhắc Tốt nghiệp |
+| Barista Lv.47 / Lv.48 (giai đoạn 14, xem [giai-doan-14-lv45-50.md](giai-doan-14-lv45-50.md)) | Chọn Món Đại Diện / Khách Đồng Hành | Nút 🎓 đổi thành "Chọn món đại diện" / "Chọn khách đồng hành" khi chưa chọn. Bảng chọn chỉ tô nút đã chọn thật |
+| Barista Lv.50 | Lễ Tốt nghiệp. Chưa chọn món thì tự chọn món đắt nhất pha được | Thông báo Tốt nghiệp không bị ghi đè. Nút 🎓 giữ tới khi mở thẻ Tốt nghiệp lần đầu |
+| Sau Lv.50 | Chơi lại Ca chủ đề đã xong (không thưởng lại). Đổi 10.000 🪙 lấy 1 🎟️ không giới hạn mỗi ngày. Mục tiêu "100% Hoàn thành" mở Đua Điểm | Nút 🔁 Chơi lại trong tab Ca chủ đề |
+| Mọi cấp không phải mốc (giai đoạn 12) | | Thông báo ghi "🎉 Lv.N · Còn K cấp: {mốc kế}" thay vì lặp danh hiệu cũ |
+| Lên Lv.50 lúc cuối ngày | Tốt nghiệp | Dòng trong báo cáo ngày, thông báo Tốt nghiệp hiện trên báo cáo (trước đây bị che) |
+| Mọi lần lên cấp (giai đoạn 11, xem [giai-doan-11-lv30-35.md](giai-doan-11-lv30-35.md)) | Lên cấp lúc cuối ngày hiện thành dòng "🎉 Lên Lv.N" trong báo cáo ngày. Lên cấp ở chỗ khác được giữ 1,6 giây, không bị thông báo khác ghi đè | Không cần coach |
+| Khi có bước Dự án xây được | Nút "📐 Dự án" trong báo cáo ngày (tối đa 2 nút nhắc trên màn nhỏ, ưu tiên Tốt nghiệp > Tri kỷ > Ca chủ đề > Dự án) | Không cần coach |
+| Xong một Ca chủ đề / một chương Tri kỷ lần đầu | +200 XP / +100 XP, một lần | Ghi trong kết quả ca |
 | Khách đạt 50 ❤️ | Tab Tri kỷ (chỉ lộ khách đã gặp) | Coach `tales_tab` |
 | Lần đầu về màn đầu từ Ngày 2 | ⚙️ Cài đặt (Cách chơi, bật lại bàn tay, ngôn ngữ, sao lưu) | Coach `settings`. Mở Cài đặt lần đầu thì có thêm coach `backup` |
+
+**Thay đổi ở giai đoạn 8 ([giai-doan-8-giu-chan.md](giai-doan-8-giu-chan.md)):**
+- Tab Cửa hàng mở dần: Vị Ngày 2, Thiết bị Ngày 3, Trang trí Ngày 4, Chi nhánh Ngày 5. Hồ sơ đã có đồ trong tab thì tab vẫn mở. Thanh mục tiêu Ngày 2–4 trỏ vào mua vị mới.
+- Khung Đổi Xu lấy Tem không còn hiện chỉ vì ví có Tem (đợt trước chỉ sửa một nửa).
+- Thêm Món hot hôm nay, dòng điểm danh và lời hẹn trong báo cáo ngày, ảnh khách trên thẻ khách quen, icon trong bong bóng hướng dẫn.
 
 **Thay đổi so với lịch trước:**
 - Nút Dự báo: Ngày 2 → **Ngày 4**. Trước đây bị sót, hiện từ Ngày 2.

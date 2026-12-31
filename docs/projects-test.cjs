@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const env = require('./vi-context.cjs')();
-for (const file of ['recipes', 'barista-xp', 'decor-studio', 'daily-meta', 'projects']) {
+for (const file of ['recipes', 'barista-xp', 'decor-studio', 'daily-meta', 'projects', 'workshop']) {
   vm.runInNewContext(fs.readFileSync('js/' + file + '.js', 'utf8'), env);
 }
 const P = env.window.BaristaProjects;
@@ -16,10 +16,29 @@ function lvXp(lv) {
   return sum;
 }
 
-test('5D Projects unlock at Lv.30 or after buying all coin shop items', () => {
-  const locked = { baristaXp: lvXp(29), journal: { metrics: { milestones: {} } }, decorStudio: { owned: [] } };
+test('readySteps lists only affordable next steps after the required shifts', () => {
+  const p = { coins: 15000, baristaXp: lvXp(24), journal: { days: 5, excellent: 20 }, projects: P.clean() };
+  assert.equal(P.readySteps(p).length, 0);
+  p.baristaXp = lvXp(25);
+  p.coins--;
+  assert.equal(P.readySteps(p).length, 0);
+  p.coins++;
+  const before = JSON.stringify(p);
+  assert.deepEqual(Array.from(P.readySteps(p), r => [r.id, r.nextStage]), [['terrace', 1]]);
+  assert.equal(JSON.stringify(p), before);
+  assert.ok(P.buildNext(p, 'terrace').ok);
+  p.coins = 25000;
+  p.journal.days++;
+  assert.equal(P.readySteps(p).length, 0);
+  p.journal.days++;
+  assert.deepEqual(Array.from(P.readySteps(p), r => [r.id, r.nextStage]), [['terrace', 2]]);
+});
+
+test('5D Projects unlock at Lv.25 or after buying all coin shop items', () => {
+  assert.equal(P.UNLOCK_LEVEL, 25);
+  const locked = { baristaXp: lvXp(24), journal: { metrics: { milestones: {} } }, decorStudio: { owned: [] } };
   assert.equal(P.unlocked(locked), false);
-  assert.equal(P.unlocked({ ...locked, baristaXp: lvXp(30) }), true);
+  assert.equal(P.unlocked({ ...locked, baristaXp: lvXp(25) }), true);
   assert.equal(P.unlocked({ ...locked, journal: { metrics: { milestones: { allShopDay: 12, masterShopDay: 24 } } } }), true);
 });
 
@@ -85,7 +104,7 @@ test('5D Projects sanitize corrupted data safely without granting unbuilt stages
   assert.equal(cleaned.items.photo_corner.show, false);
 });
 
-test('5D unlocks below Lv.30 when every coin-priced Studio item is owned', () => {
+test('5D unlocks below Lv.25 when every coin-priced Studio item is owned', () => {
   const items = env.window.BaristaDecorStudio.ITEMS.filter((i) => i.currency === 'coins');
   assert.ok(items.length > 0);
   const base = { baristaXp: 0, journal: { metrics: { milestones: {} } } };
@@ -93,11 +112,44 @@ test('5D unlocks below Lv.30 when every coin-priced Studio item is owned', () =>
   assert.equal(P.unlocked({ ...base, decorStudio: { owned: items.map((i) => i.id) } }), true);
 });
 
+function roundIds(key) {
+  return env.window.BaristaWorkshop.series[key].rounds.map(r => r.id);
+}
+
+for (const [id, key, level] of [['roastery', 'night', 35], ['gallery', 'lab', 38]]) {
+  test(`${id} step 2 requires all ${key} rounds at Lv.${level - 1}`, () => {
+    const p = {
+      coins: 25000, baristaXp: lvXp(level - 1), journal: { days: 10, served: 100 }, journey: { stamps: 4 },
+      projects: P.clean({ items: { [id]: { stage: 1, builtAtDays: 8 } } })
+    };
+    assert.equal(P.buildNext(p, id).ok, false);
+    const done = roundIds(key);
+    p.workshop = { [key]: { done: done.slice(0, -1) } };
+    assert.equal(P.buildNext(p, id).ok, false);
+    assert.equal(p.coins, 25000);
+    p.workshop[key].done = done;
+    assert.equal(P.buildNext(p, id).stage, 2);
+  });
+
+  test(`Lv.${level} allows ${id} step 2 without ${key} progress`, () => {
+    const projects = P.clean({ items: { [id]: { stage: 1 } } });
+    const p = { projects, coins: 25000, baristaXp: lvXp(level), journal: { days: 10 } };
+    assert.equal(P.buildNext(p, id).stage, 2);
+  });
+
+  test(`${id} legacy step 2 stays built without workshop progress`, () => {
+    const projects = P.clean({ items: { [id]: { stage: 2 } } });
+    assert.equal(projects.items[id].stage, 2);
+    const p = { projects, coins: 40000, baristaXp: lvXp(42), journal: { days: 10 } };
+    assert.equal(P.buildNext(p, id).stage, 3);
+  });
+}
+
 test('5D every project x step enforces its gameplay gate and exact 15k/25k/40k price', () => {
   const COSTS = [15000, 25000, 40000];
-  // Lv.30: projects open, but no step condition is met.
+  // Lv.25: projects open, but no step condition is met.
   const low = () => ({
-    coins: 999999, baristaXp: lvXp(30), hearts: {}, unlockedSignatures: [],
+    coins: 999999, baristaXp: lvXp(25), hearts: {}, unlockedSignatures: [],
     journal: { days: 0, served: 0, excellent: 0, cards: [], metrics: { milestones: {} } },
     journey: { stamps: 0 }, dailyMeta: { tickets: 0 }, projects: P.clean()
   });
@@ -105,7 +157,7 @@ test('5D every project x step enforces its gameplay gate and exact 15k/25k/40k p
   const high = () => ({
     ...low(), baristaXp: lvXp(42), hearts: { cat: 50, bear: 50, fox: 50 }, unlockedSignatures: ['a', 'b', 'c'],
     journal: { days: 10, served: 120, excellent: 30, cards: ['cat','bear','fox','bunny','corgi','capybara'], metrics: { milestones: {} } },
-    journey: { stamps: 4 }
+    workshop: { night: { done: roundIds('night') }, lab: { done: roundIds('lab') } }
   });
   assert.equal(P.CATALOG.length, 4);
   for (const proj of P.CATALOG) {

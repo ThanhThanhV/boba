@@ -6,6 +6,10 @@ for(const file of ['recipes','barista-xp','workshop'])
 const {BaristaXP:XP,BaristaWorkshop:W,BARISTA_DATA:data}=env.window;
 const player=()=>({baristaXp:76199,workshop:W.clean()});
 const menu=JSON.stringify(data);
+test('Garden opens the first themed shift at Lv.20',()=>{
+  assert.equal(W.series.garden.level,20);
+  assert.equal(W.FIRST_LEVEL,20);
+});
 for(const [key,s] of Object.entries(W.series)){
   test(key+' opens at exact level, even with no coins, stock or hearts',()=>{
     const p=player();
@@ -17,7 +21,11 @@ for(const [key,s] of Object.entries(W.series)){
   });
   test(key+' all choices, failures, retries, reload, stale and duplicate settlement',()=>{
     const p=player();
+    const replayButton='data-workshop="'+key+'" data-replay';
+    const replayCups=[];
     for(const [i,r] of s.rounds.entries()){
+      assert.equal(W.render(p).includes(replayButton),false);
+      assert.equal(W.startReplay(p,key),false);
       const {options,answer}=W.choices(r);
       assert.equal(new Set(options).size,3);
       assert.ok(options.every(x=>!x.includes('undefined')));
@@ -57,6 +65,7 @@ for(const [key,s] of Object.entries(W.series)){
         cup.layers[1].amount-=.05;
       }
       assert.equal(W.finish(p,t,1,cup).ok,false);
+      replayCups.push(cup);
       assert.equal(p.workshop[key].done.length,i);
       assert.equal(W.finish(p,t,2,cup).ok,true);
       p.workshop=W.clean(JSON.parse(JSON.stringify(p.workshop)));
@@ -68,6 +77,21 @@ for(const [key,s] of Object.entries(W.series)){
     assert.equal(W.current(p,key),null);
     p.workshop[key].show=false;
     assert.equal(W.clean(p.workshop)[key].show,false);
+    assert.ok(W.render(p).includes(replayButton));
+    const before=JSON.stringify(p.workshop[key]), xp=p.baristaXp;
+    assert.ok(W.startReplay(p,key));
+    assert.equal(W.current(p,key),null);
+    for(const [i,r] of s.rounds.entries()){
+      const t=W.ticket(p,key,r.id,W.choices(r).answer);
+      assert.ok(t.replay);
+      assert.equal(W.finish(p,t,1,replayCups[i]).ok,false);
+      const result=W.finish(p,t,3,replayCups[i]);
+      assert.ok(result.ok && !result.unlocked);
+      assert.equal(W.finish(p,t,3,replayCups[i]).ok,false);
+      assert.equal(JSON.stringify(p.workshop[key]),before);
+      assert.equal(p.baristaXp,xp);
+    }
+    assert.ok(W.render(p).includes(replayButton));
   });
 }
 test('week pace switch (chill vs speed) sets timer only in speed mode & preserves metrics',()=>{

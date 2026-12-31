@@ -1191,3 +1191,653 @@ const COACH_MARKS = [
 - **3 phút đầu quyết định**: trên Poki người chơi bỏ game rất nhanh nếu bị "tường chữ" chặn tay. Coach Mark **không khóa màn hình**, chỉ dài 1 câu, biến mất ngay khi người chơi bấm nút (không ép bấm "Tiếp theo → Tiếp theo → Tiếp theo").
 - **Tương tác `gameplayStart/Stop` & Quảng cáo**: Coach Mark không phải modal nên không gọi lặp `gameplayStop/Start`, không làm loạn chuỗi `PokiSDK`, và không bung đè lên `#adOverlay` khi `adBusy === true`.
 - **Chiều dài chuỗi tiếng Anh**: phải chạy `LANG=en` ở `320,568` cho mọi Coach Mark mới để chắc chắn không vượt chiều cao khung và không cắt chữ.
+
+
+---
+
+## Khảo sát lần 5 · Giữ chân người mới (giai đoạn 8), 2026-12-31
+
+Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json -p "$(cat docs/agent/agy-giuchan.txt)" < /dev/null`
+
+Nguyên văn câu trả lời của Gemini:
+
+Dưới đây là phản biện thiết kế dựa trên đối chiếu trực tiếp mã nguồn (không chỉnh sửa file nào).
+
+---
+
+### 1. Kiểm chứng điểm yếu Y1–Y7 trên code
+
+- **Y1 (Ngày 2 quá tải) · Đúng, nhưng đọc thiếu 2 chỗ quan trọng:**
+  - Số coach `day: 2` thực tế là **11** (10 đang bật), không phải 9: thiếu `backup` ([coach.js:68](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L68)) và `trash` đang tắt ([coach.js:78](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L78)). Ngược lại, 3 coach tab Cửa hàng ([coach.js:31-36](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L31-L36)) đều có `when: (ctx) => ctx.tab === '...'` nên không tự bắn dồn trừ khi người chơi bấm từng tab; `checkin`/`settings` chỉ nổ nếu về màn đầu.
+  - **Chỗ đọc thiếu lớn nhất:** không chỉ [goals.js:18-43](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L18-L43) ưu tiên Chi nhánh 2, mà thanh mục tiêu trên HUD trong `updateTopResources()` ([game.js:1880-1906](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1880-L1906)) **bỏ qua `BaristaGoals` hoàn toàn** miễn là còn `nextBranch` hoặc `nextRank`, và tự hard-code hiện Chi nhánh 2. Trong khi bấm vào `#goalStrip` ([game.js:7826-7837](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7826-L7837)) lại chạy `BaristaGoals`.
+
+- **Y2 (Tiền thuê Ngày 3) · Đúng bản chất, nhưng đọc sai chỗ hiển thị báo cáo:**
+  - Đúng: tiền thuê 22 🪙 ([recipes.js:343](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L343)), miễn 2 ngày đầu ([game.js:880-883](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L880-L883)), `addCoins` chặn âm ([game.js:1735-1738](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1735-L1738)).
+  - **Đọc thiếu/sai:**
+    1. Sáng Ngày 3 thực ra **đã có dòng báo giữ tiền thuê** `(giữ 22 🪙 tiền thuê)` ngay dưới nút Nhập nhanh ([game.js:1354-1371](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1354-L1371), [i18n.js:766](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L766)).
+    2. Báo cáo Ngày 3 **không hiện dòng `−22 🪙` ngay trước mặt**: `#dayBreakdown` nằm bên trong `<details id="dayDetails">` mặc định **đang đóng** ([index.html:506-511](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L506-L511), [game.js:4988](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4988), [game.js:5040-5059](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5040-L5059)). Người chơi chỉ thấy tổng `Chi phí` trong `#daySummary`.
+
+- **Y3 (Thiếu lời hẹn + Tem + lỗi nhiệm vụ) · Đúng, kèm 2 chi tiết bổ sung:**
+  - Toán học 80% lỗi ở Ngày 2 đúng ([daily-meta.js:40-57](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/daily-meta.js#L40-L57)): `real_vip` mở Ngày 5 ([game.js:585](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L585), [game.js:2419](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2419)); ở Ngày 3–4 xác suất dính `real_vip` bất khả thi vẫn là **50%**.
+  - Lưu ý nhỏ: Tem thực tế còn dùng để tô màu Dự án ở Lv.30 ([projects.js:225-227](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L225-L227)), nhưng Studio (Ngày 14 / 55 ⭐, [game.js:596-598](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L596-L598)) vẫn là nơi tiêu sớm nhất.
+
+- **Y4 (Thử thách ngày mở Ngày 9) · Đúng hoàn toàn:**
+  - `dailyStage` dùng `MID_RECIPES`/`HARD_RECIPES`, `level: 24`, các kiểu gồm `mystery` và `vip_rush` ([challenges.js:56-77](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/challenges.js#L56-L77)), `level: 24` đẩy độ khó kiên nhẫn tương đương Ngày 8 ([game.js:2849](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2849)), thưởng chỉ là Tem + XP ([daily-meta.js:59](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/daily-meta.js#L59)).
+
+- **Y5 (Mốc cảm xúc đến muộn) · Đúng cơ chế, nhưng ước lượng "1–2 ngày đầu" là quá lạc quan:**
+  - Cơ chế `tierMoments` ở 3 ❤️ và việc thẻ chỉ có chữ không có ảnh là đúng ([friendship.js:8-9, 82-91](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/friendship.js#L8-L91), [game.js:3022-3039](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3022-L3039)).
+  - **Sai nhịp thời gian:** Ngày 1 có 4 khách, Ngày 2 trung bình 4 khách ([game.js:2390-2398](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2390-L2398)), chia đều ngẫu nhiên cho 4 khách đầu và tránh lặp liên tiếp ([game.js:2498-2501](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2498-L2501)). Để **một khách** lên 3 ❤️ cần 3 ly 3⭐ cho đúng khách đó — với tỷ lệ 3⭐ ~65%, mốc này thường rơi vào **Ngày 3–5**, không phải 1–2 ngày đầu. Ngoài ra `getStory()` chặn `tier.level < 2` ([friendship.js:74-79](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/friendship.js#L74-L79)), nên câu thoại Khách quen không xem lại được trong Sổ Khách quen.
+
+- **Y6 (Phút 30–45) · Đúng về danh sách mục tiêu dài trong [goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js), nhưng thiếu ngữ cảnh:**
+  - Do [game.js:1880](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1880), toàn bộ chuỗi mục tiêu của `goals.js` thực chất chỉ bắt đầu xuất hiện trên HUD **sau khi đã mua xong Rooftop và đạt Hạng S** (~phút 17+). Quyết định chờ dữ liệu Playtest vẫn hợp lý.
+
+- **Y7 (Bong bóng nhiều chữ) · Đúng:**
+  - Coach hiện chỉ có `#coachText` + nút `#btnCoachOk`, không có icon ([index.html:821-825](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L821-L825), [coach.js:409-413](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L409-L413)).
+
+---
+
+### 2. Phản biện các hướng xử lý `gc-*`
+
+| Task | Đồng ý? | Rủi ro (save cũ, test, 320×568, kinh tế) | Cách tốt hơn |
+|---|---|---|---|
+| `gc-quests` | **Đồng ý một phần** | - Nếu chỉ bốc lại khi *cả 3 nhiệm vụ đều 0 tiến độ*, người chơi Ngày 2 chơi xong 1 ca (nhảy `real_shifts`) sẽ bị kẹt vĩnh viễn với `real_vip` cả ngày.<br>- Đổi chữ ký `syncDate` / `generateQuestsForDate` dễ vỡ [daily-meta-test.cjs:36](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/daily-meta-test.cjs#L36), [i18n-test.cjs:112](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs#L112), [save-test.cjs:160](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/save-test.cjs#L160) nếu tham số mới không optional.<br>- Giữ thưởng thuần Tem+XP vẫn không tạo động lực ngay cho người chưa mở Studio. | Thay **riêng từng nhiệm vụ không làm được có `progress === 0`**, giữ nguyên các nhiệm vụ đã có tiến độ. Giữ tham số `allowedIds` optional. Nên kèm thưởng nhỏ Xu (+20–30 🪙) cho quest hằng ngày (hoặc sửa `isShiftSpecialOrder` ở [game.js:183-185](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L183-L185) để tính cả đơn đổi đá). |
+| `gc-shop` | **Đồng ý, nhưng cần vá 3 chỗ** | - **Lệch HUD vs `goals.js`**: nếu không bỏ nhánh hard-code `nextBranch` trong `updateTopResources()` ([game.js:1880-1906](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1880-L1906)), HUD Ngày 2–4 vẫn ghi "Chi nhánh 2" nhưng bấm vào mở tab Nguyên liệu.<br>- **320×568 & CSS**: `.shop-tabs-4` dùng `grid-template-columns: repeat(4, 1fr)` ([style.css:2185-2188](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L2185-L2188)); ẩn 3 tab sẽ để trống 75% hàng tab.<br>- **Save cũ v2**: người chơi đang ở Ngày 2–4 đã mua Thiết bị/Trang trí sẽ bị khóa tab nếu không kiểm tra `owned`.<br>- **Test vỡ**: [browser-test.cjs:1121-1143](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1121-L1143) test 3 tab ngay cuối Ngày 1; [journal-test.cjs:159](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journal-test.cjs#L159) assert mục tiêu đầu là `branch`.<br>- **Kinh tế**: Ngày 2 sau khi mua Sữa Dâu (85 🪙) là hết đồ mua trong ngày. | Thống nhất HUD dùng trực tiếp `BaristaGoals.getNextGoal()`. Đổi thanh tab Cửa hàng sang `.shop-tabs-flex` ([style.css:324-330](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L324-L330)) hoặc ẩn thanh tab khi chỉ có 1 tab. Luôn mở tab nếu `isLegacyPace()` hoặc hồ sơ đã sở hữu đồ trong tab đó. |
+| `gc-rent` | **Không đồng ý phần coach trên dòng tiền thuê** | - **Hỏng trên code hiện tại**: dòng tiền thuê nằm trong `#dayBreakdown` thuộc `<details id="dayDetails">` mặc định đóng ([game.js:4988](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4988)), `CoachGuide.isElementVisible` ([coach.js:158-164](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L158-L164)) sẽ bỏ qua target ẩn -> coach **không bao giờ hiện**.<br>- Nếu ép mở `#dayDetails` sẽ phá thiết kế báo cáo gọn và làm fail `checkReport()` ([browser-test.cjs:151-159](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L151-L159)), đồng thời chật trên 320×568. | Giữ phần báo trước ở dòng "Ngày mai" của Ngày 2. Tại báo cáo Ngày 3, chỉ hiển thị ghi chú gọn ngay trên dòng **Chi phí** của `#daySummary` (vd: `Chi phí (gồm thuê 22 🪙)`) hoặc trỏ coach vào chính dòng Chi phí đó, không ép mở `<details>`. |
+| `gc-comeback` | **Đồng ý mục tiêu, phản biện cách làm** | - **320×568**: `.day-body` ([index.html:503-520](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L503-L520), [style.css:3540-3548](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3540-L3548)) đã có sẵn nhiều khối xếp dọc; nhồi thêm 1 card lớn sẽ đẩy trang cuộn và có thể làm fail kiểm tra `!day-body.scrollTop` ở [browser-test.cjs:157](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L157).<br>- **Timer**: `sessionBuffer` ([game.js:1741, 6352](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6352-L6358)) chỉ là bộ đệm cộng vào `sessionSec` lũy kế toàn đời, không phải bộ đếm phiên; phải tạo biến đếm riêng trong RAM.<br>- **Động lực yếu**: ghi "để dành cho Studio" chỉ giải thích, không tạo hứng thú quay lại ngày mai khi quà Ngày 2 thật chỉ là `+1 🎟️` ([daily-meta.js:10](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/daily-meta.js#L10)) đóng băng tới Ngày 14. | Đưa lời mời nhận điểm danh Ngày 1 thật (+40 🪙) thành **thanh 1 dòng gọn** ngay trong báo cáo Ngày 2 (đừng đợi tới báo cáo thứ 3/phút 8 vì người mới có thể thoát sau Ngày 2). Quan trọng hơn: thêm một khoản Xu nhỏ (+40–50 🪙) vào quà điểm danh Ngày 2 thật để lời hẹn "Mai ghé quán" có giá trị dùng ngay. |
+| `gc-moment` | **Đồng ý mạnh** | - **320×568**: 4 khách đầu dùng `.png`, Corgi/Capybara dùng `.svg` ([recipes.js:78-127](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L78-L127)); nếu không khóa kích thước khung tròn + `object-fit` sẽ lệch tỉ lệ. Tối đa 2 thẻ/ca ([friendship.js:82](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/friendship.js#L82)) nên cần layout ngang gọn (`row`). | Dùng ảnh biểu cảm `expressions.star3 || img` (4 khách đầu đã có sẵn `cust_*_star3.png`) để thẻ sống động hơn ảnh idle. Đồng thời mở `getStory()` ([friendship.js:76](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/friendship.js#L76)) từ `tier.level >= 1` để đọc lại được trong Sổ Khách quen. |
+| `gc-icon` | **Đồng ý, cần chú ý kích thước** | - **320×568**: `.coach-bubble` có `max-width: 292px` ([style.css:3687](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3687)); thêm icon "lớn" bên trái rút ~35px chiều rộng chữ -> câu dài dễ rớt thêm 1–2 dòng, tăng nguy cơ kẹp mép trong `positionCoach()` ([coach.js:343-348](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L343-L348)).<br>- Nhiều target không có icon để trích (vd: `#stockBudget` là slider, `.studio-slot-tabs` là div, [coach.js:15, 41](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L15-L41)). | Khai báo trường `icon` tĩnh trong `MARKS` ([coach.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js)), giữ cỡ vừa (~20px) để không làm cao bong bóng trên 320×568. |
+
+---
+
+### 3. Đánh giá các quyết định "không làm"
+
+- **Không dời Thử thách ngày lên sớm: Hợp lý.** Đề hiện tại khóa cứng ở `level: 24`, trộn công thức MID/HARD và luật `mystery`/`vip_rush` ([challenges.js:56-77](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/challenges.js#L56-L77)); dời lên Ngày 5 chỉ làm người mới thua oan. Tuy nhiên, về sau nên cân nhắc một hoạt động hằng ngày *nhẹ* riêng cho người mới thay vì để trống từ Ngày 2–8.
+- **Không giảm tiền thuê: Hợp lý.** 22 🪙 rất nhỏ so với doanh thu Ngày 3 (~130–180 🪙), lại có `addCoins` chặn âm, gói cứu trợ miễn phí khi cạn kho ([game.js:1430-1444](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1430-L1444)) và Nhập nhanh tự giữ tiền thuê. Vấn đề là truyền thông, không phải số học.
+- **Không sửa mục tiêu phút 30–45: Hợp lý.** Chưa có telemetry từ Poki Playtest thì tối ưu mù ở khúc late-game rất rủi ro. Ngoại lệ duy nhất nên làm ngay trong `gc-shop` là bỏ hard-code ở [game.js:1880](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1880) để HUD và `BaristaGoals` đồng nhất ngay từ Ngày 2.
+
+---
+
+### 4. Điểm yếu giữ chân bị bỏ sót (có bằng chứng trong code)
+
+1. **Hộp "Đổi Xu lấy Tem" (`600 🪙 → 1 🎟️`) bị lộ sớm ngay Ngày 2 dù Studio mở ở Ngày 14:** [game.js:433-435](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L433-L435) bật `showExchange` ngay khi `(profile.dailyMeta.tickets || 0) > 0`. Chỉ cần hoàn thành 1 nhiệm vụ hôm nay ở Ngày 2, người mới lập tức thấy nút đổi 600 🪙 lấy 1 Tem chưa dùng được — trái với [lo-trinh-mo-khoa-va-huong-dan.md:62](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/lo-trinh-mo-khoa-va-huong-dan.md#L62) (và đang bị chốt nhầm trong [browser-test.cjs:1721-1723](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1721-L1723)).
+2. **Hố trống phần thưởng ngay Ngày 2 thật (mốc D1 Retention):** `CHECKIN_REWARDS` ([daily-meta.js:8-16](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/daily-meta.js#L8-L16)) cho Ngày 1 là `+40 🪙`, nhưng Ngày 2, 4, 6 chỉ trả **Tem thuần (0 Xu, 0 XP)**. Người chơi mới quay lại ngày hôm sau nhận phần thưởng bị đóng băng thêm ~12 ngày game.
+3. **Luồng chơi liền mạch không đi qua Màn đầu -> bỏ sót Điểm danh:** Người chơi bấm `Nhập kho ngày mai` liên tục từ Ngày 1 → 2 → 3 sẽ không bao giờ thấy `#startToday` ([game.js:7562-7605](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7562-L7605)) hay coach `checkin` ([coach.js:46](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L46)). Nếu họ rời game sau Ngày 2 (~4–5 phút), họ rời đi mà chưa biết có hệ thống quà 7 ngày.
+4. **Lệch định nghĩa "Khách dặn riêng" làm nhiệm vụ `real_special` có vẻ bị lỗi:** [game.js:3748](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3748) (`isCustomizedOrder`) gắn badge "Khách dặn riêng" cho cả đơn đổi đá (`ice !== recipe.ice`), nhưng `isShiftSpecialOrder` ([game.js:183-185](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L183-L185)) chỉ đếm `isCustomMix || hasToppingMod`. Ở Ngày 3–4, phục vụ khách đổi đá có badge "Khách dặn riêng" nhưng tiến độ `real_special` không tăng.
+5. **Mất save trên trình duyệt ẩn danh / chặn storage không được cảnh báo trong lúc chơi:** Trên Poki không có CrazyGames Cloud ([save-manager.js:343-345, 396-411](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L343-L411)), nên 100% phụ thuộc `localStorage`. Khi rơi về `memory`, cảnh báo chỉ hiện một dòng nhỏ ở màn đầu ([game.js:7644-7648](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7644-L7648)), còn coach `backup` ([coach.js:68](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L68)) chỉ hiện nếu tự mở Cài đặt — người chơi quay lại hôm sau mất sạch dữ liệu sẽ bỏ game ngay.
+6. **Không có móc chờ theo ngày thật gắn với cốt lõi vận hành quán:** Mời khách bưu thiếp, thời tiết, sự kiện tuần đều chạy theo `profile.day` (cày hết trong 1 phiên được), chỉ có `dailyMeta` chạy theo `YYYY-MM-DD`.
+
+---
+
+### 5. Cơ chế quay lại hằng ngày hợp với Poki (so với Papa's, Good Pizza Great Pizza, Cooking Fever...)
+
+Trên web Poki (không push notification, không server đồng bộ, save trong trình duyệt, phiên chơi ngắn 5–15 phút), cơ chế giữ chân D1–D7 hiệu quả nhất là **lợi ích tiêu dùng ngay + nội dung biến hóa theo lịch thật (client-side `YYYY-MM-DD`)**:
+
+1. **Quà đăng nhập "dùng ngay cho ca đầu tiên" + mốc hữu hình ngắn (học từ Cooking Fever / Good Coffee):**
+   - Ngày 1–3 thật luôn kèm **Xu dùng ngay** hoặc **1 lượt nhập kho miễn phí cho ca đầu ngày** (thay vì thuần Tem đóng băng).
+   - Đặt 1 phần thưởng hữu hình ở mốc ngắn (**Ngày 3 thật**: tặng 1 nắp ly/món trang trí nhỏ dùng được ngay mà không cần đợi Studio Ngày 14) để tạo hiệu ứng "còn 1–2 ngày nữa là lấy được".
+2. **"Món Hot Hôm Nay" / "Khách May Mắn Hôm Nay" theo `YYYY-MM-DD` (học từ Good Pizza & Papa's Daily Specials):**
+   - Dùng chính hàm hash ngày giống `dailyStage` nhưng **mở ngay từ Ngày 2**, lọc trong danh sách vị/khách người chơi *đã mở*: mỗi ngày thật chọn 1 món (+30% giá bán trong 2 ca đầu) hoặc 1 khách quen (ghé chắc chắn ca đầu và thưởng thêm Xu/❤️).
+   - Chạy 100% client-side, người chơi quay lại thấy ngay sự khác biệt ở chính vòng lặp pha chế chứ không phải menu phụ.
+3. **Lời hẹn có nhân vật & bối cảnh cụ thể cuối phiên (học từ Good Pizza):**
+   - Thay vì chỉ báo số ("Ngày mai: +1 🎟️"), gắn lời hẹn vào nhân vật quen: *"Mai Mèo Mochi ghé sớm mang +50 🪙 & Món Hot mới"* — tạo gắn kết cảm xúc thay vì giao dịch khô.
+4. **Hiệu ứng cuối tuần / theo mùa dương lịch thuần client (`new Date()`):**
+   - Cuối tuần (T7–CN) tự bật **Lễ Hội Cuối Tuần** (+20% boa/XP), hoặc đổi 1 chi tiết trang trí/huy hiệu nhỏ theo tháng/mùa — rất hợp thói quen quay lại theo tuần của người chơi Poki mà không cần backend.
+
+
+---
+
+## Khảo sát lần 6 · Mục tiêu giữa game và cảnh báo mất save (giai đoạn 9), 2027-01-01
+
+Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json -p "$(cat docs/agent/agy-giuagame.txt)" < /dev/null`
+
+Nguyên văn câu trả lời của Gemini:
+
+### 1. Đánh giá số đo & kết luận "phút 30–45 không còn trống, khoảng trống thật là Lv.12 → Lv.20"
+
+**Kết luận tổng thể:** Đúng hướng nhưng **lập luận phóng đại khoảng trống** và có **3 chỗ đọc sai / lệch so với code thật**.
+
+- **Đúng:** Lịch mở dần `PACE`/`SALE` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L589-L605)) thực sự đã lấp tốt phút 30–45 (Ngày 12–18 có Soda/Mẫu ly, Nhà phê bình, Studio, Lv.12 Bậc Thầy). Khoảng sau Lv.12 đúng là thiếu một vòng mục tiêu ngắn 2–4 ca ngay trong chế độ Sự nghiệp.
+- **Chỗ đọc sai / lệch code:**
+  1. **Đọc sai điều kiện mở Dự án 5D (`"phút 100 mua hết đồ, xu dồn không có chỗ tiêu"` — [giai-doan-9-giua-game-va-save.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-9-giua-game-va-save.md#L36-L46)):**
+     - [projects.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L138-L147) mở Dự án (bể tiêu 320.000 🪙, bước 1 giá 15.000 🪙) ở `Lv.30` **HOẶC** `allShopDay && masterShopDay` **HOẶC** mua hết 24 món Studio xu. [journal-view.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L130) và [goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L203-L205) cũng mở tab và đẩy Dự án lên thanh ngay khi thỏa điều kiện này. Vì vậy tại phút ~98 (Ngày 39, mua hết đồ xu), **chỗ tiêu xu đã tự mở**, không phải chờ Lv.30.
+  2. **Mô phỏng [journey-balance.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-balance.cjs#L40-L108) làm méo số đo giữa game:**
+     - `plan` **không kiểm tra `onSale()`** ([journey-balance.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-balance.cjs#L102-L108)), bỏ qua 12 món Studio mua bằng 🎟️ Tem, không chơi 30 màn Thử Thách, không nhận Daily Check-in / Daily Quests / Daily Challenge (làm mất hàng trăm XP thưởng và kéo dài thời gian từ Lv.12 → Lv.20 so với người chơi thật quay lại nhiều phiên).
+     - Bảng [giai-doan-9-giua-game-va-save.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-9-giua-game-va-save.md#L25-L27) ghi mục tiêu trên thanh là `Thử Thách` ở Ngày 26–39 dù còn 20 món Studio xu chỉ vì trong [goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L211-L243) `challenges` (6.5) đứng trước `studio` (6.8) và bot không bao giờ đánh Thử Thách; còn Ngày 44 nhảy sang `Tri kỷ` thực chất là `tale_start` trong `stageFiveNow` ([goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L338-L347)) vì bot đã chạm 50 ❤️ đầu tiên.
+  3. **Bỏ sót mốc mở sớm & chi tiết nhỏ:**
+     - Studio mở ở Ngày 14 **hoặc sớm hơn ở 55 ⭐** ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L601)) — người chơi 75% 3⭐ chạm 55 ⭐ cùng lúc mở Rooftop, sớm hơn Ngày 14.
+     - Hành trình mở ở `Lv.20` **hoặc 1 Tri kỷ (50 ❤️)** ([journey.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L45-L46)).
+     - Mốc Lv.15 trong [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L917) là **"Sao Đêm 🌟"** (bản EN là `"Starlight pour"`), không phải "Ánh sao"; còn Lv.20 trong [barista-xp.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L11) có danh hiệu **Nghệ Nhân Trà Sữa 🧋**.
+     - Trong 72 phút Lv.12 → Lv.20 không hề "trống trơn": người chơi vẫn nâng 10 cấp Thiết bị Bậc Thầy, mua 24 món Studio xu, mở 6 công thức riêng (25 ❤️) và đánh 30 màn Thử Thách. Thứ thiếu thật sự là **vòng lặp mục tiêu ngắn 2–4 ca có nhịp chốt ngay trong Sự nghiệp** sau khi xong Thiết bị Bậc Thầy (~phút 55–65).
+
+---
+
+### 2. `mt-journey` (Hành trình Lv.20 → Lv.15)
+
+#### Mọi chỗ cần đổi để nhất quán (`file:dòng`)
+- **Code logic:**
+  - [journey.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L45): `level >= 20` → `>= 15` (nên export hằng `UNLOCK_LEVEL = 15` để các file khác dùng chung).
+  - [journey.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L16): `levels = [20,25,...]` → **thêm `15`, giữ `20`**: `[15,20,25,30,32,35,40,45,50]`.
+  - [journal-view.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L121): `lv >= 20` → `lv >= 15` (hoặc gọi `BaristaJourney.unlocked(profile)`).
+  - [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L912): trong `isFeatureOpen('journal')`, `level >= 20` → `>= 15`.
+  - [coach.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L68-L69): `journey_tab` và `swap_goal` đổi `lv: 20` → `lv: 15`.
+- **i18n / câu chữ:**
+  - [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L992) & [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2275): `trip.locked` đổi `Lv.20` → `Lv.15`.
+  - [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L917) & [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2200): `rank.milestone.15` bổ sung `& Hành trình` / `& Journey` (bắt buộc giữ tiền tố `"Lv.15"` vì [progression-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/progression-test.cjs#L95) assert `startsWith('Lv.' + m.level)`).
+  - `rank.milestone.20` ([i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L918), [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2201)) vốn chỉ ghi danh hiệu Nghệ Nhân Trà Sữa, giữ nguyên.
+- **Test & tài liệu:**
+  - [journey-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-test.cjs#L11): `baristaXp: 10046` → `5436` (`sumTo(15)`), [L15](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-test.cjs#L15) sửa tên test, [L123-L125](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-test.cjs#L123-L125) kiểm tra `lv15` (`existing: true`) và `lv20` (vào danh sách `continued: true`).
+  - [browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L936-L937), [L1485-L1496](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1485-L1496), [L1570-L1597](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1570-L1597): đổi `xpAt(20)` → `xpAt(15)`.
+  - [browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L2133-L2142): đổi `10045`/`10046` → `5435`/`5436`.
+  - [save-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/save-test.cjs#L131): **giữ nguyên** `lv20` để khóa tương thích ngược, có thể thêm `lv15`.
+  - [lo-trinh-mo-khoa-va-huong-dan.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/lo-trinh-mo-khoa-va-huong-dan.md#L37): cập nhật `Barista Lv.20` → `Lv.15`.
+
+#### Rủi ro
+- **Save cũ & `metrics.first.lv20`:** Nếu thay `20` bằng `15` trong `levels` ([journey.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L16)), `clean()` ([L29-L35](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L29-L35)) sẽ **xóa sạch `metrics.first.lv20`** của save cũ và làm gãy [save-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/save-test.cjs#L131). Giữ cả `15` và `20` sẽ an toàn tuyệt đối.
+- **Coach cũ ở Lv.16–19:** Save v2 hiện tại đã lưu sẵn `c_journey_tab: false` nên vẫn thấy coach; nhưng save trước `hd-core` ở Lv.16–19 sẽ bị `seenByDefault` ([coach.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L103)) đánh dấu đã xem (`level > 15`) dù chưa từng mở Hành trình.
+- **Phụ thuộc `graduation`/`workshop`/`tales`/`projects`:** Đều an toàn. `workshop` và `tales` độc lập; `graduation` chỉ đọc `stamps` từ Lv.46+; `projects` bước 2 của `gallery` ([projects.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L123)) cần `4 dấu hoặc Lv.38` nên chỉ dễ đạt sớm hơn.
+- **Cân bằng XP (`journey-balance`):** Từ Lv.15 (5.436 XP) → Lv.20 (10.046 XP) cần 4.610 XP (~18 ca). Mở sớm cho thêm ~4–5 dấu = `+240–325 XP` (~5–7% đoạn đó), tổng thời gian lên Lv.50 chỉ giảm thêm ~4–6 phút (so với ~794 phút) — không phá cân bằng hay assert của [journey-balance.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-balance.cjs#L125-L128).
+- **Thiếu thông báo khi lên Lv.15 & che thanh mục tiêu chính:** `awardBaristaXp` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L116-L130)) khi lên Lv.15 chỉ bắn toast nhắc lại danh hiệu Lv.12 (`Chuyên Gia Phân Tầng`), không báo mở Hành trình. Ngoài ra, ghim Hành trình ở Lv.15 sẽ **ẩn thanh mục tiêu chính** ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1798-L1800)) trong khi người chơi vẫn còn đồ Shop/Studio/Bậc Thầy để mua — phụ thuộc nhiều vào coach `swap_goal`.
+
+#### Có mốc nào tốt hơn Lv.15 không?
+- **Giữ Lv.15 là lựa chọn tốt nhất.**
+  - **Lv.13 (~46p)** quá sát Lv.12 (~38p, vừa mở Bậc Thầy được 2–3 ca) và tạo mốc lẻ ngoài `MILESTONES` ([barista-xp.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L61)).
+  - **Lv.14 (~54p)** chỉ sớm hơn Lv.15 khoảng 2–3 ca (~6–8 phút) nhưng phá cấu trúc mốc tròn `12 → 15 → 20 → 25 → 30` và để mốc Lv.15 rỗng (chỉ còn hiệu ứng rót). Gộp vào Lv.15 biến mốc trang trí thành mốc cơ chế đúng lúc nhịp mua Bậc Thầy bắt đầu chững lại.
+
+---
+
+### 3. Đánh giá `sv-warn` và `sv-nudge`
+
+**Nhận định:**
+- **Đồng ý với `sv-warn` (và đổi `__bp_test__` → `poki_ignore_bp_test`), nhưng cần đổi cách đặt UI.** Người chơi chơi liên tục không quay lại màn đầu sẽ không bao giờ thấy `startSaveSummary` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7744-L7750)), nên báo lỗi lưu trong báo cáo ngày là cần thiết — không bị thừa với `startSaveSummary`.
+- **KHÔNG đồng ý với `sv-nudge` theo thiết kế hiện tại:**
+  1. **Bắn nhầm 100% người chơi đã đăng nhập Poki:** Trong bản build Poki ([build-poki.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/scripts/build-poki.cjs#L26-L32)), `hasCrazyCloud()` bị ép `return false` nên `storageMode` **luôn là `'local'`** kể cả khi người chơi đã đăng nhập Poki Accounts và đang có cloud sync tự động. Hiện gợi ý "lấy mã sao lưu" cho chế độ `local` ở Ngày 7 dễ gây hoang mang rằng Poki không lưu tiến độ.
+  2. **Rủi ro tràn bố cục báo cáo ngày trên 320×568:**
+     - `#dayModal .day-body` ([index.html](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L513-L534), [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3542-L3555)) vốn đã chứa: `#daySummary` + `#dayComeback` + `#dayDetails` + `#btnDayNextGoal` + `#dayUnlockNews` + tối đa 2 thẻ `.friend-moment` ([style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3679-L3687)) + `#dayJourney` (từ Lv.15).
+     - Ngay tại Ngày 7, `#dayUnlockNews` đã có tin Ngày 8 (`Quảng bá, Món Mix`), `#dayComeback` có quà/lời hẹn ngày mai, và rất hay trùng thẻ `.friend-moment` (3 ❤️ / 10 ❤️). Nhét thêm 1 hàng cảnh báo + nút sẽ đẩy nội dung xuống dưới vùng cuộn trên khung 740–763px (320×568).
+     - Với `sv-warn` hiện ở **mọi báo cáo**, khi kết hợp `#dayJourney` (3 thẻ) từ Lv.15 trở đi, báo cáo ngày sẽ rất chật.
+  3. **Trùng & lệch quy ước với `CoachGuide`:**
+     - Đã có coach `backup` ([coach.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L66)). Nếu người chơi đã tự xuất mã BP3 trước Ngày 7 (tức `c_backup === true`), `sv-nudge` vẫn hiện là thừa.
+     - Dùng cờ `tutorials.c_backup_nudge` mà không khai báo trong `CoachGuide.MARKS` ([coach.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L8-L77)) thì `seenByDefault` không xử lý cho save cũ đã qua Ngày 7 (`migrateCoachFlags` ở [save-manager.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L35-L48) giữ nguyên nếu có, nhưng không sinh mặc định `true` cho save cũ Ngày 50).
+  4. **Lưu ý kỹ thuật khi bấm nút từ báo cáo ngày:** `openSettingsModal()` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7771)) không gọi `closeAllModals()`, nên nếu gọi trực tiếp từ `#dayModal` sẽ chồng 2 overlay (cần `closeAllModals()` trước; khi đóng Settings, `restoreUnderlyingModal()` ở [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8050-L8055) sẽ tự mở lại `#dayModal`).
+
+#### Cách tốt hơn
+- **`sv-warn` (chỉ khi `mode === 'memory' || localError || cloudError`):**
+  - Tái sử dụng **1 dòng compact** đặt ngay trên `#daySummary` (hoặc thay thế slot `#dayComeback` khi đang lỗi lưu vì giữ save quan trọng hơn quà ngày mai), dạng 1 dòng chữ + nút nhỏ `"Sao lưu"` mở Cài đặt (đóng `#dayModal` trước để không chồng modal) — tránh tăng thêm 1 khối riêng đè `.friend-moment` và `#dayJourney`.
+  - Bổ sung chấm cảnh báo `⚠️` nhỏ trên nút `⚙️` (`#btnSettings`, `#btnStartSettings`) chừng nào còn lỗi ghi.
+- **Thay `sv-nudge` bằng 1 trong 2 phương án ít làm phiền hơn:**
+  - Nếu vẫn giữ gợi ý Ngày 7: **chỉ hiện 1 lần** khi `day === 7` (không dùng `>= 7` để khỏi bật trên save legacy), **bỏ qua nếu `tutorials.c_backup === true`**, không hiện cùng báo cáo đang có `.friend-moment` hoặc `#dayComeback` đang hiện (nhường sang ngày kế tiếp để không phá 320×568), và viết câu trung lập (*"Muốn chơi trên máy khác? Tạo mã BP3 trong Cài đặt"*) thay vì ám chỉ game không tự lưu.
+  - Đổi tên cờ thành không đụng tiền tố `c_` của `MARKS` (hoặc đăng ký hẳn vào `MARKS` nếu muốn `seenByDefault` tự xử lý).
+
+---
+
+### 4. Điểm còn bỏ sót về mất save trên Poki (có bằng chứng trong code/tài liệu)
+
+1. **Nhiều khóa phụ trong `localStorage` vẫn KHÔNG có tiền tố `poki_ignore`:**
+   - Tài liệu [giai-doan-9-giua-game-va-save.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-9-giua-game-va-save.md#L64-L72) chỉ xử lý `__bp_test__`, nhưng [save-manager.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L445-L446) (`_pre_journal`, `_pre_v9`), [L535](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L535) (`_before_import`) và khóa cũ `boba_paws_barista_save_v1` ([L14](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L14)) đều không có tiền tố `poki_ignore`, nên vẫn bị Poki Accounts đồng bộ lên cloud và ăn vào hạn mức 1MB gzip.
+2. **Mất save "âm thầm" khi `localOk === true` (Safari ITP / ẩn danh / WebView / khách chưa đăng nhập Poki):**
+   - [save-manager.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L409-L414) chỉ thử ghi 1 byte `'1'` rồi xóa. Trong chế độ ẩn danh, in-app WebView, hoặc cross-origin iframe trên Safari (WebKit ITP xóa storage sau 7 ngày không tương tác trực tiếp với origin iframe), `localStorage.setItem` **vẫn thành công** → `mode === 'local'`, `localError === false` → cả `startSaveSummary` lẫn `sv-warn` đều **không hề cảnh báo**, người chơi vẫn mất sạch save khi đóng tab hoặc sau 7 ngày.
+   - Ngoài ra, kiểm tra 1 byte lúc `init()` cũng không bắt được trường hợp quota sắp đầy (chỉ phát sinh `localError = true` khi `save()` ghi gói ~9KB ở [save-manager.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L476), và giữa ca không có cảnh báo tức thì).
+3. **Tần suất ghi `localStorage` rất dày giữa ca chơi:**
+   - [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L54-L75) gọi `SaveManager.save()` (chạy `migrateAndSanitize` + `JSON.stringify` + FNV-1a + `localStorage.setItem`) ở gần như mọi thao tác nhỏ trong ca (rót xong, chạm đá, topping, giao ly — [L744](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L744), [L4057](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4057), [L4090](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4090), [L4201](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4201), [L4224](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4224), [L4761](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4761)). Trong khi tài liệu lo 1 lần ghi `__bp_test__` làm Poki thấy thay đổi, thực tế mỗi ca game ghi đè `localStorage` hàng chục lần liên tiếp.
+4. **Hành vi sao chép mã BP3 trong cross-origin iframe và trên di động:**
+   - [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8349-L8353) dùng `navigator.clipboard.writeText(code)`. Trong iframe Poki không cấp quyền `clipboard-write`, lệnh này thất bại và rơi về fallback `save.manual` bắt người chơi tự copy chuỗi Base64 dài hàng nghìn ký tự (~12KB ở cuối game) từ ô textarea nhỏ trên màn 320×568.
+5. **UI Cài đặt trên Poki luôn hiển thị sai ngữ cảnh cloud & không có bảo vệ ghi đè 2 tab:**
+   - [build-poki.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/scripts/build-poki.cjs#L26-L32) cắt sạch đường `cloud`, nên [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7788-L7789) luôn hiện `"Trình duyệt (LocalStorage)"` dù người chơi đã đăng nhập Poki Accounts.
+   - [save-manager.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L472-L476) ghi đè thẳng `STORAGE_KEY` không đối chiếu `updatedAt` hiện có trong `localStorage` (nếu người chơi mở 2 tab cùng lúc, tab cũ hơn vẫn ghi đè mất tiến độ tab mới).
+   - Điểm tích cực có bằng chứng trong code: thứ tự khởi động ở [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8588-L8589) đã chờ `GameSDK.init()` hoàn tất trước khi gọi `SaveManager.init()`, đúng với yêu cầu nạp save của Poki Accounts (chỉ lưu ý ở [sdk.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/sdk.js#L31-L34) nếu `PokiSDK.init()` ném lỗi thì `adBlocked = true` nhưng không tách biệt trạng thái lỗi init SDK với trạng thái chặn quảng cáo).
+
+
+---
+
+## Khảo sát lần 7 · Đoạn Lv.20 → Lv.25 (giai đoạn 10), 2027-01-01
+
+Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json -p "$(cat docs/agent/agy-lv20.txt)" < /dev/null`
+
+Nguyên văn câu trả lời của Gemini:
+
+Dưới đây là phản biện đối chiếu [giai-doan-10-lv20-25.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-10-lv20-25.md) trực tiếp với code hiện tại (không sửa file nào).
+
+---
+
+### 1. Số đo và kết luận có đúng với code không? Chỗ đọc sai / đọc thiếu
+
+Kết luận chính (**Lv.20 đang là mốc rỗng, Lv.25 dồn 2 thứ, khoảng Lv.15→25 dài 125 phút không có mốc Lv mở cơ chế mới**) là **đúng**, nhưng tài liệu có **4 chỗ đọc sai hoặc thiếu** so với code:
+
+1. **Điều kiện mở Dự án và mốc phút 98 bị sai lệch:**
+   - Tài liệu ghi Dự án tự mở ở **phút 98** khi mua hết Cửa hàng + bậc thầy ([giai-doan-10-lv20-25.md:17](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-10-lv20-25.md#L17)).
+   - **Đọc thiếu nhánh mở thứ 3:** [projects.js:145-154](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L145-L154) mở Dự án theo **3 điều kiện OR**: `Lv >= 30`, **HOẶC** `allShopDay && masterShopDay` ([journal.js:121-133](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal.js#L121-L133)), **HOẶC** sở hữu hết **24 món Studio bán bằng Xu** (không cần xong bậc thầy).
+   - **Sai mốc thời gian (~phút 55–58, không phải phút 98):** Trong [journey-balance.cjs:56-61](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-balance.cjs#L56-L61), 24 món Studio Xu nằm cuối danh sách mua; đối chiếu [giai-doan-9-giua-game-va-save.md:26-27](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-9-giua-game-va-save.md#L26-L27), ở **Ngày 26 (phút 62, Lv.15)** chỉ còn 20 món phải mua → `allShopDay && masterShopDay` đã đạt **trước phút 62** (khoảng Lv.14–15). Phút 98 (Ngày 39, Lv.19) là lúc mua hết cả 24 món Studio Xu.
+   - Tuy mở sớm, nhưng tại Lv.15–25 người chơi chỉ xây được tối đa **4/12 bước** (`terrace` B1–B2, `photo_corner` B1–B2); 8 bước còn lại bị khóa theo Lv.32–42 hoặc số Tri kỷ ([projects.js:23-129](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L23-L129)).
+
+2. **Điều kiện chương Tri kỷ đọc thiếu cổng kép:**
+   - [tales.js:20, 29, 54-58, 75-78](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales.js#L20-L78): `levels = [1, 25, 32]` **không tự mở chương 2 khi lên Lv.25**. Để vào Ch.2 cần đồng thời: `hearts[id] >= 50` **VÀ** đã hoàn thành Ch.1 (`chapter === 1`, tốn tối thiểu 3 ca Sự nghiệp + đạt chỉ tiêu `good:8 / served:16 / excellent:8`). Tương tự, Ch.3 (Lv.32) cần xong Ch.2 (3 ca + 1 đơn pha riêng ≥2⭐ — [tales.js:97-113](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales.js#L97-L113)) và chọn khách mời đã gặp (`stars >= reqStars`, [tales.js:68-69](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales.js#L68-L69)).
+   - Ngoài ra, mô phỏng [journey-balance.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-balance.cjs) không tặng quà (`gift`, +2 ❤️/ngày/khách), không chơi Thử Thách hay Daily Quests nên mốc 50 ❤️ (phút 112) và mốc Lv ngoài đời thực có thể lệch đáng kể so với bảng.
+
+3. **Bảng tóm tắt thiếu chi tiết ở Lv.45 và tên món Sân Vườn:**
+   - [giai-doan-10-lv20-25.md:24](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-10-lv20-25.md#L24) chỉ ghi Lv.45 là "bước đầu Tốt nghiệp", thiếu **Ca chủ đề thứ 5 (`week` · Tuần lễ Barista)** ([workshop.js:44](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L44)) và danh hiệu **Huyền Thoại Boba 👑** ([barista-xp.js:13](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L13)).
+   - [giai-doan-10-lv20-25.md:54](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-10-lv20-25.md#L54) ghi "Sữa dâu" (chính xác trong [workshop.js:12](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L12) là `strawberry_boba` — Trà Sữa Dâu Trân Châu; còn có `iced_coffee` làm lựa chọn nhiễu).
+
+4. **Những gì thật sự mở ở Lv.20 và Lv.25 trong code hiện tại:**
+   - **Lv.20:** Chỉ mở danh hiệu `Nghệ Nhân Trà Sữa 🧋` ([barista-xp.js:11, 61](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L11-L61)) và ghi mốc telemetry `journey.metrics.first.lv20` ([journey.js:17](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L17)). **Không mở cơ chế/tab/nút nào.**
+   - **Lv.25:** Mở series `garden` ([workshop.js:8](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L8)), hiện tab `workshop` trong Sổ quán ([journal-view.js:124](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L124)), kích hoạt coach `workshop_tab` ([coach.js:70](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L70)), hiện nút `#dayWorkshop` cuối ngày ([game.js:6758-6765](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6758-L6765)), hiện mục tiêu `workshop` ở thanh Mục tiêu ([goals.js:358-364](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L358-L364)), mở cổng Lv cho Ch.2 Tri kỷ ([tales.js:20](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales.js#L20)), và ghi telemetry `lv25` ([journey.js:17](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L17)). Lưu ý `rank.milestone.25` hiện chưa hề nhắc Ch.2 Tri kỷ.
+
+---
+
+### 2. `lv-garden`: Mọi chỗ phải đổi & đánh giá rủi ro
+
+#### A. Danh sách đầy đủ file:dòng phải đổi
+
+> **Cảnh báo quan trọng:** Tài liệu nói *"Không đổi tên khóa chuỗi (`unlock.shift.25`, `goal.reward.25`)"* ([giai-doan-10-lv20-25.md:63](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-10-lv20-25.md#L63)). Nếu giữ nguyên tên khóa `.25` mà **không sửa** [goals.js:361](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L361) và [game.js:127](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L127), game sẽ **in thẳng raw key `unlock.shift.20` và `goal.reward.20` ra UI**!
+
+**Code:**
+- [js/workshop.js:1, 8](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L1-L8): đổi comment `Lv.25..45` → `Lv.20..45`; đổi `garden.level: 25` → `20`; nên export thêm `FIRST_LEVEL` (ví dụ `Math.min(...Object.values(series).map(s => s.level))`) làm nguồn duy nhất.
+- [js/goals.js:361](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L361): **bắt buộc đổi** `t('unlock.shift.' + next.series.level)` và `t('goal.reward.' + next.series.level)` → dùng trực tiếp `next.series.title` và `next.series.reward` (như [game.js:6764](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6764) đang làm).
+- [js/game.js:122-132](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L122-L132): **bắt buộc sửa dòng 127** đang gọi `t('unlock.shift.' + unlockedTheme.level)` → dùng `unlockedTheme.title`, hoặc tốt hơn là bỏ nhánh `unlockedTheme` để ưu tiên `milestone?.text` (xem mục rủi ro bên dưới).
+- [js/journal-view.js:124](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L124): đổi `lv >= 25` → `lv >= (window.BaristaWorkshop?.FIRST_LEVEL ?? 20)`.
+- [js/coach.js:70](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L70): đổi `lv: 25` → `lv: window.BaristaWorkshop?.FIRST_LEVEL ?? 20` (giữ fallback `?? 20` vì [save-test.cjs:510](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/save-test.cjs#L510) nạp `coach.js` độc lập không có `workshop.js`).
+- [index.html:835-856](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L835-L856): nâng `?v=barista*` cho các file JS đã sửa (`i18n.js`, `goals.js`, `workshop.js`, `coach.js`, `journal-view.js`, `game.js`).
+
+**i18n ([js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js) — cả `vi` và `en`):**
+- [js/i18n.js:920](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L920) & [js/i18n.js:2205](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2205) (`rank.milestone.20`): bổ sung Tiệc trà Sân Vườn (bắt buộc giữ tiền tố `Lv.20` vì [progression-test.cjs:94](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/progression-test.cjs#L94) assert `startsWith('Lv.' + m.level)`).
+- [js/i18n.js:921](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L921) & [js/i18n.js:2206](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2206) (`rank.milestone.25`): đổi sang Chương 2 Tri kỷ (giữ tiền tố `Lv.25`).
+- [js/i18n.js:1175](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1175) & [js/i18n.js:2460](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2460) (`ws.title`): **tài liệu quên nhắc** — đang ghi cứng `Lv.25–45`, phải sửa thành `Lv.20–45`.
+
+**Test:**
+- [docs/browser-test.cjs:977-979](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L977-L979): sửa mốc kiểm tra ẩn/hiện tab `workshop` từ `xpAt(25)` sang `xpAt(20) - 1` (ẩn) và `xpAt(20)` (hiện, vẫn ẩn `projects`).
+- [docs/browser-test.cjs:1611, 1642-1648](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1611-L1648): đổi `xpAt(25)` → `xpAt(20)` để kiểm tra coach `workshop_tab` ở đúng mốc mới (và cập nhật nhãn dòng 578 `Lv.25+` → `Lv.20+`).
+- Nên bổ sung test mới: (1) toast `awardBaristaXp` khi chạm Lv.20 & Lv.25 (giống [browser-test.cjs:2182](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L2182)), (2) `BaristaGoals.getNextGoal` trả nhãn hợp lệ không chứa `unlock.shift.20` / `goal.reward.20` ở Lv.20, (3) `assert.equal(W.series.garden.level, 20)` trong [docs/workshop-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/workshop-test.cjs), (4) thêm `20` vào danh sách ở [docs/progression-test.cjs:90](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/progression-test.cjs#L90), (5) test `c_workshop_tab` tại Lv.20/21 trong [docs/save-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/save-test.cjs).
+- [docs/journey-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-test.cjs): **không cần đổi**.
+
+#### B. Đánh giá các rủi ro cụ thể
+
+- **Save cũ:** An toàn. [workshop.js:76-94](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L76-L94) chỉ lưu mảng `done` và `show`, không lưu số level. Save `v2` hiện đang ở Lv.21–24 đã có `tutorials.c_workshop_tab: false` nên vẫn nhận được coach bình thường (chỉ save rất cũ chưa từng có field `c_workshop_tab` đang ở Lv.21–24 bị `seenByDefault` ở [coach.js:119](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L119) đánh `true`, nhưng tab và `#dayWorkshop` vẫn mở).
+- **Workshop metrics & thứ tự series:** Không có code nào giả định các series cách đều 5 Lv. `nextOpen` ([workshop.js:99-105](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L99-L105)) và `render` ([workshop.js:186-213](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L186-L213)) chỉ phụ thuộc thứ tự khai báo (`garden` vẫn là phần tử đầu tiên với Lv.20 < 30 < 35 < 40 < 45). Hai chỗ duy nhất "ngầm" giả định khóa trùng `level` là [goals.js:361](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L361) và [game.js:127](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L127).
+- **`goals.js` `stageFiveNow`:** Ngoài bug raw-key dòng 361, lưu ý `stageFiveNow` nằm ở ưu tiên `6.4` ([goals.js:211](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L211)), trên Thử Thách (`6.5`), Studio (`6.8`), Huy hiệu (`7`) và Tim (`25/50 ❤️`). Từ Lv.20, nếu người chơi bỏ dở Sân Vườn, thanh Mục tiêu sẽ ghim `workshop` thay vì các mục tiêu dưới (giống hành vi hiện có ở Lv.25, chỉ đến sớm hơn).
+- **Thông báo lên cấp (`unlock.theme` vs `milestone`):** Ở [game.js:122-132](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L122-L132), nhánh `unlockedTheme` thắng `milestone?.text`. Khi đưa Sân Vườn về Lv.20, toast lên Lv.20 sẽ chỉ báo mở Ca chủ đề và **nuốt mất danh hiệu Nghệ Nhân Trà Sữa** (hiện tượng tương tự đang xảy ra ở Lv.30 bị nuốt Tia rót Cầu Vồng và Lv.45 bị nuốt Huyền Thoại Boba). Vì mọi cấp mở Ca chủ đề (`20, 30, 35, 40, 45`) đều đã có mặt trong `MILESTONES`, nên ưu tiên `milestone?.text` trước (hoặc bỏ hẳn nhánh `unlockedTheme`) để hiển thị đủ nội dung mốc. Đồng thời, ở **Lv.25** toast sẽ rơi vào `rank.milestone.25` (Chương 2 Tri kỷ): câu chữ cần ghi rõ điều kiện *(khi có Tri kỷ / xong Ch.1)* để tránh người chơi chưa đủ 50 ❤️ tưởng game lỗi khi không thấy tab Truyện Tri kỷ ([journal-view.js:130](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L130)).
+- **`journey.js` metrics `lv25`:** **Phải giữ nguyên** cả `20` và `25` trong `levels` ([journey.js:17](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L17)) vì xóa `25` sẽ làm `journey.clean` xóa dữ liệu `metrics.first.lv25` của save cũ và làm fail [journey-test.cjs:130](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-test.cjs#L130).
+- **Món/bánh cho Sân Vườn ở Lv.20:** **Không có rủi ro khóa/softlock.**
+  - *Về kỹ thuật:* Ca chủ đề chạy qua `startPractice` với `privateOrder`, nên `getOwnedLiquidsList()` ([game.js:6599-6602](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6599-L6602)) tự cấp miễn phí đúng các vị của món, và `renderSnackTrayButtons()` ([game.js:766-795](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L766-L795)) đặt `tasting = true` cấp `∞` cả 3 loại bánh, không trừ kho (`isInventoryActive() === false`).
+  - *Về trải nghiệm:* Trong `PACE.v2` / `SALE` ([game.js:591, 601-603](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L591-L603)), Dâu mở Ngày 2, Đào Cam mở Ngày 4 (hoặc 12 ⭐), Bánh mở Ngày 7 — còn Lv.20 cần 10.046 XP (thường qua Ngày 25–44), nên người chơi đã quen mọi món và bánh từ rất sớm.
+
+---
+
+### 3. Có phương án tốt hơn cho đoạn Lv.15 → Lv.25 không?
+
+`lv-garden` là phương án **đúng hướng và rẻ nhất để làm trước**, nhưng xét thuần game design có 2 điểm hở ngay trong code:
+1. Sân Vườn chỉ dài **4 ly miễn phí (~2–3 phút)**, không cộng XP/xu, nên chỉ tạo được một nhịp ngắn tại Lv.20 rồi đẩy khoảng cách tới series 2 (`night`, Lv.30) giãn ra **10 cấp (~164 phút)**.
+2. Khi rút Sân Vườn khỏi Lv.25, **Lv.25 trở thành mốc rỗng với người chơi chưa có khách 50 ❤️ / chưa xong Ch.1** (vì Ch.2 bị khóa kép bởi [tales.js:54-58](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales.js#L54-L58) và tab `tales` còn ẩn ở [journal-view.js:130](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L130)).
+
+Hai phương án tốt hơn có cơ sở trực tiếp trong code (tùy mức độ muốn can thiệp):
+
+- **Phương án 1 (Khuyên dùng — mở rộng nhẹ từ `lv-garden`): `lv-garden` (Lv.20) + hạ ngưỡng mở Dự án từ Lv.30 xuống Lv.25** ([projects.js:147](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L147), [journal-view.js:127](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L127), [coach.js:71](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L71)):
+  - *Cơ sở trong code:* Người mua đều thực tế đã mở Dự án từ ~Lv.14–15 rồi (`allShopDay && masterShopDay`), còn 2 dự án đầu (`terrace` B1–2, `photo_corner` B1–2) vốn không hề yêu cầu Lv.30 (chỉ cần 5 ca, 20 ly 3⭐, 6 bưu thiếp, 3 Signature — [projects.js:23-69](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L23-L69)), trong khi `roastery`/`gallery` vẫn tự khóa ở Lv.32/35.
+  - *Lợi ích:* Lv.20 mở Sân Vườn; **Lv.25 chắc chắn mở thứ chơi được ngay cho cả người chơi chậm** (Dự án cho người chưa mở sớm + Ch.2 Tri kỷ cho người đã xong Ch.1), không dồn ở Lv.30 (Lv.30 hiện đang gánh 3 thứ: Tia rót Cầu Vồng + Ca Đêm + Dự án), và không phá gì của save cũ.
+
+- **Phương án 2 (Nếu muốn nhịp Ca chủ đề đều 5 Lv): Dời cả chuỗi 5C xuống 1 bậc (20 / 25 / 30 / 35 / 40) thay vì chỉ dời `garden`:**
+  - *Cơ sở trong code:* Ca Đêm (`night`) dùng món 3 tầng Rooftop (nhưng `workshop` mượn nguyên liệu miễn phí và Rooftop vốn mở từ ~Ngày 10–15, rất lâu trước Lv.25). Lv.45 hiện bị dồn 3 thứ (Huyền Thoại Boba + Tuần lễ Barista + bước đầu Tốt nghiệp `PREVIEW_LV=45`).
+  - *Đánh đổi:* Dải Lv.20→40 rất đều (mỗi 5 Lv 1 chủ đề, Lv.25 không bao giờ rỗng), nhưng phạm vi sửa lớn hơn và `week` (Lv.40) tách khỏi lễ Tốt nghiệp (Lv.45–50) nên không gọn bằng Phương án 1.
+
+
+---
+
+## Khảo sát lần 8 · Đoạn Lv.30 → Lv.35 (giai đoạn 11), 2027-01-01
+
+Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json -p "$(cat docs/agent/agy-lv30.txt)" < /dev/null`
+
+Nguyên văn câu trả lời của Gemini:
+
+### 1. Đối chiếu nhận định với code & các kênh báo mở khóa
+
+**Phần đúng:**
+- Lv.30 mở Ca Đêm ([workshop.js:17-18](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L17-L18)) + tia rót Cầu Vồng ([barista-xp.js:40](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L40)).
+- Lv.32 mở danh hiệu Bậc Thầy Pha Chế ([barista-xp.js:12](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L12)), chương 3 Tri kỷ ([tales.js:20](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales.js#L20), cần cổng kép: khách đạt 50 ❤️ và đã xong chương 2 ở [tales.js:29,52-56](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales.js#L29-L56)), bước 1 `roastery` ([projects.js:84](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L84)).
+- Lv.35 mở Ca Lab ([workshop.js:26-27](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L26-L27)) + bước 1 `gallery` ([projects.js:116](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L116)).
+- Câu [rank.milestone.32](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L923) và [rank.milestone.35](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L924) đúng là không nhắc Tri kỷ hay Dự án.
+
+**Các chỗ đọc sai / hiểu nhầm trong nhận định:**
+1. **"Lv.32 mở bước 3 `terrace`, Lv.35 mở bước 3 `photo_corner`" — đọc thiếu nhánh `||`:**
+   - [projects.js:39](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L39): `getLevel(p) >= 32 || soulmateCount(p) >= 1`
+   - [projects.js:68](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L68): `getLevel(p) >= 35 || soulmateCount(p) >= 3`
+   - Theo chính bảng mô phỏng của tech lead ([giai-doan-10-lv20-25.md:21-22](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-10-lv20-25.md#L21-L22)), người chơi đã có Tri kỷ đầu ở phút ~112 (~Lv.20) và đủ 6/6 Tri kỷ từ phút ~168 (~Lv.24). Do đó 2 bước này **đã mở từ rất lâu trước Lv.32/35**; mốc Lv chỉ là cổng dự phòng. Vì vậy đoạn Lv.30→35 **mỏng hơn nhận định** (không nên xem là "dày nhất").
+2. **"Lv.38/42 không có trong `MILESTONES` nên lên cấp không báo gì" — sai cơ chế:**
+   - [game.js:125-131](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L125-L131): khi `milestone` là `undefined`, `awardBaristaXp` **vẫn gọi `popFeedback(t('unlock.level', ...))`** = `"🎉 BARISTA Lv.38 · Bậc Thầy Pha Chế!"` ([i18n.js:435](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L435)). Tức là không im lặng, mà báo lặp lại danh hiệu cũ của Lv.32.
+   - Ngoài ra ở Lv.38: chỉ `roastery` bước 3 khóa cứng Lv.38 ([projects.js:96](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L96)); còn `gallery` bước 2 là `(p.journey?.stamps || 0) >= 4 || getLevel(p) >= 38` ([projects.js:122](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L122)) nên gần như ai chơi Hành trình cũng đã vượt 4 dấu từ Lv.20.
+
+**Ngoài thông báo lên cấp, game có báo nơi nào khác không?**
+- **Chương Tri kỷ mới — CÓ 2 chỗ:**
+  - Nút `#dayTale` ở Báo cáo ngày ([game.js:6745-6756](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6745-L6756)): hiện `"📚 Chuyện Tri kỷ →"` khi không đang theo truyện nào và có khách thỏa `tales.available()`.
+  - Thanh Mục tiêu HUD (`#goalText`) & nút `#btnDayNextGoal`: [goals.js:334-357](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L334-L357) ưu tiên `tale_start` đứng đầu trong `stageFiveNow()` (trước cả Ca chủ đề, Thử Thách, Studio). *(Lưu ý: `#goalText` bị ẩn khi đang ghim `#journeyPin` ở [game.js:1798-1804](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1798-L1804), nhưng `#btnDayNextGoal` vẫn hiện ở Báo cáo ngày.)*
+- **Bước Dự án mới có thể xây — RẤT YẾU (chỉ 1 chỗ gián tiếp và dễ bị che):**
+  - **Không có nút riêng ở Báo cáo ngày** ([index.html:534-536](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L534-L536), [game.js:5113-5115](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5113-L5115) chỉ có `#dayTale`, `#dayWorkshop`, `#dayGraduation`).
+  - **Không có chấm đỏ / badge** trên tab Dự án; coach `projects_tab` ([coach.js:71](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/coach.js#L71)) chỉ chạy 1 lần lúc mở tab lần đầu (Lv.25).
+  - Kênh duy nhất là `projectGoal(profile, true)` ở **cuối cùng** của `stageFiveNow()` ([goals.js:366-383](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L366-L383)), nên tại đúng Lv.32 (vướng `tale_start`) và Lv.35 (vướng Ca Lab `workshop`), gợi ý xây Dự án **bị che hoàn toàn** cho tới khi người chơi xử lý xong Tri kỷ và Ca chủ đề.
+
+---
+
+### 2. Rủi ro khi sửa mốc 32/35 & thêm 38/42 vào `MILESTONES` — và danh sách chỗ phải đổi
+
+**Nơi dùng `MILESTONES` / `nextMilestone*`:**
+- [barista-xp.js:61-71](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L61-L71): nguồn duy nhất.
+- [game.js:125-126](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L125-L126): toast lên cấp `popFeedback`.
+- [game.js:503](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L503): dòng phụ trong thẻ Barista XP (`questsModal`).
+- [goals.js:312-316](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L312-L316): mục tiêu `barista_lv` (tính `pct = info.level / next` và label `Barista Lv.X → ...`).
+- [progression-test.cjs:88-98](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/progression-test.cjs#L88-L98) & [browser-test.cjs:2495-2501](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L2495-L2501).
+
+**Rủi ro cần tránh:**
+1. **Ràng buộc test chuỗi cứng:** [progression-test.cjs:94](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/progression-test.cjs#L94) assert `nextMilestoneReward(lv).startsWith('Lv.' + m.level)`, và [i18n-test.cjs:14](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs#L14) đòi `vi` và `en` khớp 100% key. Quên tiền tố `Lv.38`/`Lv.42` hoặc thiếu bản EN sẽ fail ngay.
+2. **Tràn/cắt chữ ở UI hẹp:** `#goalText` dùng `white-space: nowrap; text-overflow: ellipsis` ([style.css:155-157](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L155-L157)) kèm tiền tố `"Barista Lv.30 → "`; còn `#feedbackFloat.long` chỉ sống **1,6 giây** ([style.css:3651](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3651)). Câu `32`/`35` nếu liệt kê dài (nhất là nhồi thêm `terrace`/`photo_corner` vốn đã mở sớm nhờ Tri kỷ) sẽ vừa bị cắt cụt đuôi ở 320px/390px vừa gây hiểu nhầm cho người đã xây xong.
+3. **`nextMilestoneReward` & `barista_lv` chuyển đích sang bước Dự án tùy chọn:** Từ Lv.35→37 thẻ XP và thanh `barista_lv` sẽ trỏ vào Lv.38 (bước 3 `roastery`) thay vì Ca Lễ hội Lv.40; từ Lv.40→41 trỏ vào Lv.42 (bước 3 `gallery`) thay vì Huyền Thoại Lv.45. Với người không mặn mà Dự án hoặc chưa xây bước 1–2, mốc hiển thị kém hấp dẫn hơn (và `pct = 35/38 = 92%`, `40/42 = 95%` trông gần đầy ngay lập tức — giống hiện tượng đang có ở `30/32`).
+4. **`journey.js` `levels` tách rời (`[UNLOCK_LEVEL,20,25,30,32,35,40,45,50]` ở [journey.js:17](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L17)):** **Không nên tự ý thêm 38/42 vào `journey.js`** nếu không thật sự cần telemetry, vì save cũ đang ở Lv.40+ sẽ bị `observe(..., existing=true)` ghi ngày hiện tại vào `lv38`, làm nhiễu số liệu và buộc sửa [journey-test.cjs:129](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-test.cjs#L129).
+
+**Mọi chỗ phải đổi nếu triển khai:**
+1. [js/barista-xp.js:61](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L61): chèn `38`, `42` vào `MILESTONES`.
+2. [js/i18n.js:923-926](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L923-L926) (VI) và [js/i18n.js:2208-2211](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2208-L2211) (EN): sửa ngắn `rank.milestone.32`, `.35`; thêm `rank.milestone.38`, `.42` (đều bắt đầu bằng `Lv.<n>`).
+3. [index.html:835,838](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L835-L838): nâng `?v=` cho `i18n.js` và `barista-xp.js`.
+4. [docs/progression-test.cjs:90](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/progression-test.cjs#L90): thêm `32, 38, 42` vào mảng assert mốc (và tùy chọn thêm test `awardBaristaXp(1)` trong [docs/browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs)).
+5. *(Chỉ khi muốn đo telemetry mới sửa)* [js/journey.js:17](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L17), [index.html:843](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L843), [docs/journey-test.cjs:129](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-test.cjs#L129).
+
+---
+
+### 3. Vấn đề thật sự đáng sửa ở đoạn Lv.30→35 mà nhận định bỏ sót (có bằng chứng trong code)
+
+1. **Thông báo lên cấp (`popFeedback`) bị nuốt / chôn dưới modal ở phần lớn nguồn XP lớn — sửa câu `rank.milestone.*` mà không sửa lỗi này thì người chơi vẫn không thấy:**
+   - **Bị chôn sau Báo cáo ngày:** trong `finishDay()`, `awardBaristaXp` chạy ở [game.js:5038](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5038) (nhiệm vụ ca), [game.js:5047](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5047) (sự kiện tuần +80 XP), [game.js:5073](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5073) (Hành trình +60 XP) — lúc đó `dayModal` chưa mở nên `popFeedback` ([game.js:3981](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3981)) không gắn `.above-modal` (`z-index: 20`, [style.css:3512](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3512)). Ngay cùng tick, [game.js:5195](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5195) mở `#dayModal` (`z-index: 100`, [style.css:1197](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L1197)), **che kín hoàn toàn toast lên cấp**.
+   - **Bị ghi đè ngay trong cùng frame:** 4 chỗ gọi `awardBaristaXp` rồi vài dòng sau gọi `popFeedback` khác lên cùng 1 phần tử `#feedbackFloat` (không có hàng đợi): `claimQuest` ([game.js:319→323](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L319-L323)), nhận nhiệm vụ hằng ngày ([game.js:429→433](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L429-L433)), tặng quà ([game.js:7604→7613](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7604-L7613)), điểm danh ([game.js:7671→7676](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7671-L7676)) — và trong `serveDrink` ([game.js:4704→4740](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4704-L4740)) nếu ly đó hoàn thành nhiệm vụ `earn_coins` thì `popFeedback(t('play.quest'))` ([game.js:307](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L307)) cũng ghi đè mất toast lên cấp.
+
+2. **Xu tích lũy vượt xa toàn bộ "bể tiêu xu" Dự án từ rất sớm (đo trực tiếp từ mô phỏng `journey-balance.cjs` + `projects.js`, 5 seed, trung vị):**
+   - Tổng giá 12 bước Dự án = **320.000 🪙** ([projects.js:1](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L1)).
+   - Số dư sau khi đã mua sạch Cửa hàng, Bậc thầy, 24 món Studio xu (xong trước Lv.20):
+     - Lv.25: **~68k 🪙** | Lv.30: **~153k 🪙** | Lv.32: **~197k 🪙** | Lv.35: **~269k 🪙** | **Lv.38: ~353k 🪙** (đã vượt tổng 320k của cả 4 Dự án khi mới đi nửa đường thời gian tới Lv.50) | Lv.50: **~865k 🪙** (thừa ~545k 🪙).
+   - Ở Lv.32 và Lv.35, người chơi mua ngay `roastery` bước 1–2 / `gallery` bước 1–2 không cần tích góp; Dự án ở đoạn này mất hẳn vai trò tạo mục tiêu kinh tế, chỉ còn chờ `STEP_WAIT` 2–3 ca ([projects.js:11](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L11)).
+
+3. **Các bước Dự án trung gian ở Lv.32–38 có điều kiện gameplay "rỗng" (auto-pass):**
+   - `roastery` bước 2 yêu cầu `served >= 100` ([projects.js:90](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L90)), nhưng tới Lv.32 người chơi đã phục vụ **~904 ly**.
+   - `gallery` bước 2 yêu cầu `stamps >= 4 || Lv.38` ([projects.js:122](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L122)), nhưng tới Lv.35 đã có **~37 dấu Hành trình**.
+   - Cộng với `terrace` bước 3 và `photo_corner` bước 3 đã qua nhờ Tri kỷ, các mốc Dự án không tạo ra việc làm mới mà chỉ là cổng thời gian `STEP_WAIT`.
+
+4. **Báo cáo ngày thiếu nút nhắc Dự án sẵn sàng xây:**
+   - Tri kỷ (`#dayTale`), Ca chủ đề (`#dayWorkshop`), Tốt nghiệp (`#dayGraduation`) đều có nút riêng cuối ngày ([index.html:534-536](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L534-L536)), còn Dự án không có; đồng thời bị xếp đáy trong `stageFiveNow()` ([goals.js:366](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L366)). Người chơi vừa hết 2–3 ca `STEP_WAIT` hoặc vừa chạm Lv.32/35/38/42 không hề được nhắc quay lại tab Dự án.
+
+5. **Ca chủ đề (Ca Đêm Lv.30, Ca Lab Lv.35) và Tri kỷ không cộng XP hay xu:**
+   - Cả hai chạy trong `gameMode === 'practice'` ([game.js:2739-2783,4572-4595](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4572-L4595)), bị `awardBaristaXp` chặn ở [game.js:111](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L111). Mỗi Ca chủ đề chỉ dài 4 ly (~2–3 phút), chơi xong không đóng góp gì vào chặng ~110 phút cày Lv.30→35 hay Lv.35→40; cảm giác bị tách khỏi vòng tiến độ chính. *(Thưởng một khoản XP cố định 1 lần khi xong mỗi series Ca chủ đề hoặc xong chương Tri kỷ — không lặp vô hạn — sẽ gắn trực tiếp nội dung phụ vào nhịp lên cấp.)*
+
+
+---
+
+## Khảo sát lần 9 · Đoạn Lv.35 → Lv.40 (giai đoạn 12), 2027-01-01
+
+Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json -p "$(cat docs/agent/agy-lv35.txt)" < /dev/null`
+
+Nguyên văn câu trả lời của Gemini:
+
+### 1. Kết luận của [giai-doan-12-lv35-40.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-12-lv35-40.md) có đúng với code không?
+
+Nhìn chung **đúng bản chất**, nhưng có **3 chỗ đọc chưa sát code / số liệu**:
+
+1. **Nhánh báo cáo ngày dùng `report.level`, không phải `unlock.level`** ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L110-L119), [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L436-L437)):
+   - Tài liệu ghi Lv.36–39 báo `"🎉 BARISTA Lv.N · Bậc Thầy Pha Chế"` (`unlock.level`). Câu đó chỉ chạy khi lên cấp **ngoài** `finishDay()` (và có dấu `!`).
+   - Lên cấp phổ biến nhất là trong `finishDay()` (`inReport = true`), lúc đó chạy `report.level`: `"🎉 Lên Lv.{n} · Bậc Thầy Pha Chế"` — vẫn lặp danh hiệu cũ nên kết luận không sai, nhưng khi sửa `lv-next` phải đụng cả 2 nhánh/khóa.
+2. **"Từ khoảng Lv.25, bước nào mở là mua được ngay" là chưa đúng với người chơi xây Dự án đều từ khi mở** ([projects.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L22-L130)):
+   - Đo lại bằng mô phỏng `journey-balance.cjs` (người chơi khá, 5 seed trung vị, mua hết Shop + Master + Studio ~68,8k rồi mua Dự án ngay khi mở):
+     - Đến **Lv.25**, tổng xu dư nếu chưa xây Dự án mới chỉ **~66,3k**, trong khi 6 bước đầu của Sân thượng + Góc chụp ảnh (mở dần từ Lv.19–24 nhờ mua hết Shop/Studio và 1–3 Tri kỷ) cần **160k**.
+     - Khi xây dần giá x1: ở Lv.25 mới xây được **3/12 bước** (còn 11,3k), Lv.30 xây **5/12** (31,5k — chưa đủ 40k cho bước 3), Lv.32 xây **7/12** (19k — chưa đủ 25k cho bước 2 Xưởng rang).
+     - Phải từ khoảng **Lv.33–35** trở đi (dư 52k ở Lv.35, 72k ở Lv.38, 175k ở Lv.42, 550k ở Lv.50) xu mới thực sự "bước nào mở là mua được ngay".
+3. **"Nút `📐 Dự án` thường hiện" bỏ sót trường hợp bị ẩn trên màn nhỏ** ([index.html](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L535-L540), [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3549-L3551)):
+   - `#dayProject` đứng **cuối** trong `.day-links` (sau `#dayGraduation`, `#dayTale`, `#dayWorkshop`). Trên màn `≤360px` hoặc `≤600px`, CSS ẩn từ nút thứ 3 trở đi (`:nth-child(n+3 of :not([hidden]))`). Ở Lv.38, nếu còn Tri kỷ và Ca Bàn thử vị Lv.35 chưa xong thì `#dayProject` bị `display:none` dù đủ xu & hết chờ.
+   - Ngoài ra, ở Lv.38 bước 3 Xưởng rang (`projects.js:100`) chỉ vào `readySteps()` nếu người chơi **đã xây bước 2 từ ≥3 ca trước**.
+
+---
+
+### 2. Phản biện `lv-next`
+
+**Đồng ý làm**, vì giải quyết đúng cảm giác "lên cấp vô nghĩa" ở mọi khoảng đệm (không riêng 36–39), chi phí code nhỏ. Nhưng **không nên gộp câu nguyên văn từ `rank.milestone.*` + nối thêm câu Dự án một cách cơ học**.
+
+**Chỗ phải đổi trong code:**
+- [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L110-L119) (`levelNotice`): thêm nhánh non-milestone dùng `baristaXp.nextMilestone(level)` (và dọn luôn biến `theme` ở L113–116 vì mọi cấp `workshop.series` đều đã nằm trong `MILESTONES` — `unlock.theme` đang là dead code).
+- [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L131-L147) (`applyBaristaXp`) và [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5071-L5144) (`finishDay`): muốn biết "lần lên cấp này làm có thêm bước Dự án xây được" phải snapshot `projects.readySteps(profile)` **trước/sau** khi cộng XP.
+  - **Cạm bẫy trong `finishDay()`**: 4 chỗ cộng XP ([L5084](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5084), [L5093](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5093), [L5116](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5116), [L5120](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5120)) xen kẽ với `journal.closeDay` (tăng `days` -> giảm `waitLeft`), `addCoins` (L5098), và `journey.settle` (tăng `stamps`). Nếu so `readySteps` tại L5084 thì chưa có xu/ngày mới; nếu so đầu–cuối `finishDay()` thì lẫn cả mở do hết chờ/đủ xu. Ngoài ra, **nếu làm `lv-sink` x2/x3 thì đến Lv.38 người chơi thường chưa đủ xu/chưa xây bước 2**, nên `readySteps` sẽ **không tăng** và thông báo `"📐 Dự án có bước mới"` gần như không bao giờ bật — 2 task tự triệt tiêu nhau.
+  - Trong báo cáo ngày đã có sẵn nút `#dayProject`, nên chỉ cần ghi `"📐 Dự án có bước mới"` ở thông báo nổi, hoặc tách khỏi điều kiện "đủ xu" (chỉ kiểm tra có bước nào mới **đạt điều kiện `step.check`** nhờ lên cấp: Lv.38, Lv.42).
+- [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L436-L438) & [L1724-L1726](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1724-L1726): thêm khóa cho câu mốc kế (lưu ý tiếng Anh cần xử lý số ít/nhiều `1 level` vs `2 levels`, hoặc dùng câu trung tính như `Lv.{n} · {left} to Lv.{next} · {goal}` để khỏi chia số nhiều).
+- [docs/browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L230-L275): kiểm tra `testLevelNotice()` (hiện assert Lv.15/16/32 là mốc nên không vỡ; [L645](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L645) gọi `levelNotice(48, 49)` trực tiếp để tự so sánh nên phải giữ chữ ký tương thích hoặc cập nhật test).
+
+**Các rủi ro cụ thể cần chặn:**
+1. **Độ dài chữ ở toast 1,6s & `#dayLevelNotice` trên 320px**:
+   - Toast `.feedback-float.long` chỉ hiện **1,6s**, `max-width: 82%`, `13px` ([style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3510-L3525), [L3660](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3660)). Ở `320px` (scale `0.744` từ `DESIGN_W=430`), mỗi dòng chỉ vừa ~32–36 ký tự.
+   - Đo thực tế từ [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L919-L932) & [L2207-L2220](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2207-L2220):
+     - Lv.24 ghép `rank.milestone.25` dài **87 ký tự (VI) / 95 ký tự (EN)** — cộng thêm `" · 📐 Dự án có bước mới"` thành **110 / 117 ký tự** (3–4 dòng)! Người chơi **không thể đọc kịp trong 1,6s**, và trên 320×568 `#dayLevelNotice` 3–4 dòng sẽ đẩy `.day-body` tràn chiều cao (`scrollHeight > clientHeight`), làm vỡ check fit ở `browser-test.cjs`!
+     - Lv.19 cũng 84ch (VI) / 77ch (EN); Lv.31 là 83ch (VI) / 79ch (EN).
+   - **Cách sửa**: dùng nhãn **ngắn** cho mốc kế (hoặc rút gọn tối đa ~45–55 ký tự, không bê nguyên `rank.milestone.25` dài dòng kèm ngoặc `(khi đã xong chương 1)` vào dòng đếm ngược).
+2. **Câu khi đã Lv.50**:
+   - `baristaXp.nextMilestone(50)` trả về `null` ([barista-xp.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L64-L66)). Trong gameplay bình thường `afterInfo.level > before` không đúng ở 50→50, và 49→50 vào nhánh `milestone` (vì 50 nằm trong `MILESTONES`), nhưng `levelNotice` **bắt buộc phải null-guard `const next = baristaXp.nextMilestone(level)`** (fallback về danh hiệu hoặc `rank.milestone.max`) để không crash nếu gọi trực tiếp.
+3. **Khi mốc kế là Tốt nghiệp 45–50**:
+   - `MILESTONES` có sẵn `[45, 46, 47, 48, 50]` ([barista-xp.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L61)), nên trong 45–50 chỉ có duy nhất **Lv.49** là cấp không phải mốc (`nextMilestone(49)` = Lv.50, `diff = 1`, câu `Lễ Tốt Nghiệp & Cúp Huyền Thoại 🏆` khớp với `READY_LV = 49` ở [graduation.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/graduation.js#L8)).
+   - Ở **Lv.41–44**, `nextMilestone` là Lv.45 (`"Lv.45: Huyền Thoại Boba 👑 · Tuần lễ Barista"` — chú ý dấu `:` ở VI khác `·` ở EN, và chưa nhắc tới chuỗi Tốt nghiệp bắt đầu từ Lv.45).
+
+---
+
+### 3. Phản biện `lv-sink` (nhân 3 giá bước Dự án)
+
+**Khuyến nghị: KHÔNG nên nhân 3 (960k 🪙).** Nếu muốn chỉnh giá nhẹ thì tối đa **~x1,8–x2** (hoặc tăng dần theo tầng sau, không nhân đều x3), nhưng **tốt hơn là không đụng giá bước Dự án cũ mà giữ nguyên hoặc làm cách khác** — lý do có số đo trực tiếp:
+
+#### A. Số đo mô phỏng (5 seed trung vị, trên code hiện tại)
+
+| Kịch bản | Xong 12/12 Dự án | Tiến độ Dự án ở Lv.35 / Lv.38 / Lv.42 / Lv.50 | Xu còn ở Lv.50 |
+|---|---:|---|---:|
+| **Khá** (65% 3★, 10% walkout, có Hành trình) · **x1 (320k)** | **Lv.42** · Ngày 198 · **544 phút** | 9 / 11 / 12 / 12 | 550,5k |
+| **Khá · x2 (640k)** | **Lv.45** · Ngày 236 · **648 phút** | 6 / 8 / 10 / 12 | 230,5k |
+| **Khá · x3 (960k)** | **Lv.50** · Ngày 311 · **854 phút** *(sau Lv.50 20 ca / +54 phút!)* | 5 / 6 / 8 / **11** | 30,5k (thiếu ~90k) |
+| **Khá + Influencer mỗi ngày + tặng hết quà · x3** | **Lv.50** · Ngày 261 · **740 phút** *(sau Lv.50 2 ca)* | 5 / 7 / 8 / **11** | 113,4k (thiếu ~7k) |
+| **Chậm** (35% 3★, 20% walkout, không Hành trình) · **x1 (320k)** | **Lv.42** · Ngày 320 · **1.214 phút** | 9 / 11 / 12 / 12 | 801,7k |
+| **Chậm · x2 (640k)** | **Lv.42** · Ngày 323 · **1.224 phút** | 8 / 9 / 11 / 12 | 481,7k |
+| **Chậm · x3 (960k)** | **Lv.47** · Ngày 431 · **1.637 phút (~27 giờ)** | 6 / 7 / 9 / 12 | 161,7k |
+
+**Nhận xét quan trọng từ số đo:**
+1. **Với x3 (960k), người chơi khá vượt luôn ngưỡng thu nhập đến Lv.50 (~870k)**: họ tốt nghiệp Lv.50 ở phút **800** (Ngày 291) nhưng mới xây được **11/12 bước** và phải cày thêm **~20 ca (~54 phút) sau Lv.50** mới đủ mua bước cuối 120k.
+2. **Nghịch lý người chơi chậm**: do 2★ vẫn ăn 100% giá ly ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4741)) nhưng chỉ nhận 10 XP thay vì 18+4 XP, người chơi chậm kiếm **nhiều xu hơn tại cùng một Lv** (1,12M ở Lv.50) nhưng mất **gấp >2 lần thời gian thực**. Với x3, lãi ròng ~2,3k–3,5k/ca nghĩa là 1 bước **120k = 35–50 ca (~1,5–3 giờ chơi)** chỉ để đổi lấy 1 ngôi sao vàng + nền mờ trên khung SVG 44×34px trên tường ([projects.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L257-L266)). Tỷ lệ công sức/phần thưởng bị gãy nặng ở game Poki.
+3. **Ở Lv.25–32 vốn đang cân bằng ở x1**, nhân 3 ngay từ bước 1 (15k → 45k) bóp nghẹt đầu chuỗi: đến Lv.25 người chơi khá mới xây được đúng 1 bước (thay vì 3).
+
+#### B. Các chỗ tiêu xu khác cuối game — có đáng kể không?
+**Không.** Toàn bộ đồ mua 1 lần ngoài Dự án chỉ tốn **68.815 🪙** (mua xong hết ở ~Lv.19 / phút 103):
+- Nguyên liệu `735` + Thiết bị thường `4.210` + Bậc Thầy `22.200` + Trang trí `1.200` + Chi nhánh `2.330` + Ly `5.010` + R&D `480` + **Decor Studio (24 món xu)** `32.650` ([decor-studio.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/decor-studio.js#L23-L29); 12 món còn lại tốn 🎟️ Tem).
+- Chi tiêu lặp lại đến Lv.50:
+  - **Sửa máy** ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L160-L165)): ~36–45 🪙/ca → tổng **~10,9k** cả 291 ca (~1,2% tổng thu).
+  - **Tặng quà** (`GIFT_COST = 80`, [friendship.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/friendship.js#L4)): tối đa ~6,4k–9,6k cho cả 6 khách lên 50❤️, sau đó không cần tặng nữa.
+  - **Mời khách** (`INVITE_COST = 70`, [journal.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal.js#L4)): <1k cả game (xong khi đủ 6 bưu thiếp).
+  - **Quảng bá** (`MARKETING_PACKS`, [recipes.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L390-L416)): gói đắt nhất 170 🪙 (+3 khách, +2 VIP, +25% giá, +20% boa) thực chất **sinh lời ròng dương và tăng XP**, không phải sink!
+
+#### C. Ảnh hưởng save cũ, `projectGoal`, và tests vỡ nếu đổi giá
+- **Save cũ**: `projects.clean()` ([projects.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L158-L176)) chỉ lưu `stage`, không lưu giá cũ → không lỗi dữ liệu. Nhưng người chơi đang tích xu sắp đủ 25k/40k bỗng bị tăng lên 75k/120k (và mất nút nhắc sẵn sàng) sẽ có trải nghiệm tệ. Đồng thời [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1216) và [L2504](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L2504) (`proj.lockedInfo`) đang ghi cứng `15.000 / 25.000 / 40.000 🪙`, phải sửa đồng bộ.
+- **`projectGoal` trong [goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L294-L296), [L353-L379](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L353-L379)**:
+  - Trước Lv.50, `stageFiveNow()` chỉ gọi `projectGoal(profile, true)` (`buildableOnly = true`), nên khi thiếu xu Dự án **biến mất** khỏi thanh Next Goal (không hiện thanh gom xu).
+  - **Sau Lv.50** (L295), `projectGoal(profile, false)` chặn mốc `100% Complete`. Với x3, người chơi khá xong Lv.50 vẫn bị kẹt mục tiêu "thiếu ~90.000 🪙" và buộc cày thêm 20 ca sau tốt nghiệp.
+- **Test sẽ vỡ nếu đổi giá:**
+  - [docs/projects-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/projects-test.cjs#L20-L31) (hardcode `15000`/`25000`), [L59-L74](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/projects-test.cjs#L59-L74) (`totalSink === 320000`, số dư `85000`/`60000`/`20000`), [L116](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/projects-test.cjs#L116) (`COSTS = [15000, 25000, 40000]`), [L221](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/projects-test.cjs#L221) (`999999 - 15000`).
+  - [docs/browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L196-L225) (`profile.coins = 20000` không đủ xây bước 1 x3; `50000` ở L220 không đủ bước 2 x3 nên `#dayProject` ẩn), và [L734-L747](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L734-L747) (assert `profile.coins === 35000` sau khi trừ 15k từ 50k).
+
+#### D. Phương án tốt hơn có cơ sở trong code
+Đúng như chính [giai-doan-11-lv30-35.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-11-lv30-35.md#L38) đã ghi ("rất ít người chơi Poki đi tới đây, nên chờ số liệu"): **chưa nên vội nhân 3 giá**. Nếu vẫn muốn xử lý xu dư có cơ sở trong code:
+1. **Không đánh thuế bước 1–2 (Lv.25–32 vốn đang vừa túi tiền); chỉ tạo giá bậc thang dốc dần theo Dự án muộn** (hoặc giữ nguyên 4 Dự án hiện tại để khỏi phạt save cũ và không vỡ kỳ vọng), và **chỉ tăng tối đa về quanh tổng ~550k–640k (tương đương x2)** để người chơi khá xong 12/12 đúng khoảng **Lv.44–45** (trước khi bước vào Lễ Tốt nghiệp), tuyệt đối không đẩy qua Lv.50.
+2. **Tốt hơn việc tăng giá: thêm tùy chọn tiêu xu tự nguyện gắn với cơ chế có sẵn**, ví dụ:
+   - Mở thêm **bảng màu Dự án / hoặc quy đổi xu sang bảng màu** (hiện `selectOrBuyTint` ở [projects.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L216-L231) chỉ nhận 🎟️ Tem; giữ nguyên giá gốc 320k cho 12 bước nhưng cho mở thêm màu/khung cao cấp bằng xu).
+   - Hoặc **bỏ qua `STEP_WAIT` (2–3 ca)** / đầu tư sự kiện cuối game bằng xu (tự nguyện, không khóa tiến độ người chơi chậm và không làm khó save cũ).
+
+---
+
+### 4. Điểm đáng sửa khác ở Lv.35→40 có bằng chứng trong code mà tài liệu bỏ sót
+
+1. **Nút `#dayProject` bị CSS ẩn mất trên màn hình nhỏ (`≤360px` / `≤600px`) đúng giai đoạn Lv.35–40** ([index.html](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L535-L540), [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3549-L3551)):
+   - Khi người chơi chưa xong Tri kỷ (`#dayTale`) và Ca chủ đề (`#dayWorkshop`), nút `#dayProject` luôn là nút bị cắt đầu tiên. Trên Poki mobile/iframe nhỏ, tính năng nhắc Dự án vừa làm ở giai đoạn 11 có thể vô hình đúng lúc Lv.35/38/42.
+2. **Điều kiện bước 2 Phòng tranh (`stamps >= 4 || Lv.38`, [projects.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L121)) cũng bị "tụt nhịp" giống `served >= 100` của Xưởng rang ([projects.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L94))**:
+   - Từ Lv.15 đến Lv.35 người chơi đã kiếm dư 4 dấu Hành trình từ lâu, nên bước 1→2 Phòng tranh xong trong đúng 2 ca ngay tại Lv.35, để lại khoảng trống 7 cấp (Lv.35→42, ~180 phút) chỉ chờ khóa Lv. Điều kiện này nên là mốc thực tế ở tầm Lv.36–39 (ví dụ số dấu cao hơn hoặc điều kiện hành động mới) thay vì `>= 4`.
+3. **Lỗi che thông báo Tốt nghiệp Lv.50 trong `finishDay()`** ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L136-L139), [L104-L108](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L104-L108), [L2664](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2664)):
+   - Khi đã sửa `applyBaristaXp` cho `lv-next`, lưu ý nhánh `graduation.sync(...)` trả sớm tại L138: nếu lên Lv.50 trong `finishDay()`, `applyBranchTheme()` gọi `celebrateGraduationIfDue()` → `popFeedback(t('play.graduate'))` **trước** khi `#dayModal` mở (bị modal che mất y hệt lỗi giai đoạn 11), đồng thời không ghi `dayLevels.level` nên `#dayLevelNotice` bị trống.
+4. **Dead code `unlock.theme` trong `levelNotice()`** ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L113-L116)):
+   - Mọi cấp mở `workshop.series` (`20, 30, 35, 40, 45`) đều thuộc `baristaXp.MILESTONES`, nên `milestone` luôn thắng trước; có thể dọn gọn khi triển khai `lv-next`.
+5. **Độ nhất quán copy mốc Lv.45 (`:` vs `·`)** ([i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L928)):
+   - `rank.milestone.45` tiếng Việt dùng dấu hai chấm `"Lv.45: ..."` (và chưa nhắc bước đầu Tốt nghiệp), trong khi 20–40 và 46–50 đều dùng `" · "`. `levelNotice` đã regex `/^Lv\.\d+\s*[:·]\s*/` nên không lỗi, nhưng nên thống nhất format nếu dùng lại chuỗi này cho `lv-next`.
+
+
+---
+
+## Khảo sát lần 10 · Đoạn Lv.40 → Lv.45 (giai đoạn 13), 2027-01-01
+
+Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json -p "$(cat docs/agent/agy-lv40.txt)" < /dev/null`
+
+Nguyên văn câu trả lời của Gemini:
+
+Dưới đây là phản biện dựa trên code hiện tại và đo mô phỏng (5 seed, hồ sơ v2, đã tính +100 XP/chương Tri kỷ, +200 XP/series Ca chủ đề của GĐ11 và `lv-steps` của GĐ12):
+
+---
+
+### 1. Kiểm chứng kết luận & số đo thực tế ở Lv.40–44
+
+**Kết luận cốt lõi của [giai-doan-13-lv40-45.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-13-lv40-45.md) là đúng về trải nghiệm** (Lv.40–44 thiếu đích đến rõ ràng, hết nội dung theo mốc và hết chỗ tiêu xu sau Lv.42), nhưng có **3 chỗ đọc code / số liệu chưa chuẩn**:
+
+- **Chép nhầm chuỗi & đánh giá sai tần suất hiển thị của thanh mục tiêu** ([giai-doan-13-lv40-45.md:25](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-13-lv40-45.md#L25)):
+  - Code thực tế trong [goals.js:295-305](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L295-L305) gọi `nextMilestoneReward()` ([barista-xp.js:68-70](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L68-L70)) → in `rank.milestone.45` (`Barista Lv.4x → Lv.45: Huyền Thoại Boba 👑 · Tuần lễ Barista`, [i18n.js:1166](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1166)), không phải chuỗi `rank.next.45` (`Huyền Thoại & Tuần lễ Barista`).
+  - **Quan trọng hơn:** ở Lv.40–44 người chơi **hầu như không thấy dòng `barista_lv` này**, vì nhánh ưu tiên `levelGoal(profile, 45)` chỉ chạy từ Lv.45 ([goals.js:214](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L214)), còn nhánh `levelGoal(profile, 0)` bị đẩy xuống tận [goals.js:279](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L279) — đứng **sau** 30 Màn Thử Thách 90/90⭐ ([goals.js:218](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L218)), 36/36 Studio gồm 12 món Tem = 54 🎟️ ([goals.js:235](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L235)), toàn bộ Huy hiệu kể cả Đua 10 ly ([goals.js:251](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L251)) và 6 Tri kỷ ([goals.js:266](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L266)).
+- **Số phút trích từ GĐ10 (524 → 674p) là số trước khi có XP phụ của GĐ11.** Đo lại trên code hiện tại (tổng cần **13.954 XP** từ Lv.40→45: 2.623 / 2.706 / 2.790 / 2.875 / 2.960 XP):
+  - **Người chơi tích cực** (làm Hành trình + Tri kỷ + Ca chủ đề, chưa tính Thử Thách/Daily): **Lv.40 ở Ngày 170 (~463p) → Lv.45 ở Ngày 222 (~607p)** (52 ca, ~144p). Nếu có thêm +8% bộ Studio & 30 Thử Thách (+2.295 XP): **Ngày 153 (~412p) → Ngày 201 (~550p)** (48 ca, ~138p).
+- **Thực tế người chơi còn gì ở Lv.40–44 (đo trên cùng 5 seed):**
+  - **Tri kỷ & truyện:** 6/6 Tri kỷ xong từ **Ngày 65 (~168p, Lv.24–27)**; nếu làm liên tục, cả **18/18 chương xong ở Ngày 111–123 (~292–328p, Lv.34)** → tới Lv.40 đã hết sạch.
+  - **Dự án (12 bước):** bước 12/12 (Phòng tranh bước 3) xây xong **ngay tại Lv.42** (Ngày 171–189, ~467–516p), ví còn dư ~74k–136k 🪙. Sau Lv.42 hết việc tiêu xu. *(Ghi chú: người chơi không làm Ca Đêm ba tầng sẽ kẹt vĩnh viễn ở 10/12 bước vì [projects.js:94](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L94) bắt buộc xong `night`.)*
+  - **Ca chủ đề:** chỉ có Lễ hội bạn bè (4 ly, +200 XP ≈ 7,6% cấp 40→41) ở Lv.40 — xong trong vài phút.
+  - **Việc thực sự còn lại:** Hành trình (cày thêm ~17 dấu trong đoạn này, từ ~43–49 lên ~59–66 dấu ≈ 4 nhãn ly mới), 30 Màn Thử Thách (nếu chưa xong; 3⭐ hết cho 36 🎟️), cày thêm 18 🎟️ qua Điểm danh/Nhiệm vụ ngày/Đổi xu để đủ 54 🎟️ mua 12 món Tem Studio, và cày XP thuần.
+
+---
+
+### 2. Phản biện `lv-gradpeek`
+
+**Đồng ý mục tiêu, nhưng KHÔNG đủ nếu chỉ đặt trong tab Hành trình.**
+
+- **Vấn đề về chỗ đặt thẻ (tỷ lệ người chơi thật sự thấy):**
+  - Ở cuối ngày, người chơi chọn mục tiêu Hành trình trực tiếp ngay trên `#dayJourney` của Báo cáo ngày ([game.js:6926-6938](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6926-L6938), [journey-view.js:35-48](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey-view.js#L35-L48)) chứ không cần mở tab *Sổ quán → Hành trình* (chỉ mở mỗi ~12 ca khi muốn đổi nhãn ly).
+  - Trong khi đó ở Lv.40–44: nút `#dayGraduation` bị ẩn tới tận Lv.47 ([game.js:6842](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6842)), `goals.js:304` chỉ trỏ sang tab Hành trình từ Lv.45, và `rank.milestone.45` ([i18n.js:1166](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1166)) hoàn toàn không nhắc chữ "Tốt nghiệp".
+  - **Đề xuất:** Vẫn đặt thẻ peek trong tab Hành trình (giữ đúng "nhà" của 5E), **kèm** sửa `rank.milestone.45` (và `rank.next.45` nếu vừa chữ) nhắc thẳng tới chặng Tốt nghiệp (vd: `Lv.45: Huyền Thoại 👑 · Tuần lễ Barista & Tốt nghiệp`) để người chơi thấy trên `#baristaXpCard` ([game.js:480-488](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L480-L488)), thông báo lên cấp và thanh mục tiêu. Không nên thêm nút mới vào `.day-links` ở Lv.40–44 để khỏi tranh 2 slot trên màn 320px.
+- **Rủi ro kỹ thuật trong code:**
+  1. **Side effect của `sync()`:** [graduation.js:113](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/graduation.js#L113) gọi `sync(p)` ngay sau `if (lv < PREVIEW_LV) return '';` (khi `p.graduation` thiếu, `sync` sẽ gán `p.graduation = clean()`). Nhánh peek Lv.40–44 **bắt buộc return trước `sync(p)`**, không đọc `p.graduation`, không render bất kỳ nút `data-grad-*` nào.
+  2. **Bố cục 320×568:** Thẻ được ghép trên cùng tab Hành trình ở **2 chỗ** ([journal-view.js:191](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L191) và `journeyTabHtml` ở [game.js:6941](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6941) — sửa trong `graduation.render()` là phủ cả hai). Với `.grad-card` + 5 chip `.grad-steps` ([style.css:3191-3226](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3191-L3226)), ở 320px 5 chip sẽ xuống 2–3 dòng (~105–125px), đẩy bảng chọn mục tiêu `tripView.choices()` xuống dưới. Cần giữ bản peek thật gọn (1 dòng tiêu đề, 5 chip nhỏ không `.done`, 1 dòng `<small>`).
+  3. **Test sẽ gãy:** [graduation-test.cjs:33](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/graduation-test.cjs#L33) đang assert cứng `assert.equal(G.render(p, D.RECIPES), '');` ở **Lv.44**. Phải hạ mốc ẩn trong test xuống Lv.39 và bổ sung assert ở Lv.40–44 (không có `data-grad-*`, không `.done`, không mutate `p.graduation`). [browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L3382-L3397) không kiểm tra Lv.40–44 nên không vỡ, nhưng nên thêm 1 lần `scan(el('journalModal'), ...)` ở Lv.40 trên 320×568 (vi/en).
+- **Câu chữ vi/en đề xuất** (lưu ý tách số ít/nhiều ở Lv.44 cho EN giống `grad.oneLeft`/`grad.levelsLeft` ở [graduation.js:176](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/graduation.js#L176)):
+  - **VI:**
+    - Tiêu đề: `🎓 Sắp mở: Chặng Tốt Nghiệp (Lv.45–50)`
+    - Mô tả: `Còn {n} cấp để bước vào chặng Tốt Nghiệp Lv.45–50.`
+  - **EN:**
+    - Tiêu đề: `🎓 Coming up: Graduation (Lv.45–50)`
+    - Mô tả (`n === 1`): `1 level left until Graduation opens at Lv.45.`
+    - Mô tả (`n > 1`): `{n} levels left until Graduation opens at Lv.45.`
+
+---
+
+### 3. Phản biện `lv-gate`
+
+**Không đồng ý với cách nối `"· 📐 Dự án mới"` — không đáng so với toast 1,6 giây và có rủi ro vỡ layout/test.**
+
+- **Quá dài cho 1,6 giây và 2 dòng:**
+  - `levelNotice(41, 42)` hiện đã dài **51 ký tự (VI)** (`🎉 Lv.42 · Còn 3 cấp: Huyền Thoại & Tuần lễ Barista`) và **46 ký tự (EN)** (`🎉 Lv.42 · Boba Legend & Barista Week at Lv.45`).
+  - Nối thêm ` · 📐 Dự án mới` đẩy lên **66 ký tự (VI) / ~62 ký tự (EN)**. Trên `.feedback-float.long` (`max-width: 82%`, [style.css:3510](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3510)), chuỗi xuống 2–3 dòng trong khi `popFeedLong` ([style.css:3660-3666](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3660-L3666)) chỉ giữ opacity 1 đúng **~1,04 giây** (15%–80% của 1,6s) — người chơi đọc không kịp.
+  - Ở `#dayLevelNotice`, [browser-test.cjs:294](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L294) ràng buộc `scrollHeight <= 2 * lineHeight`; 66 ký tự trên 320px rất dễ vượt 2 dòng.
+- **Lợi ích thực tế rất nhỏ & dễ báo sai:**
+  - Phần lớn lần lên cấp xảy ra trong `finishDay()`, lúc đó Báo cáo ngày **đã hiện `#dayProject`** ([game.js:5171, 6835](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6835)). Ở Lv.42 người chơi tích cực đã xong Tri kỷ & Ca Lễ hội nên `#dayProject` là nút duy nhất, không bị cắt bởi quy tắc 2 nút màn nhỏ ([style.css:3550](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3550)).
+  - Nếu chỉ kiểm tra *"chưa xây bước đó"* mà không kiểm tra điều kiện xây thật (đã xong bước 2 + hết `STEP_WAIT = 3` ca + đủ xu), người chơi bấm vào sẽ thấy bước 3 vẫn khóa — phản tác dụng; đồng thời làm **đỏ ngay test Lv.38 ở [browser-test.cjs:289-293](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L289-L293)** (hồ sơ test chưa xây Dự án nào).
+- **Cách làm đơn giản nhất có cơ sở trong code (nếu vẫn quyết làm):**
+  - Không nối dài chuỗi. Trong `levelNotice(before, level, inReport)` ([game.js:110-125](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L110-L125)), kiểm tra bảng 2 mốc `{ 38: 'roastery', 42: 'gallery' }`: khi vượt qua mốc đó **và** `projects.canBuildNext(profile, projId).ok` (tái sử dụng hàm sẵn ở [projects.js:187](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L187)), **thay thế** vế `"Còn K cấp..."` bằng câu ngắn 1 vế:
+    - VI: `🎉 Lv.{n} · 📐 Mở bước cuối {name}` (~37 ký tự)
+    - EN: `🎉 Lv.{n} · 📐 Final step ready: {name}` (~38 ký tự)
+  - Vừa đọc kịp trong 1,6s, vừa luôn dưới 2 dòng trên 320px, vừa không làm đỏ `testLevelNotice` ở Lv.38 (vì `stage === 0` → `canBuildNext` trả về `false`), vừa đảm bảo 100% bấm vào là xây được thật.
+
+---
+
+### 4. Các điểm đáng sửa khác ở Lv.40→45 có bằng chứng trong code (tài liệu bỏ sót)
+
+1. **Nút `#dayGraduation` bị ẩn nhầm ở Lv.45 và Lv.46 ([game.js:6842](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6842)):**
+   - Code viết `btn.hidden = lv < graduation.DRINK_LV || profile.graduation.celebrated;` (`DRINK_LV = 47`), trái với thiết kế [giai-doan-5e.md:6](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-5e.md#L6) (`PREVIEW_LV = 45`). Khi người chơi cán mốc Lv.45 (mở thẻ Tốt nghiệp) và Lv.46 (mở Sổ Tổng Kết), Báo cáo ngày vẫn không hiện nút dẫn vào thẻ Tốt nghiệp cho tới tận Lv.47.
+2. **Thanh mục tiêu ở Lv.40–44 bị "kẹt" ở sưu tầm dài hạn & hiển thị % gây hiểu lầm ([goals.js:214-279, 302-304](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L214-L279)):**
+   - Studio cần **54 🎟️** cho 12 món Tem ([decor-studio.js:25-33](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/decor-studio.js#L25-L33)), trong khi 3⭐ cả 30 màn Thử Thách chỉ cho **36 🎟️** ([challenges.js:34-48](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/challenges.js#L34-L48)). Vì `goals.js:235` kiểm tra `ownedCount < 36` trước `levelGoal(profile, 0)`, người chơi chưa cày đủ 54 Tem sẽ thấy thanh mục tiêu kẹt ở Studio suốt Lv.40–44 (chỉ thoát được ở Lv.45 nhờ `goals.js:214`).
+   - Ngoài ra, `levelGoal` dùng `pctOf(info.level, next)` ([goals.js:302](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L302)): ở Lv.40→45 thanh nạp sẵn `40/45 = 89%` dù vừa mới bước vào đoạn cày ~140 phút.
+3. **Ca Lễ hội bạn bè (Lv.40) lặp y hệt cơ chế Sân Vườn (Lv.20) & khách đi cùng "chết đứng" ([workshop.js:30-37, 117-120, 164-180](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L30-L37); [game.js:3250-3258](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3250-L3258)):**
+   - Là nội dung duy nhất ở Lv.40 nhưng luật chọn đáp án và kiểm tra hoàn thành giống 100% `garden` Lv.20 (1 ly + 1 bánh).
+   - `updatePartnerGuest(expr = 'idle')` ([game.js:3250](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3250)) có tham số biểu cảm `expr` nhưng **chỉ từng được gọi không tham số** ở [game.js:2814](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2814) và [game.js:3351](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3351) — khi giao ly trong `practice` ([game.js:4608-4646](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4608-L4646)), cả khách chính lẫn khách đi cùng đều không đổi biểu cảm vui/buồn.
+   - `duo_bf` lặp lại cặp `fox` + `bear` (đã xuất hiện ở `duo_cb`, `duo_fb`) thay vì ghép một cặp mới chưa dùng.
+4. **Ca Tuần lễ Barista (Lv.45) copy nguyên đề Đêm ba tầng (Lv.30) và hụt phần thưởng ([workshop.js:18-21, 38-45, 187](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L38-L45); [game.js:2633-2639](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2633-L2639)):**
+   - Cả 4 vòng `grand_1..4` dùng **y hệt** 4 món, 4 thứ tự `seq` (`012/021/102/210`) và 4 tỷ lệ `ratio` của `night` Lv.30, chỉ thêm 1 bánh + nút chọn tốc độ 24s; câu gợi ý `ws.hint.grand_1..4` ([i18n.js:1264-1267](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1264-L1267)) đọc thẳng đáp án nên bước chọn mất tính đố; chế độ Tốc độ 24s không có thưởng/dấu hiệu ghi nhận thêm nào so với Thư giãn.
+   - Phần thưởng ghi là `"Bộ vật phẩm Tốt nghiệp"` (`goal.reward.45`), nhưng khác với `lab` (có trang công thức ký tên `labSheet`) và `festival` (có cờ dây `#festivalBunting` + ảnh nhóm `festivalPhoto`), hoàn thành `week` ở [workshop.js:187](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L187) không có kỷ vật hiển thị trong tab và trên quầy chỉ thêm **đúng 1 icon `🎓`** ([game.js:2637](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2637)).
+5. **Xưởng rang bước 2 thiếu nhánh dự phòng theo Lv ([projects.js:94](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L94)):**
+   - Khác với Phòng tranh bước 2 (`seriesComplete(p, 'lab') || getLevel(p) >= 38`, [projects.js:124](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L124)), Xưởng rang bước 2 chỉ kiểm tra `seriesComplete(p, 'night')`. Nếu người chơi bỏ qua Ca chủ đề, họ bị kẹt ở 10/12 bước Dự án suốt tới Lv.50 (cả bước 3 Lv.38 cũng không thể xây). Nếu Dự án được thiết kế độc lập với Ca chủ đề, nên cân nhắc thêm `|| getLevel(p) >= 38` (hoặc ghi rõ đây là yêu cầu cứng có chủ đích).
+
+
+---
+
+## Khảo sát lần 11 · Đoạn Lv.45 → Lv.50 và sau Lv.50 (giai đoạn 14), 2027-01-01
+
+Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json -p "$(cat docs/agent/agy-lv45.txt)" < /dev/null`
+
+Nguyên văn câu trả lời của Gemini:
+
+### 1. Phản biện nhận định ở [giai-doan-14-lv45-50.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-14-lv45-50.md)
+
+**a) Chỗ đọc thiếu / chưa khớp code:**
+- **XP & nhịp độ ([giai-doan-14-lv45-50.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-14-lv45-50.md#L18)):** Ghi *"3.000–3.300 XP/cấp, ~30 phút"* là hơi thấp ở cấp cuối. Theo `xpForLevel` ([barista-xp.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L16-L19)): Lv.45→46 = **3.046**, 46→47 = **3.133**, 47→48 = **3.220**, 48→49 = **3.308**, 49→50 = **3.397** (tổng **16.104 XP**). Đo 5 seed người chơi khá (85% 3⭐, +8% XP Studio, +200 XP Tuần lễ Barista, Hành trình bật liên tục): trung vị **49 ca (~113 phút, ~22–25 phút/cấp)**; nếu chơi thường (~75% 3⭐ như `journey-balance.cjs`) thì ~28–32 phút/cấp.
+- **Nhận định *"Lv.45 → 50 đã đủ nội dung"* ([giai-doan-14-lv45-50.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-14-lv45-50.md#L22)):** Sai về mặt trải nghiệm thực. Sau khi xong 4 ly Tuần lễ Barista ở Lv.45 (~3 phút, lặp đề Đêm ba tầng), đoạn **Lv.46→49 (~13.058 XP, ~40 ca)** không thêm bất kỳ gameplay nào: Lv.46 chỉ mở 3 dòng thống kê tĩnh (`grad-stats`), Lv.47/48 mỗi cấp mở 1 hàng nút chọn chip mất 5 giây bấm và **chưa có tác dụng gì trước Lv.50**, Lv.49 chỉ đổi 1 dòng `<small>` (`grad.oneLeft`).
+- **Nhận định thanh mục tiêu sau Lv.50 ([giai-doan-14-lv45-50.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-14-lv45-50.md#L26)):** Chưa đủ. Ở [goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L161-L303), trước khi rơi tới Dự án đang chờ hoặc "100% Hoàn thành", thanh mục tiêu còn bị chặn bởi **Điểm danh/NV ngày** (`#L161`), **30 Màn Thử Thách** (`#L219-L234`), **Studio Trang Trí 36 món** (`#L237-L250`), **Huy hiệu**, **Tri kỷ**.
+- **Nhận định *"xu dư không có chỗ tiêu"* ([giai-doan-14-lv45-50.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/giai-doan-14-lv45-50.md#L27)):** Code vẫn có 1 chỗ đổi xu là **Đổi Xu lấy Tem** ([daily-meta.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/daily-meta.js#L5), [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L470-L497)), nhưng trần cực nhỏ (**600 + 1.200 = 1.800 🪙/ngày thật**, tối đa 2 🎟️/ngày) — mất ~305 ngày thật mới tiêu hết 550k 🪙, trong khi toàn bộ game chỉ cần tối đa **78 🎟️** (54 Studio + 24 màu Dự án).
+
+**b) Các bước Lv.46/47/48 người chơi có được nhắc và thật sự thấy không?**
+**Rất dễ bị bỏ qua:**
+- **Thanh mục tiêu HUD bị ghim Hành trình che:** Khi người chơi bật thẻ Hành trình 5A (nguồn cày XP chính ở Lv.45–50), `updateJourneyPin()` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1824-L1833)) ẩn toàn bộ `.goal-copy` và `.goal-progress-wrap` (`copy.hidden = pinned`).
+- **Thanh mục tiêu nhảy mốc ngay khi vừa mở:** Vừa chạm Lv.47, `nextMilestone(47)` ([barista-xp.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/barista-xp.js#L61-L65)) lập tức trỏ sang *"Lv.48 · Chọn Khách Đồng Hành"*, không bao giờ nhắc *"bạn vừa mở Chọn Món Đại Diện, hãy vào chọn"*. Tương tự ở Lv.46 và Lv.48.
+- **Nút `#dayGraduation` không báo có việc mới:** Tuy hiện đều từ Lv.45–49 và đứng đầu `.day-links` nên không bị media query `@media (max-width:360px)` ([style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3549-L3551)) ẩn, nhưng nhãn luôn là câu chung chung `"🎓 Chuẩn bị Lễ Tốt Nghiệp (Lv.{lv}/50) →"` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6853-L6855)), không chỉ ra bước mới mở ở Lv.46/47/48.
+- **Toast lên cấp giữa ca không chỉ chỗ mở:** `"Lv.47 · Chọn Món Đại Diện Quán 🧋"` ([i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L931)) chỉ hiện 1,6 giây và không nói mở trong *Sổ quán → Hành trình*.
+
+**c) Lỗi bị che / ghi đè thông báo kiểu giai đoạn 11–12:**
+**CÓ — 3 lỗi rõ ràng trong code:**
+1. **Toast tốt nghiệp Lv.50 bị ghi đè mất vĩnh viễn (lỗi nặng nhất):** `applyBaristaXp` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L151-L160)) khi lên Lv.50 ngoài `finishDay()` đi vào nhánh `else if (graduated) applyBranchTheme()`, gọi `celebrateGraduationIfDue()` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L104-L108)). Hàm này dùng **`popFeedback(t('play.graduate'))`** thay vì `showLevelFeedback(...)`, nên `levelTimer` vẫn `null` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4010-L4025)):
+   - Lên Lv.50 lúc giao ly (`serveDrink`, [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4763) → `#L4896`): sau **825ms** (45+360+420ms), `popFeedback('+... 🪙')` ghi đè ngay giữa chừng.
+   - Lên Lv.50 lúc nhận NV ca (`claimQuest`, [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L348) → `#L352`), NV ngày ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L458) → `#L462`), tặng quà ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7683) → `#L7692`), điểm danh ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7750) → `#L7755`): `popFeedback` kế tiếp chạy đồng bộ **ghi đè trong 0ms**.
+   - Vì `markCelebrated(profile)` đã lưu `celebrated = true` ngay lập tức, người chơi **mất hẳn lời chúc tốt nghiệp**.
+2. **Báo cáo cuối ngày của chính ca lên Lv.50 không hề có nút Bằng Tốt Nghiệp nếu lên cấp giữa ca:** Trong mô phỏng, **3/5 seed** chạm Lv.50 giữa ca. Lúc `finishDay()` chạy: `dayLevels.level` rỗng nên `#dayLevelNotice` ẩn ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5157-L5158)); đồng thời `celebrated` đã là `true` nên `updateGraduationReport()` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6850)) ẩn luôn `#dayGraduation` (`btn.hidden = ... || profile.graduation.celebrated`). Nhãn `late.gradDone` gần như chỉ hiện khi may mắn lên Lv.50 đúng bằng XP cuối ngày.
+3. **Lên cấp (kể cả Lv.46–50) từ Thử Thách / Thử Thách Ngày bị modal kết quả đè lên:** `finishDailyChallenge` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2951) → `#L2976`) và `finishChallenge` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3032) → `#L3063`) gọi `awardBaristaXp` **trước** khi mở `#challengeResultModal`. Lúc `showFeedback` chạy ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4032)), chưa có modal nào mở nên `above-modal = false` (`z-index: 15`, [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L927)), ngay sau đó `#challengeResultModal` (`z-index: 100`, [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L1197)) đè kín.
+
+**d) Dùng mặc định (`iced_coffee`, `cat`) có gây hụt không?**
+**Có — hụt cả cảm xúc lẫn doanh thu:**
+- `graduation.clean()` ([graduation.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/graduation.js#L53-L54)) gán sẵn `sigDrinkId = 'iced_coffee'` và `partnerId = 'cat'`, **không có cờ `picked`**. Nếu người chơi không vào chọn ở Lv.47–48, game vẫn tốt nghiệp êm ru với **Cà Phê Đá** treo lên bảng hiệu Lv.50 và Mèo Mochi làm khách đồng hành — trong khi ở giao diện picker, cả hai nút lại đã tô vàng `aria-pressed="true"` như thể người chơi tự chọn rồi.
+- **Lỗ doanh thu thực tế mỗi ca sau Lv.50:** `iced_coffee` có `basePrice = 22` (rẻ nhất game; trung bình món thường = 36, Signature = 69, Bạn thân = 86, 3 tầng = 84). Khi `buildDayQueue` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2572-L2574)) thay một slot thường bằng đơn `basic: true` (không bánh kèm, không biến tấu) gọi `iced_coffee` ở Rooftop Hạng S full máy: giá ly là **125 🪙** (+11 🪙 thưởng 5E = **136 🪙**) so với trung bình một đơn thường không-VIP là **203 🪙** → **mất ~67 🪙/ca** (còn chọn món 3 tầng thì được 246 + 11 = 257 🪙).
+
+---
+
+### 2. Sau Lv.50: còn gì để làm, thanh mục tiêu, xu dư và đề xuất
+
+**a) Người chơi còn gì để làm & lý do quay lại (theo code):**
+- **Sưu tập còn lại:** 30 màn Thử Thách 90⭐ (36 🎟️ tổng), 12 món Tem trong Studio (54 🎟️) + 8 bảng màu Dự án (24 🎟️) = **78 🎟️** cần gom dần qua Điểm danh 7 ngày (7 🎟️/chu kỳ), 3 NV ngày thật, Thử Thách Ngày (1 🎟️/ngày) và Đổi Xu (2 🎟️/ngày).
+- **Vòng lặp vô hạn:**
+  - **Hành trình 5A** ([journey.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey.js#L89-L105), [journey-view.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey-view.js#L8-L11)): đóng dấu mở nhãn ly `#n` vô hạn (60 mẫu cố định rồi tự sinh màu HSL) — nhưng phần thưởng **+60 XP đã vô dụng ở Lv.50**.
+  - **Đua Điểm (Endless)** phá kỷ lục `bestEndless`.
+  - **Khách Đồng Hành ghé mỗi ca** + đếm `graduation.postShifts` ([graduation.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/graduation.js#L84-L90), [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2564-L2585)).
+  - **Sự kiện tuần** ([journal.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal.js#L186-L195)): xoay vòng 4 mục tiêu mỗi 7 ca (+40 🪙, +80 XP — cả hai đều thừa).
+- **Thiếu lý do quay lại thật sự:** Khi đủ 78 🎟️ và 90⭐ Thử Thách, cả **Xu, Tem, và XP** đều cụt hoàn toàn (thậm chí bonus bộ 4/6 Studio `+8% XP` ở [decor-studio.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/decor-studio.js#L76) cũng chết). Nút *"🧪 Chơi lại Ca chủ đề"* trên Bằng Tốt Nghiệp cũng **không chơi lại được** (xem mục 3).
+
+**b) Thanh mục tiêu sau Lv.50 hiện gì ([goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js)):**
+Theo đúng thứ tự ưu tiên sau khi `levelGoal` trả `null` ở Lv.50:
+1. Quà điểm danh / NV ngày chờ nhận (`#L161`)
+2. Truyện Tri kỷ chưa mở / Ca chủ đề còn dở / Dự án xây được ngay (`stageFiveNow`, `#L209`)
+3. 30 Màn Thử Thách chưa đủ 90⭐ (`#L219`)
+4. Studio Trang Trí chưa đủ 36/36 món (`#L237`) — vẫn ghi *"4/6 cùng bộ +8% XP"* dù XP đã tối đa
+5. Huy hiệu chưa xong (`#L253`) → Tri kỷ (`#L270`) → Dự án đang kẹt điều kiện/chờ ca (`#L288`) → Truyện đang theo dõi (`#L292`)
+6. Khi xong 100%: `id: 'complete'` ([goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L296-L303)) hiện *"👑 Hạng S (...) • Kỷ lục Đua: N 🏆"* (nút cuối ngày ghi *"Phá kỷ lục Đua Điểm"*), **nhưng bấm vào lại mở tab Sổ quán → Thống kê** (`action: { type: 'journal', tab: 'stats' }`) vì `runGoalAction` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1806-L1817)) không có nhánh `endless`!
+
+**c) Xu dư dùng vào đâu:**
+Chỉ còn nhập kho/quảng bá/lương mèo/tặng quà (~vài trăm 🪙/ca, nhỏ hơn lãi ròng một ca nhiều lần) và Đổi Xu lấy Tem tối đa **1.800 🪙/ngày thật** (vốn tự dừng tác dụng sau khi đủ 78 🎟️).
+
+**d) Đề xuất tối đa 2 việc nhỏ, có cơ sở sẵn trong code, đáng làm nhất cho sau Lv.50:**
+1. **Biến nút *"🧪 Chơi lại Ca chủ đề"* thành chơi lại thật (không cần hệ thống mới):** Hiện nút `data-grad-replay="workshop"` ([graduation.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/graduation.js#L182)) đã có sẵn và `workshop.js` đã có sẵn 5 bộ đề + bộ đếm `speedSec` 24s ở `week`. Chỉ cần cho phép chọn chơi lại 1 ca bất kỳ (hoặc ca cuối / 4 ca) của chủ đề đã xong trong `workshop.js` (không cộng lại 200 XP) — đặc biệt giữ chế độ **Tốc độ 24s** ở Tuần lễ Barista làm bài luyện kỹ năng thực sự sau Lv.50.
+2. **Mở trần đổi Xu → Tem cho người đã Lv.50 (hoặc thêm nút đổi 10.000 🪙 → 1 🎟️ không giới hạn ngày khi `graduated`) + sửa `complete` goal trỏ thẳng sang Đua Điểm:** Người chơi Lv.50 thường còn kẹt 54 🎟️ Studio + 24 🎟️ màu Dự án (bị khóa theo ngày thật trong khi đang thừa ~550k 🪙). Cho phép người đã tốt nghiệp dùng xu dư đổi nốt Tem để hoàn thiện 100% Studio & màu Dự án ngay, rồi khi xong 100% thì thanh mục tiêu `complete` ([goals.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/goals.js#L302)) bấm vào mở thẳng Đua Điểm (thay vì tab Thống kê) để giữ đúng lời hứa *"Phá kỷ lục Đua Điểm"*.
+
+---
+
+### 3. Lỗi / điểm đáng sửa khác ở đoạn Lv.45→50 (có bằng chứng code)
+
+1. **Đổi Món Đại Diện sau Lv.50 không cập nhật Bảng hiệu trên quầy:** `graduationAction` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7069-L7074)) khi đổi `data-grad-drink` chỉ gọi `saveProfile(true)` và `renderJournal('journey')`, **quên gọi `applyBranchTheme()`** (khác với `data-grad-trophy` ở `#L7084`). Kết quả là `#gradSignboard .grad-board-drink` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2674-L2680)) vẫn treo tên món cũ cho tới khi tải lại game hoặc tắt/bật cúp.
+2. **Nút *"🧪 Chơi lại Ca chủ đề"* trên Bằng Tốt Nghiệp là nút rỗng với người đã xong 5C:** [graduation.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/graduation.js#L182) + [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1139) hứa *"Chơi lại Ca chủ đề"*, nhưng `workshop.current()` ([workshop.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L99-L102)) trả `null` khi `done.length === 4`, và `workshop.render()` ([workshop.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L193)) chỉ hiện nút *Gỡ/Trưng*, hoàn toàn không có nút chơi lại.
+3. **Lọt mã nội bộ `5A`, `5D` ra giao diện tiếng Việt của Bằng Tốt Nghiệp & Sổ Tổng Kết:** [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1128-L1129) ghi `"Dấu 5A"`, `"Dự án 5D"` và [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L1140) ghi `"🏗️ Mở Dự án 5D"` (trong khi bản tiếng Anh ở `#L2434-L2446` đã dịch sạch thành `"Journey stamps"`, `"Projects"`, `"Open projects"`).
+4. **Thay slot cho Khách Đồng Hành không hoàn lại `remainingSnacks`:** Ở [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2572-L2584), khi ghi đè `queue[pick.slot]` bằng đơn `basic: true` (không kèm bánh), code không hoàn `prev.snack` về `remainingSnacks` (khác với khối `hot` ngay dưới ở [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2601)). Nếu slot bị thay có bánh kèm, bánh đó bị hụt khỏi phân bổ ngày.
+5. **Lỗi nút `#dayGraduation` biến mất sau ca đầu tốt nghiệp dù người chơi chưa từng mở Bằng Tốt Nghiệp:** Vì `celebrated` được bật ngay khi hiện toast (thậm chí bị ghi đè mất như mục 1c), điều kiện `profile.graduation.celebrated` ở [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6850) khiến `#dayGraduation` bị ẩn ngay cả ở báo cáo của chính ca lên Lv.50. Nếu tách riêng "đã thấy toast" với "đã mở trang tốt nghiệp" (hoặc chỉ ẩn sau khi người chơi bấm vào), người chơi sẽ không bị lỡ Bằng Tốt Nghiệp.

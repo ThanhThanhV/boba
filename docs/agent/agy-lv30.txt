@@ -1,0 +1,10 @@
+Bạn là game designer phản biện. Dự án "Boba Paws Barista" (vanilla JS, phát hành Poki). Bối cảnh: giai đoạn 9–10 đã dời Hành trình xuống Lv.15, Ca chủ đề Sân Vườn xuống Lv.20, mốc Lv của Dự án xuống Lv.25 (xem docs/giai-doan-10-lv20-25.md). Giờ xét đoạn Lv.30 → Lv.35.
+
+Số đo của tech lead (mô phỏng người chơi khá, trung vị phút): Lv.30 ≈ 275, Lv.32 ≈ 315, Lv.35 ≈ 387, Lv.38 ?, Lv.40 ≈ 524, Lv.42 ?, Lv.45 ≈ 674. Nhận định: Lv.30 mở Ca Đêm + tia rót Cầu Vồng; Lv.32 mở danh hiệu + chương 3 Tri kỷ (tales.js levels=[1,25,32]) + bước 1 Dự án roastery (projects.js) + bước 3 terrace; Lv.35 mở Ca Lab + bước 1 gallery + bước 3 photo_corner. Kết luận dự kiến: đoạn Lv.30→35 KHÔNG thiếu nội dung (dày nhất), không cần dời mốc; lỗi thật là câu thông báo/mốc (rank.milestone.32, .35 trong js/i18n.js) không nhắc chương 3 Tri kỷ và các bước Dự án vừa mở, và các mốc Lv.38/Lv.42 (bước Dự án) không có trong barista-xp.js MILESTONES nên lên cấp không báo gì.
+
+Đọc: js/barista-xp.js, js/projects.js, js/tales.js, js/tales-view.js, js/workshop.js, js/graduation.js, js/goals.js, js/game.js (awardBaristaXp, chỗ hiển thị Dự án/bước mới), js/journal-view.js, js/i18n.js, docs/progression-test.cjs, docs/projects-test.cjs.
+
+KHÔNG sửa file nào. Trả lời tiếng Việt, ngắn gọn:
+1. Nhận định trên đúng với code không? Chỗ đọc sai (file:dòng)? Ngoài thông báo lên cấp, game có chỗ nào khác báo "bước Dự án mới có thể xây" / "chương Tri kỷ mới" không?
+2. Đề xuất sửa câu mốc 32/35 và thêm mốc 38/42 vào MILESTONES: rủi ro gì (MILESTONES dùng ở đâu, nextMilestoneReward, progression-test, journey metrics levels, thanh mục tiêu barista_lv)? Liệt kê mọi chỗ phải đổi.
+3. Có vấn đề nào thật sự đáng sửa ở đoạn Lv.30→35 mà nhận định bỏ sót không (chỉ nêu điểm có bằng chứng trong code)? Ví dụ xu tích lũy so với giá bước Dự án, Ca chủ đề không có thưởng XP/xu.

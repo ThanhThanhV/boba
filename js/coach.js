@@ -7,75 +7,75 @@ window.CoachGuide = (() => {
   // Marks with enabled: false are registered here for save migration and activated in later tasks.
   const MARKS = [
     // Restock & Forecast (active in hd-core)
-    { id: 'forecast', day: 4, scope: 'restock', target: '#btnForecast', priority: 100, textKey: 'coach.forecast',
+    { id: 'forecast', icon: '📊', day: 4, scope: 'restock', target: '#btnForecast', priority: 100, textKey: 'coach.forecast',
       when: (ctx) => !ctx || typeof ctx.targetDay !== 'number' || typeof ctx.forecastDay !== 'number' || ctx.targetDay >= ctx.forecastDay },
-    { id: 'quick_restock', day: 2, scope: 'restock', target: '#btnQuickRestock', priority: 95, textKey: 'coach.quick_restock',
+    { id: 'quick_restock', icon: '⚡', day: 2, scope: 'restock', target: '#btnQuickRestock', priority: 95, textKey: 'coach.quick_restock',
       when: (ctx, p) => !ctx || typeof ctx.targetDay !== 'number' || typeof ctx.forecastDay !== 'number'
         || ctx.targetDay < ctx.forecastDay || !(p && p.tutorials && p.tutorials.c_quick_restock) },
-    { id: 'budget_slider', day: 4, scope: 'forecast', target: '#stockBudget', priority: 100, textKey: 'coach.budget_slider' },
+    { id: 'budget_slider', icon: '💰', day: 4, scope: 'forecast', target: '#stockBudget', priority: 100, textKey: 'coach.budget_slider' },
 
     // Restock extras (activated in hd-coach-a)
-    { id: 'repair', scope: 'restock', target: '#restockMaintBox .shop-buy', priority: 90, textKey: 'coach.repair' },
-    { id: 'snacks', day: 7, scope: 'restock', target: '.restock-snacks-hdr', priority: 80, textKey: 'coach.snacks',
+    { id: 'repair', icon: '🔧', scope: 'restock', target: '#restockMaintBox .shop-buy', priority: 90, textKey: 'coach.repair' },
+    { id: 'snacks', icon: '🥐', day: 7, scope: 'restock', target: '.restock-snacks-hdr', priority: 80, textKey: 'coach.snacks',
       when: (ctx) => !ctx || typeof ctx.targetDay !== 'number' || typeof ctx.snacksDay !== 'number' || ctx.targetDay >= ctx.snacksDay },
-    { id: 'marketing', day: 8, scope: 'restock', target: '.marketing-grid .mkt-card:nth-child(2)', priority: 75, textKey: 'coach.marketing',
+    { id: 'marketing', icon: '📢', day: 8, scope: 'restock', target: '.marketing-grid .mkt-card:nth-child(2)', priority: 75, textKey: 'coach.marketing',
       when: (ctx) => !ctx || typeof ctx.targetDay !== 'number' || typeof ctx.marketingDay !== 'number' || ctx.targetDay >= ctx.marketingDay },
-    { id: 'restock_shop', day: 2, scope: 'restock', target: '#btnRestockOpenShop', priority: 60, textKey: 'coach.restock_shop' },
+    { id: 'restock_shop', icon: '🏪', day: 2, scope: 'restock', target: '#btnRestockOpenShop', priority: 60, textKey: 'coach.restock_shop' },
 
     // Day report, Shop, Quests, Start (activated in hd-coach-a)
-    { id: 'shop', day: 2, scope: ['day_report', 'hud'], target: { day_report: '#btnDayOpenShop', hud: '#btnShop' }, priority: 90, textKey: 'coach.shop' },
-    { id: 'shop_equipment', day: 2, scope: 'shop', target: '.shop-tab[data-shop-tab="equipment"]', priority: 80, textKey: 'coach.shop_equipment',
+    { id: 'shop', icon: '🏪', day: 2, scope: ['day_report', 'hud'], target: { day_report: '#btnDayOpenShop', hud: '#btnShop' }, priority: 90, textKey: 'coach.shop' },
+    { id: 'shop_equipment', icon: '⚙️', day: 3, scope: 'shop', target: '.shop-tab[data-shop-tab="equipment"]', priority: 80, textKey: 'coach.shop_equipment',
       when: (ctx) => !!ctx && ctx.tab === 'equipment' },
-    { id: 'shop_decor', day: 2, scope: 'shop', target: '.shop-tab[data-shop-tab="decors"]', priority: 75, textKey: 'coach.shop_decor',
+    { id: 'shop_decor', icon: '🎨', day: 4, scope: 'shop', target: '.shop-tab[data-shop-tab="decors"]', priority: 75, textKey: 'coach.shop_decor',
       when: (ctx) => !!ctx && ctx.tab === 'decors' },
-    { id: 'shop_branches', day: 2, scope: 'shop', target: '.shop-tab[data-shop-tab="branches"]', priority: 70, textKey: 'coach.shop_branches',
+    { id: 'shop_branches', icon: '🏠', day: 5, scope: 'shop', target: '.shop-tab[data-shop-tab="branches"]', priority: 70, textKey: 'coach.shop_branches',
       when: (ctx) => !!ctx && ctx.tab === 'branches' },
-    { id: 'helper', day: 10, scope: 'shop', target: '[data-equip-id="helper"]', priority: 95, textKey: 'coach.helper',
+    { id: 'helper', icon: '🐾', day: 10, scope: 'shop', target: '[data-equip-id="helper"]', priority: 95, textKey: 'coach.helper',
       when: (ctx) => !!ctx && ctx.tab === 'equipment' },
-    { id: 'skins', day: 12, scope: 'shop', target: '.shop-skins-hdr', priority: 90, textKey: 'coach.skins',
+    { id: 'skins', icon: '✨', day: 12, scope: 'shop', target: '.shop-skins-hdr', priority: 90, textKey: 'coach.skins',
       when: (ctx) => !!ctx && ctx.tab === 'decors' },
-    { id: 'studio', day: 14, scope: 'shop', target: '.studio-slot-tabs', priority: 95, textKey: 'coach.studio',
+    { id: 'studio', icon: '🏡', day: 14, scope: 'shop', target: '.studio-slot-tabs', priority: 95, textKey: 'coach.studio',
       when: (ctx) => !!ctx && ctx.tab === 'decors' },
-    { id: 'exchange', day: 14, scope: 'quests', target: '#btnExchangeTicket', priority: 90, textKey: 'coach.exchange',
+    { id: 'exchange', icon: '🎟️', day: 14, scope: 'quests', target: '#btnExchangeTicket', priority: 90, textKey: 'coach.exchange',
       when: (ctx) => !ctx || !ctx.tab || ctx.tab === 'daily' },
-    { id: 'daily_tab', day: 2, scope: 'quests', target: '.shop-tab[data-quest-tab="daily"]', priority: 85, textKey: 'coach.daily_tab' },
-    { id: 'checkin', day: 2, scope: 'start', target: '#btnStartCheckin', priority: 100, textKey: 'coach.checkin' },
-    { id: 'settings', day: 2, scope: 'start', target: '#btnStartSettings', priority: 50, textKey: 'coach.settings',
+    { id: 'daily_tab', icon: '📅', day: 2, scope: 'quests', target: '.shop-tab[data-quest-tab="daily"]', priority: 85, textKey: 'coach.daily_tab' },
+    { id: 'checkin', icon: '🎁', day: 2, scope: 'start', target: '#btnStartCheckin', priority: 100, textKey: 'coach.checkin' },
+    { id: 'settings', icon: '⚙️', day: 2, scope: 'start', target: '#btnStartSettings', priority: 50, textKey: 'coach.settings',
       when: (ctx, p) => (p ? p.day : 1) >= 2 },
 
     // Recipe book, Journal, Modes, Settings, HUD (activated in hd-coach-b)
-    { id: 'quests', day: 2, scope: 'hud', target: '#btnQuests', priority: 100, textKey: 'coach.quests',
+    { id: 'quests', icon: '🎯', day: 2, scope: 'hud', target: '#btnQuests', priority: 100, textKey: 'coach.quests',
       when: (ctx, p) => ((ctx && ctx.day) || (p ? p.day : 1)) >= 2 },
-    { id: 'recipes', day: 3, scope: 'hud', target: '#btnRecipes', priority: 95, textKey: 'coach.recipes',
+    { id: 'recipes', icon: '📖', day: 3, scope: 'hud', target: '#btnRecipes', priority: 95, textKey: 'coach.recipes',
       when: (ctx, p) => ((ctx && ctx.day) || (p ? p.day : 1)) >= 3 },
-    { id: 'practice_book', day: 3, scope: 'recipes', target: '.practice-small', priority: 85, textKey: 'coach.practice_book',
+    { id: 'practice_book', icon: '🧋', day: 3, scope: 'recipes', target: '.practice-small', priority: 85, textKey: 'coach.practice_book',
       when: (ctx) => !ctx || !ctx.tab || ctx.tab === 'recipes' },
-    { id: 'rnd', day: 6, scope: 'recipes', target: '.shop-tab[data-book-tab="rnd"]', priority: 95, textKey: 'coach.rnd' },
-    { id: 'gift', hearts: 10, scope: 'recipes', target: '[data-gift-cust], [data-gift-snack-cust]', priority: 90, textKey: 'coach.gift',
+    { id: 'rnd', icon: '🧪', day: 6, scope: 'recipes', target: '.shop-tab[data-book-tab="rnd"]', priority: 95, textKey: 'coach.rnd' },
+    { id: 'gift', icon: '🎁', hearts: 10, scope: 'recipes', target: '[data-gift-cust], [data-gift-snack-cust]', priority: 90, textKey: 'coach.gift',
       when: (ctx) => !ctx || !ctx.tab || ctx.tab === 'customers' },
-    { id: 'journal', day: 4, scope: 'start', target: '#btnStartJournal', priority: 85, textKey: 'coach.journal' },
-    { id: 'themes', day: 4, scope: 'journal', target: '[data-journal="themes"]', priority: 80, textKey: 'coach.themes' },
-    { id: 'invite', day: 4, scope: 'journal', target: '[data-invite]', priority: 85, textKey: 'coach.invite',
+    { id: 'journal', icon: '📔', day: 4, scope: 'start', target: '#btnStartJournal', priority: 85, textKey: 'coach.journal' },
+    { id: 'themes', icon: '🎨', day: 4, scope: 'journal', target: '[data-journal="themes"]', priority: 80, textKey: 'coach.themes' },
+    { id: 'invite', icon: '💌', day: 4, scope: 'journal', target: '[data-invite]', priority: 85, textKey: 'coach.invite',
       when: (ctx) => !ctx || !ctx.tab || ctx.tab === 'cards' },
-    { id: 'modes', day: 3, scope: 'start', target: '#btnModes', priority: 90, textKey: 'coach.modes' },
-    { id: 'practice', day: 3, scope: 'modes', target: '#btnPractice', priority: 100, textKey: 'coach.practice' },
-    { id: 'endless', day: 6, scope: 'modes', target: '#btnStartEndless', priority: 95, textKey: 'coach.endless' },
-    { id: 'challenges', day: 9, scope: 'modes', target: '#btnStartChallenges', priority: 90, textKey: 'coach.challenges' },
-    { id: 'daily_challenge', day: 9, scope: ['start', 'quests'], target: { start: '#btnStartDailyChallenge', quests: '#btnDailyChallenge' }, priority: 88, textKey: 'coach.daily_challenge',
+    { id: 'modes', icon: '🎮', day: 3, scope: 'start', target: '#btnModes', priority: 90, textKey: 'coach.modes' },
+    { id: 'practice', icon: '🧋', day: 3, scope: 'modes', target: '#btnPractice', priority: 100, textKey: 'coach.practice' },
+    { id: 'endless', icon: '⚡', day: 6, scope: 'modes', target: '#btnStartEndless', priority: 95, textKey: 'coach.endless' },
+    { id: 'challenges', icon: '🏆', day: 9, scope: 'modes', target: '#btnStartChallenges', priority: 90, textKey: 'coach.challenges' },
+    { id: 'daily_challenge', icon: '🗓️', day: 9, scope: ['start', 'quests'], target: { start: '#btnStartDailyChallenge', quests: '#btnDailyChallenge' }, priority: 88, textKey: 'coach.daily_challenge',
       when: (ctx) => !ctx || !ctx.tab || ctx.tab === 'daily' },
-    { id: 'backup', day: 2, scope: 'settings', target: '#btnExportSave', priority: 90, textKey: 'coach.backup',
+    { id: 'backup', icon: '📋', day: 2, scope: 'settings', target: '#btnExportSave', priority: 90, textKey: 'coach.backup',
       when: (ctx, p) => (p ? p.day : 1) >= 2 },
-    { id: 'journey_tab', lv: 20, scope: 'journal', target: '[data-journal="journey"]', priority: 95, textKey: 'coach.journey_tab' },
-    { id: 'swap_goal', lv: 20, scope: 'hud', target: '#btnSwapGoal', priority: 85, textKey: 'coach.swap_goal' },
-    { id: 'workshop_tab', lv: 25, scope: 'journal', target: '[data-journal="workshop"]', priority: 95, textKey: 'coach.workshop_tab' },
-    { id: 'projects_tab', lv: 30, scope: 'journal', target: '[data-journal="projects"]', priority: 95, textKey: 'coach.projects_tab' },
-    { id: 'tales_tab', hearts: 50, scope: 'journal', target: '[data-journal="tales"]', priority: 95, textKey: 'coach.tales_tab' },
+    { id: 'journey_tab', icon: '🗺️', lv: window.BaristaJourney?.UNLOCK_LEVEL ?? 15, scope: 'journal', target: '[data-journal="journey"]', priority: 95, textKey: 'coach.journey_tab' },
+    { id: 'swap_goal', icon: '🔄', lv: window.BaristaJourney?.UNLOCK_LEVEL ?? 15, scope: 'hud', target: '#btnSwapGoal', priority: 85, textKey: 'coach.swap_goal' },
+    { id: 'workshop_tab', icon: '🛠️', lv: window.BaristaWorkshop?.FIRST_LEVEL ?? 20, scope: 'journal', target: '[data-journal="workshop"]', priority: 95, textKey: 'coach.workshop_tab' },
+    { id: 'projects_tab', icon: '📐', lv: window.BaristaProjects?.UNLOCK_LEVEL ?? 25, scope: 'journal', target: '[data-journal="projects"]', priority: 95, textKey: 'coach.projects_tab' },
+    { id: 'tales_tab', icon: '❤️', hearts: 50, scope: 'journal', target: '[data-journal="tales"]', priority: 95, textKey: 'coach.tales_tab' },
 
     // In-shift "New!" guide flags (activated in hd-shift)
-    { id: 'snack_tray', day: 7, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.snack_tray', enabled: false },
-    { id: 'tray_pager', scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.tray_pager', enabled: false },
-    { id: 'mystery_hint', day: 10, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.mystery_hint', enabled: false },
-    { id: 'trash', day: 2, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.trash', enabled: false }
+    { id: 'snack_tray', icon: '🥐', day: 7, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.snack_tray', enabled: false },
+    { id: 'tray_pager', icon: '🔀', scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.tray_pager', enabled: false },
+    { id: 'mystery_hint', icon: '🕵️', day: 10, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.mystery_hint', enabled: false },
+    { id: 'trash', icon: '🗑️', day: 2, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.trash', enabled: false }
   ];
 
   const MARKS_BY_ID = Object.fromEntries(MARKS.map((m) => [m.id, m]));
@@ -392,6 +392,7 @@ window.CoachGuide = (() => {
     const textEl = document.getElementById('coachText');
     if (!bubble || !textEl) return null;
 
+    document.getElementById('coachIcon').textContent = picked.icon;
     textEl.textContent = deps.t(picked.textKey);
     bubble.dataset.coachId = picked.id;
     bubble.hidden = false;

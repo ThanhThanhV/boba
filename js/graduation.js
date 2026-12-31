@@ -2,6 +2,7 @@
 // Never gates Lv.50 rewards on side stories or 5D projects; preserves all XP and assets.
 window.BaristaGraduation = (() => {
   const PREVIEW_LV = 45;
+  const PEEK_LV = PREVIEW_LV - 5;
   const SUMMARY_LV = 46;
   const DRINK_LV = 47;
   const PARTNER_LV = 48;
@@ -49,6 +50,8 @@ window.BaristaGraduation = (() => {
       graduatedDay: graduated ? count(r.graduatedDay) : 0,
       celebrated: graduated && !!r.celebrated,
       showTrophy: graduated && r.showTrophy !== false,
+      drinkPicked: r.drinkPicked === undefined ? graduated : r.drinkPicked === true,
+      partnerPicked: r.partnerPicked === undefined ? graduated : r.partnerPicked === true,
       sigDrinkId: typeof r.sigDrinkId === 'string' && (!drinks.size || drinks.has(r.sigDrinkId)) ? r.sigDrinkId : 'iced_coffee',
       partnerId: typeof r.partnerId === 'string' && (!custs.size || custs.has(r.partnerId)) ? r.partnerId : 'cat',
       postShifts: graduated ? count(r.postShifts) : 0,
@@ -59,11 +62,18 @@ window.BaristaGraduation = (() => {
   // Idempotent sync: players who reach Lv.50 (including legacy Lv.50 saves) unlock graduation immediately once.
   // shiftDay = the career day being played or closed right now (0 when outside a shift).
   // That shift is the graduation shift, so it never counts as a post-Lv.50 shift.
-  function sync(p, shiftDay = 0) {
+  function sync(p, shiftDay = 0, unlockedRecipes = []) {
     if (!p) return false;
     if (!p.graduation) p.graduation = clean();
     const lv = getLevel(p);
     if (lv >= GRAD_LV && !p.graduation.graduated) {
+      if (!p.graduation.drinkPicked) {
+        let best;
+        for (const recipe of unlockedRecipes) {
+          if (Number.isFinite(recipe.basePrice) && (!best || recipe.basePrice > best.basePrice)) best = recipe;
+        }
+        if (best) p.graduation.sigDrinkId = best.id;
+      }
       p.graduation.graduated = true;
       p.graduation.graduatedDay = Math.max(1, count(p.day));
       p.graduation.showTrophy = true;
@@ -93,6 +103,7 @@ window.BaristaGraduation = (() => {
     const allowed = new Set((unlockedRecipes || []).map((r) => r.id));
     if (!allowed.has(drinkId)) return false;
     p.graduation.sigDrinkId = drinkId;
+    p.graduation.drinkPicked = true;
     return true;
   }
 
@@ -101,6 +112,7 @@ window.BaristaGraduation = (() => {
     const c = (window.BARISTA_DATA?.CUSTOMERS || []).find((x) => x.id === custId);
     if (!c || (p.stars || 0) < (c.reqStars || 0)) return false;
     p.graduation.partnerId = custId;
+    p.graduation.partnerPicked = true;
     return true;
   }
 
@@ -112,8 +124,22 @@ window.BaristaGraduation = (() => {
 
   function render(p, unlockedRecipes = []) {
     const lv = getLevel(p);
-    if (lv < PREVIEW_LV) return '';
-    sync(p);
+    if (lv < PEEK_LV) return '';
+    const stepsHtml = `
+      <div class="grad-steps">
+        ${[PREVIEW_LV, SUMMARY_LV, DRINK_LV, PARTNER_LV, GRAD_LV].map(step =>
+          `<span class="${lv >= step ? 'done' : ''}">${tr('grad.step.' + step)}</span>`
+        ).join('')}
+      </div>`;
+    if (lv < PREVIEW_LV) {
+      const n = PREVIEW_LV - lv;
+      return `<section class="grad-card">
+        <h3>${tr('grad.peek')}</h3>
+        ${stepsHtml}
+        <small>${n === 1 ? tr('grad.peekOneLeft') : tr('grad.peekLevelsLeft', { n })}</small>
+      </section>`;
+    }
+    sync(p, 0, unlockedRecipes);
     const g = p.graduation;
     const data = window.BARISTA_DATA;
     const partner = (data?.CUSTOMERS || []).find((c) => c.id === g.partnerId) || data?.CUSTOMERS?.[0];
@@ -128,15 +154,6 @@ window.BaristaGraduation = (() => {
     const chStars = window.BaristaChallenges ? window.BaristaChallenges.totalStars(p.challenges) : 0;
     const projDone = Object.values(p.projects?.items || {}).reduce((s, it) => s + (it.stage || 0), 0);
 
-    const stepsHtml = `
-      <div class="grad-steps">
-        <span class="${lv >= PREVIEW_LV ? 'done' : ''}">${tr('grad.step.45')}</span>
-        <span class="${lv >= SUMMARY_LV ? 'done' : ''}">${tr('grad.step.46')}</span>
-        <span class="${lv >= DRINK_LV ? 'done' : ''}">${tr('grad.step.47')}</span>
-        <span class="${lv >= PARTNER_LV ? 'done' : ''}">${tr('grad.step.48')}</span>
-        <span class="${lv >= GRAD_LV ? 'done' : ''}">${tr('grad.step.50')}</span>
-      </div>`;
-
     const summaryHtml = lv >= SUMMARY_LV ? `
       <div class="grad-stats">
         <div>${tr('grad.stats.0', { days: p.journal?.days || 0, served: p.journal?.served || 0, excellent: p.journal?.excellent || 0 })}</div>
@@ -148,7 +165,7 @@ window.BaristaGraduation = (() => {
       <div class="grad-picker">
         <label>${tr('grad.drink')} <b>${drink?.name || tr('grad.drinkDefault')}</b></label>
         <div class="grad-chips">${(unlockedRecipes.length ? unlockedRecipes : allRecs.slice(0, 6)).map((r) =>
-          `<button data-grad-drink="${r.id}" aria-pressed="${g.sigDrinkId === r.id}">${r.name}</button>`
+          `<button data-grad-drink="${r.id}" aria-pressed="${g.drinkPicked && g.sigDrinkId === r.id}">${r.name}</button>`
         ).join('')}</div>
       </div>` : '';
 
@@ -156,7 +173,7 @@ window.BaristaGraduation = (() => {
       <div class="grad-picker">
         <label>${tr('grad.partner')} <b>${partner?.name || tr('alt.cat')}</b></label>
         <div class="grad-chips">${(data?.CUSTOMERS || []).filter((c) => (p.stars || 0) >= (c.reqStars || 0)).map((c) =>
-          `<button data-grad-partner="${c.id}" aria-pressed="${g.partnerId === c.id}">${c.name}</button>`
+          `<button data-grad-partner="${c.id}" aria-pressed="${g.partnerPicked && g.partnerId === c.id}">${c.name}</button>`
         ).join('')}</div>
       </div>` : '';
 
@@ -222,7 +239,7 @@ window.BaristaGraduation = (() => {
     HOUSE_SIG_TIP, PARTNER_TIP, PARTNER_PATIENCE,
     get HOUSE_SIG_QUOTE() { return tr('grad.houseQuote'); },
     pickShiftAppearance, partnerQuote, visitBonus,
-    PREVIEW_LV, SUMMARY_LV, DRINK_LV, PARTNER_LV, READY_LV, GRAD_LV,
+    PEEK_LV, PREVIEW_LV, SUMMARY_LV, DRINK_LV, PARTNER_LV, READY_LV, GRAD_LV,
     clean, sync, markCelebrated, recordPostShift, setSignatureDrink, setPartner, toggleTrophy, render
   };
 })();
