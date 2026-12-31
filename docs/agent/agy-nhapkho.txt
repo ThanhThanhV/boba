@@ -1,0 +1,218 @@
+Bạn là reviewer game design + frontend. Dự án: game web "Boba Paws Barista" (JS thuần, js/game.js, index.html, js/i18n.js). Có lịch mở dần tính năng cho người chơi mới (PACE). Người chơi phản ánh:
+1) "Mới qua Ngày 2 mà nút '📊 Dự báo chi tiết & tự chọn ngân sách' đã hiển thị."
+2) "Nút '⚡ Nhập theo gợi ý' — tôi không hề thấy hướng dẫn nào."
+Hãy khảo sát code dưới đây, chỉ ra nguyên nhân gốc, đề xuất cách sửa cụ thể (ngày nào mở nút Dự báo, hướng dẫn cho nút Nhập theo gợi ý trông thế nào, đặt ở đâu, khi nào tắt), các rủi ro (save cũ 'legacy', test browser-test.cjs đang assert gì), và trường hợp biên (ví không đủ tiền → không có nút quick; kho đủ → không có nút). Trả lời bằng tiếng Việt, ngắn gọn, có danh sách thay đổi.
+
+=== js/game.js: PACE ===
+  const MECHANIC_TUTORIAL_KEYS = ['layer', 'shake', 'topping', 'custom', 'favorite'];
+  // "Something new every day": the day each mode, mechanic or shop item opens for a new profile.
+  // Saves that were already past Day 1 when this schedule shipped keep the older, faster one, so nothing
+  // they could already see or use is ever locked again (tutorials.pace = 'legacy').
+  const PACE = {
+    v2: { shop: 2, journal: 2, practice: 3, weather: 3, custom: 3, vip: 5, endless: 6, rnd: 6, snacks: 7,
+      marketing: 8, mix: 8, challenges: 9, mystery: 10, critic: 13 },
+    legacy: { shop: 2, journal: 2, practice: 2, weather: 2, custom: 2, vip: 3, endless: 3, rnd: 2, snacks: 2,
+      marketing: 2, mix: 3, challenges: 4, mystery: 4, critic: 5 }
+  };
+  const GATE_KEYS = ['shop', 'rnd', 'practice', 'journal', 'endless', 'challenges'];
+  const isLegacyPace = () => profile?.tutorials?.pace === 'legacy';
+  const paceDay = (key) => PACE[isLegacyPace() ? 'legacy' : 'v2'][key];
+  // Shop items that go on sale on a given day, or earlier once the café has enough stars.
+  const SALE = {
+    strawberry: { day: 2 }, mango: { day: 4, stars: 12 }, taro: { day: 9, stars: 30 }, soda: { day: 12, stars: 45 },
+    helper: { day: 10 }, skins: { day: 12, stars: 45 }, studio: { day: 14, stars: 55 }
+  };
+  function onSale(key, owned = false, atDay = profile.day) {
+    const s = SALE[key];
+    return owned || !s || isLegacyPace() || atDay >= s.day || (!!s.stars && profile.stars >= s.stars);
+  }
+  function saleLabel(key) {
+    const s = SALE[key];
+=== js/game.js: createQuickRestockCard + openRestockModal (đầu) ===
+  // One-tap restock on the main restock screen: the same forecast plan as the "Dự báo" sheet at full wallet,
+  // so a new player never has to understand shelf life or demand ranges before opening the shop.
+  function createQuickRestockCard(targetDay) {
+    const forecast = forecastStock(targetDay, pendingMarketingId);
+    const reserve = Math.min(profile.coins, getDailyRent(targetDay));
+    const budget = Math.max(profile.coins - reserve, Math.min(profile.coins, LIQUIDS.coffee.restockPrice));
+    const plan = planStock(forecast, budget);
+    const card = document.createElement('div');
+    card.className = 'quick-restock';
+    const range = forecast.min === forecast.max ? forecast.min : `${forecast.min}–${forecast.max}`;
+    if (!plan.spent) {
+      const short = planStock(forecast, Infinity).spent > 0 && profile.coins > 0;
+      card.innerHTML = `<div class="quick-restock-note">${short
+        ? t('plan.short')
+        : t('plan.ready', { range })}</div>`;
+      return card;
+    }
+    const items = plan.rows.filter((r) => r.buy).map((r) => r.item.icon).join(' ');
+    card.innerHTML = `
+      <button class="quick-restock-btn" id="btnQuickRestock">${t('plan.quick', { n: plan.spent })}</button>
+      <div class="quick-restock-note">${items} · <span class="nowrap">${t('plan.guests', { range })}</span> · <span class="nowrap">${t('plan.left', { n: profile.coins - plan.spent })}</span>${reserve > 0 && profile.coins - plan.spent >= reserve ? ` <span class="nowrap">${t('plan.rent', { n: reserve })}</span>` : ''}</div>`;
+    card.querySelector('button').onclick = () => {
+      const fresh = planStock(forecastStock(targetDay, pendingMarketingId), budget);
+      if (!fresh.spent || fresh.spent > profile.coins || pendingRestockDay !== targetDay) return;
+      applyStockPlan(fresh.rows, fresh.spent);
+    };
+    return card;
+  }
+
+  function openRestockModal(targetDay) {
+    forecastPreview = null;
+    ensureInventoryMaps();
+    pendingRestockDay = targetDay;
+    document.getElementById('btnForecast').textContent = t('plan.details');
+    closeAllModals();
+
+    const isRush = targetDay >= 5 && targetDay % 5 === 0;
+    const w = WEATHERS[profile.nextWeather] || WEATHERS.sunny;
+    const hasTrend = (profile.hotTrendDays || 0) > 0;
+    document.getElementById('restockTitle').textContent = t('stock.morning', { n: targetDay });
+
+    const fc = document.getElementById('restockForecast');
+    fc.className = 'restock-forecast' + (isRush || hasTrend ? ' rush' : '');
+    const weatherLine = targetDay < paceDay('weather') ? '' : `${w.icon} <b>${t('stock.weather', { name: w.name })}</b> ${w.desc}`;
+    const trendLine = hasTrend ? `<br>🔥 <b>${t('stock.trend')}</b>` : '';
+    if (isRush) {
+      fc.innerHTML = (!profile.tutorials.rushDay
+        ? t('stock.firstRush')
+        : t('stock.rush', { n: targetDay }))
+        + weatherLine + trendLine;
+    } else {
+      fc.innerHTML = (weatherLine || !trendLine ? weatherLine + trendLine : trendLine.slice(4));
+    }
+    fc.style.display = fc.innerHTML ? '' : 'none';
+
+    const tutBox = document.getElementById('restockTutBox');
+    tutBox.style.display = !profile.tutorials.restock ? 'block' : 'none';
+
+    document.getElementById('restockCoins').textContent = profile.coins;
+    }
+
+    list.appendChild(createQuickRestockCard(targetDay));
+
+=== handlers ===
+  document.getElementById('btnForecast').onclick = showForecast;
+  document.getElementById('stockBudget').oninput = renderPlan;
+  document.getElementById('btnBuyPlan').onclick = buyPlan;
+  document.getElementById('btnCancelPlan').onclick = () => openRestockModal(pendingRestockDay);
+
+  document.getElementById('btnDismissRestockTut').onclick = () => {
+    ensureInventoryMaps();
+    profile.tutorials.restock = true;
+    saveProfile();
+    document.getElementById('restockTutBox').style.display = 'none';
+    window.BaristaAudio.playPop();
+  };
+
+  document.getElementById('btnConfirmOpenDay').onclick = () => {
+    if (!pendingRestockDay || !profile.needsRestock) return;
+    const targetDay = pendingRestockDay;
+    if (!getUnlockedRecipes().some(canMakeRecipe)) {
+      window.BaristaAudio.playTrash();
+      popFeedback(t('stock.blocked'));
+      return;
+    }
+    ensureInventoryMaps();
+    if (targetDay >= 2) profile.tutorials.restock = true;
+    if (targetDay >= 5 && targetDay % 5 === 0) profile.tutorials.rushDay = true;
+    profile.needsRestock = false;
+=== index.html restock modal ===
+  <!-- MODAL: MORNING RESTOCK / INVENTORY PREP -->
+  <div class="modal-overlay" id="restockModal">
+    <div class="modal-box restock-modal-box">
+      <h2 id="restockTitle" data-i18n="stock.title"></h2>
+      <div class="restock-forecast" id="restockForecast"></div>
+      <div class="restock-tut-box" id="restockTutBox" style="display:none;">
+        <div class="restock-tut-head">
+          <span data-i18n="stock.rules"></span>
+          <button class="restock-tut-close" id="btnDismissRestockTut" data-i18n="stock.ok"></button>
+        </div>
+        <ul>
+          <li>🧴 <b data-i18n="stock.drinks"></b> <span data-i18n="stock.oldest"></span></li>
+          <li>🧋 <b data-i18n="stock.toppings"></b> <span data-i18n="stock.leftovers"></span> <i data-i18n="stock.ice"></i>.</li>
+          <li>🔒 <b data-i18n="stock.lock"></b> <span data-i18n="stock.empty"></span></li>
+        </ul>
+      </div>
+      <div class="restock-wallet-row">
+        <span><span data-i18n="stock.wallet"></span> <b id="restockCoins">0</b> 🪙</span>
+        <span id="restockSpentTag" data-i18n="stock.spent"></span>
+      </div>
+      <button class="forecast-link" id="btnForecast"></button>
+      <div class="restock-bailout" id="restockBailout" style="display:none;"></div>
+      <div class="restock-maint" id="restockMaintBox" style="display:none;"></div>
+      <div class="list-col restock-list" id="restockList"></div>
+      <button class="btn-main" id="btnConfirmOpenDay" data-i18n="stock.open"></button>
+      <button class="btn-soft" id="btnRestockOpenShop" data-i18n="stock.shop"></button>
+    </div>
+=== i18n vi liên quan ===
+553:    "stock.rules": "💡 Quy tắc Kho & Hạn Sử Dụng",
+554:    "stock.ok": "Đã hiểu ✓",
+555:    "stock.drinks": "Nước (HSD 3 ngày):",
+556:    "stock.oldest": "Trừ lô cũ trước, qua 3 ngày sẽ hỏng.",
+557:    "stock.toppings": "Topping (HSD 1 ngày):",
+558:    "stock.leftovers": "Hết ngày bỏ phần dư",
+560:    "stock.lock": "Khóa nhập trong ca:",
+561:    "stock.empty": "Hết hàng giữa ca phải từ chối khách!",
+566:    "plan.title": "📦 Dự báo & nhập nhanh",
+567:    "plan.limit": "Ngân sách tối đa",
+568:    "plan.budget": "Ngân sách nhập hàng",
+569:    "plan.item": "Mặt hàng",
+570:    "plan.left": "Còn",
+571:    "plan.need": "Dự kiến",
+572:    "plan.buy": "Mua",
+573:    "plan.quick": "Nhập nhanh",
+574:    "plan.back": "Quay lại nhập thủ công",
+748:    "plan.summary": "Khoảng {range} khách • Ví {coins} 🪙. Ước tính theo thực đơn, thời tiết và quảng bá.",
+749:    "plan.low": "Có thể thiếu",
+750:    "plan.note": "Nước tính theo ly, topping theo phần. Mua theo gói. Bánh nhập riêng. Nhu cầu thực tế có thể khác.",
+751:    "plan.none": "Chưa có gói phù hợp",
+752:    "plan.buy": "Nhập nhanh • {n} 🪙",
+753:    "plan.balance": "Còn lại {n} 🪙 sau khi nhập",
+754:    "plan.raise": "Tăng ngân sách hoặc quay lại nhập thủ công.",
+755:    "plan.enough": "Kho đủ theo dự báo.",
+756:    "plan.short": "💸 Ví chưa đủ cho gói gợi ý. Nhập tay những vị cần nhất bên dưới.",
+757:    "plan.ready": "✅ Kho đủ theo dự báo (khoảng {range} khách). Khách có thể dặn thêm topping khác.",
+758:    "plan.quick": "⚡ Nhập theo gợi ý • {n} 🪙",
+759:    "plan.guests": "Dự kiến {range} khách",
+760:    "plan.left": "Còn lại {n} 🪙",
+761:    "plan.rent": "(giữ {n} 🪙 tiền thuê)",
+762:    "plan.details": "📊 Dự báo chi tiết & tự chọn ngân sách",
+1777:    "stock.rules": "💡 Keeping things fresh",
+1778:    "stock.ok": "Got it ✓",
+1779:    "stock.drinks": "Drinks keep for 3 days.",
+1780:    "stock.oldest": "Oldest first.",
+1781:    "stock.toppings": "Toppings last a day.",
+1782:    "stock.leftovers": "Toss leftovers",
+1784:    "stock.lock": "Stock up before opening.",
+1785:    "stock.empty": "No stock? Turn guests away.",
+=== docs/browser-test.cjs đoạn kiểm tra onboarding nhập kho ===
+
+    // Old saves skip tutorials and glows they are past; a day-2 save keeps them
+    const vet = SaveManager.migrateAndSanitize({ day: 12 }).tutorials;
+    const fresh = SaveManager.migrateAndSanitize({ day: 2 }).tutorials;
+    check(vet.layer && vet.custom && vet.u_shop && vet.u_challenges, 'veteran save skips onboarding');
+    check(!fresh.layer && !fresh.u_shop && !fresh.u_endless, 'day 2 save keeps onboarding');
+
+    // One-tap restock; marketing hidden until the cheapest pack is affordable
+    profile.needsRestock = true; profile.coins = 44; profile.liquidBatches = {};
+    openRestockModal(2);
+    check(!!el('btnQuickRestock') && !el('restockList').querySelector('.mkt-card'), 'quick restock, no marketing at 44 coins');
+    const before = profile.coins;
+    el('btnQuickRestock').click();
+    check(profile.coins < before && pendingRestockCost === before - profile.coins, 'quick restock spends from the wallet');
+    profile.coins = 500;
+    openRestockModal(2);
+    check(!el('restockList').querySelector('.mkt-card') && el('restockList').textContent.includes('Quảng bá mở từ Ngày 8')
+      && el('restockList').textContent.includes('Bánh ngọt mở bán từ Ngày 7'), 'day 2 restock waits for promotions and pastries');
+    openRestockModal(8);
+    check(el('restockList').querySelectorAll('.mkt-card').length === MARKETING_PACKS.length, 'marketing shown when affordable');
+    profile.liquidBatches = {}; profile.toppingStock = { boba: 0, cream: 0, berry: 0, citrus: 0 }; profile.coins = 60;
+    pendingRestockCost = 0;
+    openRestockModal(3);
+    if (el('btnQuickRestock')) el('btnQuickRestock').click();
+    check(profile.coins >= getDailyRent(3), 'quick restock keeps the day 3 rent');
+    closeAllModals();
+    showStartScreen();
+=== Ghi chú: save cũ có tutorials.pace='legacy' không được khóa lại thứ đã thấy. Có hệ thống bong bóng hướng dẫn trong ca (#guide) nhưng không dùng ở màn nhập kho. profile.tutorials.restock tắt hộp quy tắc kho khi bấm 'Đã hiểu' hoặc khi mở ca từ Ngày 2. ===

@@ -151,6 +151,7 @@
     if (cost <= 0 || profile.coins < cost) return false;
     addCoins(-cost);
     profile.machineDurability = 100;
+    if (window.CoachGuide) window.CoachGuide.dismissCoach('repair');
     saveProfile();
     window.BaristaAudio.playPerfect();
     popFeedback(t('play.repaired'));
@@ -325,8 +326,11 @@
   function openQuestsModal(tab = currentQuestTab) {
     stopPouring();
     closeAllModals();
+    const dailyOpen = isDailyTabOpen();
+    if (tab === 'daily' && !dailyOpen) tab = 'shift';
     currentQuestTab = tab;
     document.querySelectorAll('.shop-tab[data-quest-tab]').forEach((t) => {
+      if (t.dataset.questTab === 'daily') t.hidden = !dailyOpen;
       t.classList.toggle('active', t.dataset.questTab === tab);
     });
 
@@ -426,37 +430,44 @@
         list.appendChild(card);
       });
 
-      const ex = dailyMeta.getExchangeOffer(profile.dailyMeta, today);
-      const exBox = document.createElement('div');
-      exBox.className = 'exchange-card';
-      exBox.innerHTML = `<div><b>${t('daily.exchange', { used: ex.used, max: ex.max })}</b><br><small>${ex.available ? t('daily.trade') : t('daily.limit')}</small></div>`;
-      const exBtn = document.createElement('button');
-      exBtn.className = 'shop-buy' + (!ex.available ? ' owned' : '');
-      exBtn.id = 'btnExchangeTicket';
-      exBtn.textContent = ex.available ? `${ex.price}🪙 → 1🎟️` : t('daily.none');
-      exBtn.disabled = !ex.available || profile.coins < ex.price;
-      if (ex.available) {
-        exBtn.onclick = () => {
-          if (!exBtn.isConnected) return;
-          const curEx = dailyMeta.getExchangeOffer(profile.dailyMeta, todayIsoDate());
-          // Never debit more than the price that was shown before the tap.
-          if (!curEx.available || curEx.price > ex.price || profile.coins < curEx.price) {
+      const showExchange = onSale('studio', !!profile.decorStudio?.owned?.length)
+        || (profile.dailyMeta.tickets || 0) > 0
+        || (profile.dailyMeta.exchangeCount || 0) > 0;
+      if (showExchange) {
+        const ex = dailyMeta.getExchangeOffer(profile.dailyMeta, today);
+        const exBox = document.createElement('div');
+        exBox.className = 'exchange-card';
+        exBox.innerHTML = `<div><b>${t('daily.exchange', { used: ex.used, max: ex.max })}</b><br><small>${ex.available ? t('daily.trade') : t('daily.limit')}</small></div>`;
+        const exBtn = document.createElement('button');
+        exBtn.className = 'shop-buy' + (!ex.available ? ' owned' : '');
+        exBtn.id = 'btnExchangeTicket';
+        exBtn.textContent = ex.available ? `${ex.price}🪙 → 1🎟️` : t('daily.none');
+        exBtn.disabled = !ex.available || profile.coins < ex.price;
+        if (ex.available) {
+          exBtn.onclick = () => {
+            if (!exBtn.isConnected) return;
+            const curEx = dailyMeta.getExchangeOffer(profile.dailyMeta, todayIsoDate());
+            // Never debit more than the price that was shown before the tap.
+            if (!curEx.available || curEx.price > ex.price || profile.coins < curEx.price) {
+              openQuestsModal('daily');
+              return;
+            }
+            addCoins(-curEx.price);
+            profile.dailyMeta.tickets += 1;
+            profile.dailyMeta.exchangeCount += 1;
+            saveProfile(true);
+            window.BaristaAudio.playPerfect();
+            popFeedback(t('daily.traded'));
             openQuestsModal('daily');
-            return;
-          }
-          addCoins(-curEx.price);
-          profile.dailyMeta.tickets += 1;
-          profile.dailyMeta.exchangeCount += 1;
-          saveProfile(true);
-          window.BaristaAudio.playPerfect();
-          popFeedback(t('daily.traded'));
-          openQuestsModal('daily');
-        };
+          };
+        }
+        exBox.appendChild(exBtn);
+        list.appendChild(exBox);
       }
-      exBox.appendChild(exBtn);
-      list.appendChild(exBox);
 
       document.getElementById('questsModal').classList.add('open');
+      list.scrollTop = 0;
+      if (window.CoachGuide) window.CoachGuide.syncCoach('quests', { tab });
       return;
     }
 
@@ -519,6 +530,8 @@
       });
     }
     document.getElementById('questsModal').classList.add('open');
+    list.scrollTop = 0;
+    if (window.CoachGuide) window.CoachGuide.syncCoach('quests', { tab });
   }
 
   function createMaintenanceCardHTML(onRepaired) {
@@ -569,13 +582,14 @@
   // Saves that were already past Day 1 when this schedule shipped keep the older, faster one, so nothing
   // they could already see or use is ever locked again (tutorials.pace = 'legacy').
   const PACE = {
-    v2: { shop: 2, journal: 2, practice: 3, weather: 3, custom: 3, vip: 5, endless: 6, rnd: 6, snacks: 7,
+    v2: { shop: 2, journal: 4, practice: 3, weather: 3, custom: 3, forecast: 4, vip: 5, endless: 6, rnd: 6, snacks: 7,
       marketing: 8, mix: 8, challenges: 9, mystery: 10, critic: 13 },
-    legacy: { shop: 2, journal: 2, practice: 2, weather: 2, custom: 2, vip: 3, endless: 3, rnd: 2, snacks: 2,
+    legacy: { shop: 2, journal: 2, practice: 2, weather: 2, custom: 2, forecast: 2, vip: 3, endless: 3, rnd: 2, snacks: 2,
       marketing: 2, mix: 3, challenges: 4, mystery: 4, critic: 5 }
   };
   const GATE_KEYS = ['shop', 'rnd', 'practice', 'journal', 'endless', 'challenges'];
   const isLegacyPace = () => profile?.tutorials?.pace === 'legacy';
+  const isDailyTabOpen = () => isLegacyPace() || profile.day >= 2;
   const paceDay = (key) => PACE[isLegacyPace() ? 'legacy' : 'v2'][key];
   // Shop items that go on sale on a given day, or earlier once the café has enough stars.
   const SALE = {
@@ -624,6 +638,14 @@
     GATE_KEYS.forEach((k) => {
       if (typeof profile.tutorials['u_' + k] !== 'boolean') profile.tutorials['u_' + k] = profile.day > paceDay(k);
     });
+    if (window.CoachGuide && Array.isArray(window.CoachGuide.MARKS)) {
+      window.CoachGuide.MARKS.forEach((m) => {
+        const key = 'c_' + m.id;
+        if (typeof profile.tutorials[key] !== 'boolean') {
+          profile.tutorials[key] = window.CoachGuide.seenByDefault(profile, m.id);
+        }
+      });
+    }
   }
 
   function getSnackStock(snackId) {
@@ -712,6 +734,7 @@
       return;
     }
     cup.snack = snackId;
+    if (order.snack && cup.snack === order.snack) markShiftGuideSeen('snack_tray', false);
     window.BaristaAudio.playPop();
     popFeedback(t('play.added', { icon: SNACKS[snackId].icon, item: SNACKS[snackId].short }));
     if (isInventoryActive()) saveProfile();
@@ -874,11 +897,19 @@
     if (key === 'shop' && (profile.ownedLiquids.some(id => !LIQUIDS[id].defaultOwned) ||
         profile.decors.length || profile.decorStudio?.owned.length || profile.ownedSkins.length > 1 ||
         profile.branch > 0 || Object.values(profile.equip).some(level => level > 0))) return true;
+    if (key === 'journal' && (
+        Object.values(profile.hearts || {}).some(h => h >= 50) ||
+        (baristaXp && baristaXp.getLevelInfo(profile.baristaXp || 0).level >= 20) ||
+        Object.keys(profile.tales?.records || {}).length > 0 ||
+        (profile.journey?.stamps || 0) > 0 || !!profile.journey?.active || (profile.journey?.label || 0) > 0 ||
+        Object.keys(workshop?.series || {}).some(k => (profile.workshop?.[k]?.done?.length || 0) > 0) ||
+        Object.values(profile.projects?.items || {}).some(it => (it?.stage || 0) > 0) ||
+        !!profile.graduation?.graduated)) return true;
     if (key === 'endless' && profile.bestEndless > 0) return true;
     if (key === 'challenges' && challenges && challenges.totalStars(profile.challenges) > 0) return true;
     return false;
   }
-  window.BaristaPace = { onSale: (id) => onSale(id), isOpen: (key) => isFeatureOpen(key), day: paceDay };
+  window.BaristaPace = { onSale: (id) => onSale(id), isOpen: (key) => isFeatureOpen(key), dailyOpen: isDailyTabOpen, day: paceDay };
   function requireFeature(key) {
     if (isFeatureOpen(key)) return true;
     const gate = FEATURE_GATES.find(g => g.key === key);
@@ -886,10 +917,16 @@
     return false;
   }
   const FEATURE_BUTTONS = {
-    shop: ['btnShop'], practice: ['btnPractice'], journal: ['btnStartJournal', 'btnQuestJournal'],
+    shop: ['btnShop'], practice: ['btnPractice'],
+    journal: ['btnStartJournal', 'btnQuestJournal'],
     endless: ['btnStartEndless', 'btnEndless'], challenges: ['btnStartChallenges']
   };
-  const PACE_MECHANICS = ['weather', 'custom', 'vip', 'snacks', 'marketing', 'mix', 'mystery', 'critic'];
+  // Secondary modal buttons follow the unlock gate (hidden until open) without glow or mutating u_* flags.
+  const GATE_VISIBILITY_BUTTONS = {
+    shop: ['btnDayOpenShop', 'btnRestockOpenShop'],
+    journal: ['btnDayJournal']
+  };
+  const PACE_MECHANICS = ['weather', 'custom', 'forecast', 'vip', 'snacks', 'marketing', 'mix', 'mystery', 'critic'];
   const SALE_ITEMS = { strawberry: () => profile.ownedLiquids.includes('strawberry'), mango: () => profile.ownedLiquids.includes('mango'),
     taro: () => profile.ownedLiquids.includes('taro'), soda: () => profile.ownedLiquids.includes('soda'),
     helper: () => getEquipLvl('helper') > 0, skins: () => profile.ownedSkins.length > 1, studio: () => !!profile.decorStudio?.owned?.length };
@@ -920,6 +957,24 @@
         el.classList.toggle('just-unlocked', id !== 'btnEndless' && open && isFreshUnlock(key));
       });
     }
+    for (const [key, ids] of Object.entries(GATE_VISIBILITY_BUTTONS)) {
+      const open = isFeatureOpen(key);
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.hidden = !open;
+      });
+    }
+    const rndOpen = isFeatureOpen('rnd');
+    const rndGlow = rndOpen && isFreshUnlock('rnd');
+    const recipesBtn = document.getElementById('btnRecipes');
+    if (recipesBtn) recipesBtn.classList.toggle('just-unlocked', rndGlow);
+    const rndTab = document.querySelector('.shop-tab[data-book-tab="rnd"]');
+    if (rndTab) {
+      rndTab.hidden = !rndOpen;
+      rndTab.classList.toggle('just-unlocked', rndGlow);
+    }
+    const dailyTab = document.querySelector('.shop-tab[data-quest-tab="daily"]');
+    if (dailyTab) dailyTab.hidden = !isDailyTabOpen();
     const modes = document.getElementById('btnModes');
     const buttons = ['btnPractice', 'btnStartEndless', 'btnStartChallenges']
       .map(id => document.getElementById(id)).filter(button => !button.hidden);
@@ -1222,7 +1277,7 @@
 
   let forecastPreview = null;
   function showForecast() {
-    if (!pendingRestockDay || !profile.needsRestock) return;
+    if (!pendingRestockDay || !profile.needsRestock || pendingRestockDay < paceDay('forecast')) return;
     forecastPreview = forecastStock(pendingRestockDay, pendingMarketingId);
     const {min, max} = forecastPreview;
     const slider = document.getElementById('stockBudget');
@@ -1234,6 +1289,9 @@
     closeAllModals();
     document.getElementById('planItems').scrollTop = 0;
     document.getElementById('forecastModal').classList.add('open');
+    if (window.CoachGuide) {
+      window.CoachGuide.syncCoach('forecast', { targetDay: pendingRestockDay });
+    }
   }
 
   function renderPlan() {
@@ -1269,6 +1327,10 @@
       if (stock !== row.stock || (row.buy && stock + row.buy > row.capacity + 1e-8)) return showForecast();
     }
     forecastPreview = null;
+    if (window.CoachGuide) {
+      window.CoachGuide.dismissCoach('quick_restock');
+      window.CoachGuide.dismissCoach('budget_slider');
+    }
     applyStockPlan(rows, spent);
   }
 
@@ -1296,8 +1358,12 @@
     card.className = 'quick-restock';
     const range = forecast.min === forecast.max ? forecast.min : `${forecast.min}–${forecast.max}`;
     if (!plan.spent) {
-      const short = planStock(forecast, Infinity).spent > 0 && profile.coins > 0;
-      card.innerHTML = `<div class="quick-restock-note">${short
+      const needMore = planStock(forecast, Infinity).spent > 0;
+      if (needMore && profile.coins <= 0) {
+        card.hidden = true;
+        return card;
+      }
+      card.innerHTML = `<div class="quick-restock-note">${needMore
         ? t('plan.short')
         : t('plan.ready', { range })}</div>`;
       return card;
@@ -1318,7 +1384,15 @@
     forecastPreview = null;
     ensureInventoryMaps();
     pendingRestockDay = targetDay;
-    document.getElementById('btnForecast').textContent = t('plan.details');
+    const forecastBtn = document.getElementById('btnForecast');
+    forecastBtn.textContent = t('plan.details');
+    forecastBtn.hidden = targetDay < paceDay('forecast');
+    const restockShopBtn = document.getElementById('btnRestockOpenShop');
+    if (restockShopBtn) {
+      const shopOpen = isFeatureOpen('shop', targetDay);
+      restockShopBtn.hidden = !shopOpen;
+      restockShopBtn.classList.toggle('just-unlocked', shopOpen && isFreshUnlock('shop'));
+    }
     closeAllModals();
 
     const isRush = targetDay >= 5 && targetDay % 5 === 0;
@@ -1414,6 +1488,7 @@
         addCoins(-netDelta);
         pendingRestockCost += netDelta;
         pendingMarketingId = pack.id;
+        if (window.CoachGuide) window.CoachGuide.dismissCoach('marketing');
         saveProfile();
         window.BaristaAudio.playPop();
         openRestockModal(targetDay);
@@ -1532,8 +1607,8 @@
 
     // Section 3: Side Snacks (HSD 1 day — combo upsell!)
     const snackHdr = document.createElement('div');
-    snackHdr.className = 'restock-section-hdr';
     const snacksOpen = targetDay >= paceDay('snacks');
+    snackHdr.className = 'restock-section-hdr' + (snacksOpen ? ' restock-snacks-hdr' : '');
     snackHdr.textContent = snacksOpen ? t('stock.pastries') : t('pace.snacksFrom', { n: paceDay('snacks') });
     list.appendChild(snackHdr);
 
@@ -1568,6 +1643,7 @@
           if (!addSnackStock(sId, quantity)) return;
           addCoins(-price);
           pendingRestockCost += price;
+          if (window.CoachGuide) window.CoachGuide.dismissCoach('snacks');
           saveProfile();
           window.BaristaAudio.playPop();
           openRestockModal(targetDay);
@@ -1583,6 +1659,16 @@
       ? (profile.coins < LIQUIDS.coffee.restockPrice ? t('stock.claim') : t('stock.need'))
       : t('stock.openDay', { n: targetDay });
     document.getElementById('restockModal').classList.add('open');
+    const restockBox = document.querySelector('#restockModal .modal-box');
+    if (restockBox) restockBox.scrollTop = 0;
+    if (window.CoachGuide) {
+      window.CoachGuide.syncCoach('restock', {
+        targetDay,
+        forecastDay: paceDay('forecast'),
+        snacksDay: paceDay('snacks'),
+        marketingDay: paceDay('marketing')
+      });
+    }
   }
 
   function getTipMultiplier() {
@@ -1736,8 +1822,15 @@
     applyFeatureGates();
     fitHudPills();
 
+    const goalStrip = document.getElementById('goalStrip');
     const goalText = document.getElementById('goalText');
     const goalFill = document.getElementById('goalFill');
+    const shopOpen = isFeatureOpen('shop');
+    if (goalStrip) {
+      const passive = gameMode === 'career' && !shopOpen;
+      goalStrip.classList.toggle('passive', passive);
+      goalStrip.title = passive ? '' : (gameMode === 'practice' ? t('practice.change') : t('hud.branches'));
+    }
 
     if (gameMode === 'practice') {
       goalText.textContent = privateOrder?.key ? (
@@ -1770,6 +1863,14 @@
       const bonus = raceReward(0, 2, next-1).bonus;
       goalText.textContent = t('rush.progress', { score: endlessState.score, best: profile.bestEndless, next, bonus });
       goalFill.style.width = `${pct}%`;
+      return;
+    }
+
+    if (!shopOpen) {
+      const total = dayState?.queue?.length || 4;
+      const done = dayState ? Math.min(total, dayState.reviews.length) : 0;
+      goalText.textContent = t('hud.opening', { done: fmt(done), total: fmt(total) });
+      goalFill.style.width = `${Math.round((done / Math.max(1, total)) * 100)}%`;
       return;
     }
 
@@ -1821,6 +1922,7 @@
   let challengeFromTitle = false;
   let onStartScreen = true;
   let guidedTutorialActive = false;
+  let hudCoachShownInShift = false;
   let dayState = null;
   let pendingRestockDay = null;
   let pendingRestockCost = 0;
@@ -2728,6 +2830,7 @@
     const stage = isDaily ? challenges.dailyStage(todayIsoDate()) : challenges.STAGES.find((s) => s.id === stageId);
     if (!stage) return;
     if (isDaily && gameMode !== 'challenge') challengeFromTitle = onStartScreen || (gameMode === 'endless' && endlessFromTitle);
+    if (isDaily && gameMode === 'career' && window.CoachGuide) window.CoachGuide.dismissCoach('daily_challenge');
     if (gameMode === 'career' && dayState?.active) saveProfile(true);
     clearPractice();
     gameMode = 'challenge';
@@ -2939,6 +3042,7 @@
   function startDay(dayNum) {
     gameMode = 'career';
     challengeState = endlessState = null;
+    hudCoachShownInShift = false;
     profile.day = dayNum;
     const resumed = restoreCareer(profile.career);
     if (!resumed || shiftHearts?.day !== dayNum) shiftHearts = { day: dayNum, hearts: { ...(profile.hearts || {}) } };
@@ -3203,6 +3307,22 @@
     updateServeButton();
     if (restoredCup) maybeTriggerHelperCat();
     fitOrderTicket();
+    if (syncHudCoach()) drawCupScene(0);
+  }
+
+  function syncHudCoach() {
+    if (!window.CoachGuide || !ready || onStartScreen || adBusy) return null;
+    if (gameMode !== 'career' || !dayState?.active || dayState.day < 2 || dayState.index !== 0) return null;
+    if (hudCoachShownInShift || !order || order.serving) return null;
+    if (document.querySelector('.modal-overlay.open')) return null;
+    const ptr = document.getElementById('tutPointer');
+    if (ptr && ptr.style.display !== 'none') return null;
+    const shownId = window.CoachGuide.syncCoach('hud', { day: dayState.day });
+    if (shownId) {
+      hudCoachShownInShift = true;
+      syncGameplay();
+    }
+    return shownId;
   }
 
   function renderOrderTicket() {
@@ -3374,6 +3494,7 @@
     }
     if (profile.coins >= 5) addCoins(-5);
     order.mysteryRevealed = true;
+    markShiftGuideSeen('mystery_hint', false);
     saveProfile();
     document.getElementById('orderTicket').classList.remove('mystery-order');
     document.getElementById('orderTitle').innerHTML = `${order.recipe.name}${orderLoyalTag()}`;
@@ -3511,6 +3632,8 @@
 
     const guide = document.getElementById('pourGuide');
     const needShake = liquidsComplete && order.needsShake && cup.shakes < 3;
+    const needSnack = liquidsComplete && !!order.snack && !cup.snack
+      && (!isInventoryActive() || getSnackStock(order.snack) > 0);
     if (shortOnLiquid) {
       guide.innerHTML = t('guide.out', { items: hidden ? t('guide.items') : '<b>' + missingNow.join(', ') + '</b>' });
     } else if (missingNow.length) {
@@ -3531,13 +3654,21 @@
       guide.innerHTML = t('guide.tapShake');
     } else if (neededToppings.size > 0) {
       guide.innerHTML = t('guide.top');
+    } else if (needSnack) {
+      const sn = SNACKS[order.snack];
+      guide.innerHTML = t('guide.snack', { icon: sn.icon, name: sn.short });
     } else {
       guide.innerHTML = gameMode === 'practice'
         ? t('guide.practice')
         : t('guide.serve');
     }
-    const news = hidden ? '' : orderNewsLine();
-    if (news) guide.innerHTML = `<span class="guide-news">${news}</span>` + guide.innerHTML;
+    const news = orderNewsLine({ shortOnLiquid, hasMissing: missingNow.length > 0, neededLiqPage });
+    if (news) {
+      const span = document.createElement('span');
+      span.className = 'guide-news';
+      span.textContent = news;
+      guide.prepend(span);
+    }
     const basicStepsOn = gameMode === 'practice' || guidedTutorialActive || profile.day <= 5;
     guide.hidden = !basicStepsOn && !news && !missingNow.length && !hidden && !toppingUp;
     fitGuideBubble(guide);
@@ -3545,7 +3676,7 @@
     document.getElementById('fillPctText').textContent = t('tray.percent', { n: fmt(Math.min(100, Math.round(getTotalFill() * 100))) });
     // Counted in taps, like the "0/2 Đá" chip on the ticket (each tap drops 3 cubes).
     document.getElementById('iceCountText').textContent = t(cup.iceScoops === 1 ? 'tray.scoop' : 'tray.scoops', { n: fmt(cup.iceScoops) });
-    updateTutorialPointer(neededLiquidId, neededToppings, shortOnLiquid);
+    updateTutorialPointer(neededLiquidId, neededToppings, shortOnLiquid, needSnack);
   }
 
   // First-encounter tutorials: the guide hand comes back the first time a career order uses a mechanic
@@ -3556,13 +3687,57 @@
     { key: 'shake', has: (o) => !!o.needsShake },
     { key: 'topping', has: (o) => o.toppings.length > 0 }
   ];
+  function markShiftGuideSeen(id, shouldSave = false) {
+    if (gameMode !== 'career' || isLegacyPace() || !profile?.tutorials) return;
+    const key = 'c_' + id;
+    if (!profile.tutorials[key]) {
+      profile.tutorials[key] = true;
+      if (shouldSave) saveProfile();
+    }
+  }
+  function isCupMistaken() {
+    if (!order || !cup || order.serving || isMysteryHidden()) return false;
+    if (cup.layers.length > order.layers.length) return true;
+    const maxOver = getPerfectTolerance() + 0.045;
+    for (let i = 0; i < cup.layers.length; i++) {
+      const actual = cup.layers[i];
+      if (!actual || actual.amount <= 0.005) continue;
+      const req = order.layers[i];
+      if (!req || actual.liquid !== req.liquid) return true;
+      if (actual.amount > req.amount + maxOver) return true;
+    }
+    return false;
+  }
+  function shiftGuideNews(ctx = {}) {
+    if (gameMode !== 'career' || isLegacyPace() || !order || order.serving || !profile?.tutorials) return '';
+    const hidden = isMysteryHidden();
+    const shortOnLiquid = !!ctx.shortOnLiquid;
+    const hasMissing = !!ctx.hasMissing;
+    if (!hidden && !shortOnLiquid && profile.day >= 2 && !profile.tutorials.c_trash && isCupMistaken()) {
+      return t('guide.new', { hint: t('coach.trash') });
+    }
+    if (hidden && !hasMissing && !profile.tutorials.c_mystery_hint) {
+      return t('guide.new', { hint: t('coach.mystery_hint') });
+    }
+    const neededLiqPage = typeof ctx.neededLiqPage === 'number' ? ctx.neededLiqPage : -1;
+    if (!hidden && !shortOnLiquid && neededLiqPage > 0 && neededLiqPage !== liquidTrayPage && !profile.tutorials.c_tray_pager) {
+      return t('guide.new', { hint: t('coach.tray_pager') });
+    }
+    if (!hidden && !shortOnLiquid && order.snack && !cup.snack && getSnackStock(order.snack) > 0 && !profile.tutorials.c_snack_tray) {
+      return t('guide.new', { hint: t('coach.snack_tray') });
+    }
+    return '';
+  }
   function isFirstFavoriteOrder(o) {
     // Not on the very first drink of the career: that one is only about learning to pour.
     const veryFirst = dayState?.day === 1 && dayState.index === 0;
     return gameMode === 'career' && !!o && !veryFirst && !profile.tutorials?.favorite && !isMysteryHidden() && journal.likes(o, o.snack);
   }
   // A "new" line shown on top of the step guide for the whole order (a floating toast could be overwritten).
-  function orderNewsLine() {
+  function orderNewsLine(ctx = {}) {
+    const shiftNews = shiftGuideNews(ctx);
+    if (shiftNews) return shiftNews;
+    if (isMysteryHidden()) return '';
     const fresh = newMechanicsIn(order);
     if (fresh.length) return t('guide.new', { hint: t('guide.' + fresh[0].key) });
     if (isFirstFavoriteOrder(order)) return t('guide.favorite');
@@ -3577,13 +3752,14 @@
     return MECHANIC_TUTORIALS.filter((m) => !profile.tutorials[m.key] && m.has(o));
   }
   function markMechanicsSeen(o) {
+    if (o?.isMystery) markShiftGuideSeen('mystery_hint', false);
     if (isFirstFavoriteOrder(o)) profile.tutorials.favorite = true;
     // Only the note that was shown counts as learned; the next one appears on a later order.
     const first = newMechanicsIn(o)[0];
     if (first) profile.tutorials[first.key] = true;
   }
 
-  function updateTutorialPointer(neededLiquidId, neededToppings, outOfStock = false) {
+  function updateTutorialPointer(neededLiquidId, neededToppings, outOfStock = false, needSnack = false) {
     const ptr = document.getElementById('tutPointer');
     const tag = document.getElementById('tutActionTag');
     if (!ptr) return;
@@ -3596,7 +3772,8 @@
       && (autoNewPlayer || guidedTutorialActive || firstEncounter || firstRefusal)
       && order && !order.serving
       && !isMysteryHidden()
-      && !document.querySelector('.modal-overlay.open');
+      && !document.querySelector('.modal-overlay.open')
+      && !(window.CoachGuide && window.CoachGuide.isOpen());
 
     if (!showHand) {
       ptr.style.display = 'none';
@@ -3663,6 +3840,9 @@
         targetEl = document.querySelector(`#toppingTrayPager .tray-tab[data-tray-page="${tp}"]`);
         label = t('pointer.switch');
       }
+    } else if (needSnack) {
+      targetEl = document.querySelector('#snackTrayBar .snack-btn.needed-hint');
+      label = t('pointer.add');
     } else {
       targetEl = document.getElementById('btnServe');
       label = t('pointer.serve');
@@ -3747,7 +3927,9 @@
       (tId === 'berry' && cup.berry) ||
       (tId === 'citrus' && cup.citrus)
     );
-    btn.classList.toggle('ready-pulse', !!(allLayersDone && iceOk && shakeOk && topsOk && !lockedByFill && !btn.disabled));
+    const snackOk = order && (!order.snack || cup.snack === order.snack
+      || (isInventoryActive() && getSnackStock(order.snack) <= 0));
+    btn.classList.toggle('ready-pulse', !!(allLayersDone && iceOk && shakeOk && topsOk && snackOk && !lockedByFill && !btn.disabled));
     updateOutOfStockUI();
   }
 
@@ -3773,7 +3955,7 @@
   }
 
   function startPouring(liquidId, btnEl, pointerId = null) {
-    if (pouringLiquid || !order || order.serving || !isSessionActive() || onStartScreen || adBusy || document.querySelector('.modal-overlay.open')) return;
+    if (pouringLiquid || !order || order.serving || !isSessionActive() || onStartScreen || adBusy || document.querySelector('.modal-overlay.open') || (window.CoachGuide && window.CoachGuide.isOpen())) return;
     if (isInventoryActive() && getLiquidStock(liquidId) <= 1e-8) {
       window.BaristaAudio.playTrash();
       popFeedback(t('play.emptyLiquid', { item: LIQUIDS[liquidId]?.short || t('play.liquid') }));
@@ -3991,6 +4173,7 @@
       popFeedback(challengeState.stage.zeroWaste ? t('play.waste') : t('play.new'));
     } else if (hadContent && gameMode === 'career') {
       popFeedback(t('play.discard'));
+      if (profile.day >= 2) markShiftGuideSeen('trash', false);
     } else {
       popFeedback(t('play.new'));
     }
@@ -4720,6 +4903,7 @@
     if (!dayState?.active) return;
     dayState.active = false;
     guidedTutorialActive = false;
+    hudCoachShownInShift = false;
     closeAllModals();
     journalOrigin = null;
     syncGameplay();
@@ -4893,6 +5077,7 @@
     document.getElementById('btnStartNextDay').textContent = t('report.tomorrow', { n: dayState.day + 1 });
     document.getElementById('dayModal').classList.add('open');
     document.querySelector('#dayModal .day-body').scrollTop = 0;
+    if (window.CoachGuide) window.CoachGuide.syncCoach('day_report', { day: dayState.day });
   }
 
   /* ==========================================================================
@@ -6136,7 +6321,7 @@
       flags = flags * 8 + (checkLayerDone(i) ? 1 : 0) +
         (fill >= target - tolerance ? 2 : 0) + (fill >= target - .05 ? 4 : 0);
     });
-    const state = flags * 4 + (fill >= .25 ? 1 : 0) + (fill + 1e-8 >= getMinServeFill() ? 2 : 0);
+    const state = (flags * 4 + (fill >= .25 ? 1 : 0) + (fill + 1e-8 >= getMinServeFill() ? 2 : 0)) * 2 + (isCupMistaken() ? 1 : 0);
     if (state !== lastPourUI) {
       updateChecklistAndHints();
       updateShakeButton();
@@ -6150,7 +6335,8 @@
   let lastTs = performance.now();
   let wasModalOpen = false;
   function syncGameplay() {
-    const paused = onStartScreen || document.hidden || adBusy || !!document.querySelector('.modal-overlay.open');
+    const coachOpen = !!(window.CoachGuide && window.CoachGuide.isOpen());
+    const paused = onStartScreen || document.hidden || adBusy || coachOpen || !!document.querySelector('.modal-overlay.open');
     if (ready && !paused && isSessionActive()) window.GameSDK.gameplayStart();
     else window.GameSDK.gameplayStop();
     return paused;
@@ -6372,6 +6558,7 @@
     renderTrayPager(document.getElementById('liquidTrayPager'), liqPages, liquidTrayPage, (p) => {
       stopPouring();
       liquidTrayPage = p;
+      if (p > 0) markShiftGuideSeen('tray_pager', true);
       renderDispensers('liquids');
       updateChecklistAndHints();
     });
@@ -6418,6 +6605,7 @@
   function closeAllModals() {
     lastTs = performance.now();
     armedProjectKey = '';
+    if (window.CoachGuide) window.CoachGuide.hideCoach();
     if (projectPreview) { projectPreview = null; renderProjectWall(); }
     document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.remove('open'));
     const gf = document.getElementById('gameFrame');
@@ -6719,6 +6907,9 @@
     window.JournalView.render(tab, profile, Array.isArray(shift?.reviews) ? shift : null, journalRange, getUnlockedRecipes(), { armedProject: armedProjectKey, projectPreview });
     updateJournalScrollHint();
     requestAnimationFrame(updateJournalScrollHint); // the modal may only become visible after this render
+    if (window.CoachGuide && document.getElementById('journalModal')?.classList.contains('open')) {
+      window.CoachGuide.syncCoach('journal', { tab });
+    }
   }
 
   function openJournal(tab) {
@@ -6727,8 +6918,9 @@
     stopPouring();
     journalOrigin = document.querySelector('.modal-overlay.open');
     closeAllModals();
-    renderJournal(tab);
+    if (gameMode === 'career' && window.CoachGuide) window.CoachGuide.dismissCoach('journal');
     document.getElementById('journalModal').classList.add('open');
+    renderJournal(tab);
     return true;
   }
 
@@ -6813,6 +7005,7 @@
 
         const row = document.createElement('div');
         row.className = 'shop-item';
+        row.dataset.equipId = eq.id;
         row.innerHTML = `
           <div class="shop-ico">${eq.icon}</div>
           <div class="shop-info">
@@ -6842,7 +7035,7 @@
         list.appendChild(row);
       });
     } else if (tab === 'decors') {
-      list.appendChild(journalLink('themes', t('shop.themes')));
+      if (isFeatureOpen('journal')) list.appendChild(journalLink('themes', t('shop.themes')));
       const studioOpen = onSale('studio', !!profile.decorStudio?.owned?.length);
       if (decorStudio && !studioOpen) list.appendChild(saleLockRow('🎨', t('pace.studioName').replace(/^🎨\s*/, ''), 'studio'));
       if (decorStudio && studioOpen) {
@@ -6934,6 +7127,7 @@
                 journal.recordMilestones(profile, window.BARISTA_DATA);
               }
               profile.decorStudio.equipped[currentStudioSlot] = it.id;
+              if (window.CoachGuide) window.CoachGuide.dismissCoach('studio');
               applyBranchTheme();
               saveProfile(true);
               window.BaristaAudio.playResult(3);
@@ -6983,15 +7177,16 @@
         list.appendChild(row);
       });
 
+      const ownedSkins = profile.ownedSkins || ['classic'];
+      const skinsOpen = onSale('skins', ownedSkins.length > 1);
       const skinHdr = document.createElement('div');
-      skinHdr.className = 'restock-section-hdr';
+      skinHdr.className = 'restock-section-hdr' + (skinsOpen ? ' shop-skins-hdr' : '');
       skinHdr.textContent = t('shop.skins');
       list.appendChild(skinHdr);
 
-      const ownedSkins = profile.ownedSkins || ['classic'];
-      CUP_SKINS.forEach((sk) => {
+      const visibleSkins = skinsOpen ? CUP_SKINS : CUP_SKINS.filter((sk) => ownedSkins.includes(sk.id));
+      visibleSkins.forEach((sk) => {
         const owned = ownedSkins.includes(sk.id);
-        if (!owned && !onSale('skins', ownedSkins.length > 1)) { list.appendChild(saleLockRow(sk.icon, sk.name, 'skins')); return; }
         const equipped = (profile.equippedSkin || 'classic') === sk.id;
         const row = document.createElement('div');
         row.className = 'shop-item';
@@ -7018,6 +7213,7 @@
               profile.ownedSkins.push(sk.id);
             }
             profile.equippedSkin = sk.id;
+            if (skinsOpen && window.CoachGuide) window.CoachGuide.dismissCoach('skins');
             journal.recordMilestones(profile, window.BARISTA_DATA);
             saveProfile();
             window.BaristaAudio.playResult(3);
@@ -7028,6 +7224,7 @@
         row.appendChild(btn);
         list.appendChild(row);
       });
+      if (!skinsOpen) list.appendChild(saleLockRow('✨', t('pace.skinsName'), 'skins'));
     } else if (tab === 'branches') {
       BRANCHES.slice(1).forEach((b) => {
         const owned = profile.branch >= b.id;
@@ -7069,6 +7266,8 @@
 
     syncRewardButtons();
     document.getElementById('shopModal').classList.add('open');
+    list.scrollTop = 0;
+    if (window.CoachGuide) window.CoachGuide.syncCoach('shop', { tab });
   }
 
   function openRecipesModal(tab = currentBookTab) {
@@ -7077,7 +7276,9 @@
     stopPouring();
     closeAllModals();
     currentBookTab = tab;
+    const rndOpen = isFeatureOpen('rnd');
     document.querySelectorAll('.shop-tab[data-book-tab]').forEach((t) => {
+      if (t.dataset.bookTab === 'rnd') t.hidden = !rndOpen;
       t.classList.toggle('active', t.dataset.bookTab === tab);
     });
 
@@ -7112,7 +7313,7 @@
             <div class="d">${unlocked ? stepsTxt : t('book.buy', { items: r.reqLiquids.filter((l) => !profile.ownedLiquids.includes(l)).map((l) => LIQUIDS[l].name).join(', ') })}</div>
           </div>
         `;
-        if (unlocked && gameMode === 'career' && dayState?.active && !order?.serving) {
+        if (unlocked && gameMode === 'career' && dayState?.active && !order?.serving && isFeatureOpen('practice')) {
           const train = document.createElement('button');
           train.className = 'shop-buy practice-small';
           train.textContent = t('book.train');
@@ -7223,7 +7424,7 @@
         list.appendChild(row);
       });
     } else {
-      list.appendChild(journalLink('cards', t('friend.cards')));
+      if (isFeatureOpen('journal')) list.appendChild(journalLink('cards', t('friend.cards')));
       CUSTOMERS.forEach((c) => {
         const unlocked = !c.reqStars || profile.stars >= c.reqStars;
         const h = profile.hearts[c.id] || 0;
@@ -7250,7 +7451,7 @@
             ${story ? `<div class="friend-story">“${story}”</div>` : ''}
           </div>
         `;
-        if (h >= 50) {
+        if (h >= 50 && isFeatureOpen('journal')) {
           const btn = document.createElement('button');
           btn.className = 'journal-link';
           btn.textContent = t('friend.tales');
@@ -7285,6 +7486,7 @@
             applyBranchTheme();
             refreshDispenserStockBadges();
             renderSnackTrayBar();
+            if (window.CoachGuide) window.CoachGuide.dismissCoach('gift');
             saveProfile(true);
             window.BaristaAudio.playResult(3);
             const snackLabel = viaSnack ? (SNACKS[recheck.snackId]?.name || t('friend.pastry')) : t('friend.gift');
@@ -7322,6 +7524,8 @@
       });
     }
     document.getElementById('recipesModal').classList.add('open');
+    list.scrollTop = 0;
+    if (window.CoachGuide) window.CoachGuide.syncCoach('recipes', { tab });
   }
 
   let resetArmed = false;
@@ -7331,10 +7535,8 @@
     const musOn = window.BaristaAudio.isMusicEnabled();
     const bSfx = document.getElementById('btnToggleSound');
     const bMus = document.getElementById('btnToggleMusic');
-    const bStartMus = document.getElementById('btnStartMusic');
     if (bSfx) bSfx.textContent = t(sfxOn ? 'sound.on' : 'sound.off');
     if (bMus) bMus.textContent = t(musOn ? 'music.on' : 'music.off');
-    if (bStartMus) bStartMus.textContent = t(musOn ? 'music.on' : 'music.off');
   }
 
   // One check-in path for the quests tab and the title card: one claim, one save.
@@ -7347,6 +7549,7 @@
     if (!r) return null;
     if (r.coins) addCoins(r.coins);
     if (r.xp) awardBaristaXp(r.xp);
+    if (window.CoachGuide) window.CoachGuide.dismissCoach('checkin');
     saveProfile(true);
     updateQuestBadgeUI();
     window.BaristaAudio.playResult(3);
@@ -7414,14 +7617,15 @@
     gameMode = 'career';
     onStartScreen = true;
     guidedTutorialActive = false;
+    hudCoachShownInShift = false;
     closeAllModals();
     const ptr = document.getElementById('tutPointer');
     if (ptr) ptr.style.display = 'none';
     syncGameplay();
 
     applyBranchTheme();
-    renderStartLabels();
     document.getElementById('startScreen').classList.remove('hidden');
+    renderStartLabels();
   }
 
   function renderStartLabels() {
@@ -7447,10 +7651,16 @@
     refreshAudioLabels();
     applyFeatureGates();
     renderStartToday();
+    if (window.CoachGuide && onStartScreen
+      && !document.getElementById('startScreen').classList.contains('hidden')
+      && !document.querySelector('.modal-overlay.open')) {
+      window.CoachGuide.syncCoach('start', { day: profile.day });
+    }
   }
 
   function hideStartScreen() {
     onStartScreen = false;
+    if (window.CoachGuide) window.CoachGuide.hideCoach();
     document.getElementById('startScreen').classList.add('hidden');
     if (profile.settings.music) {
       window.BaristaAudio.startMusic();
@@ -7460,12 +7670,16 @@
 
   function openSettingsModal() {
     stopPouring();
+    if (window.CoachGuide) window.CoachGuide.hideCoach();
     disarmImport();
     refreshSettingsLabels();
     document.getElementById('saveCodeBox').value = '';
     document.getElementById('saveMsg').textContent = '';
     document.getElementById('saveMsg').className = 'save-msg';
     document.getElementById('settingsModal').classList.add('open');
+    const settingsBox = document.querySelector('#settingsModal .modal-box');
+    if (settingsBox) settingsBox.scrollTop = 0;
+    if (window.CoachGuide) window.CoachGuide.syncCoach('settings', { day: profile.day });
   }
 
   function refreshSettingsLabels() {
@@ -7494,6 +7708,7 @@
     saveProfile();
     applyMotionPreference();
     refreshSettingsLabels();
+    if (window.CoachGuide) window.CoachGuide.refreshText();
     if (onStartScreen) renderStartLabels();
     else {
       if (gameMode === 'career' && dayState?.active) {
@@ -7554,14 +7769,27 @@
   window.addEventListener('resize', () => {
     fitGameFrame();
     updateChecklistAndHints();
+    if (window.CoachGuide) window.CoachGuide.positionCoach();
   });
   window.addEventListener('orientationchange', () => {
-    setTimeout(() => { fitGameFrame(); updateChecklistAndHints(); }, 120);
+    setTimeout(() => { fitGameFrame(); updateChecklistAndHints(); if (window.CoachGuide) window.CoachGuide.positionCoach(); }, 120);
   });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', () => {
       fitGameFrame();
       updateChecklistAndHints();
+      if (window.CoachGuide) window.CoachGuide.positionCoach();
+    });
+  }
+
+  if (window.CoachGuide) {
+    window.CoachGuide.init({
+      getProfile: () => profile,
+      save: () => saveProfile(),
+      isSandboxMode: () => gameMode !== 'career',
+      t,
+      getFrameScale: () => currentFrameScale || 1,
+      onHide: () => { lastTs = performance.now(); }
     });
   }
 
@@ -7599,6 +7827,7 @@
     if (gameMode === 'practice') return practicePicker();
     if (gameMode === 'challenge') return openChallengesModal();
     if (gameMode === 'endless') return;
+    if (!isFeatureOpen('shop')) return;
     window.BaristaAudio.playPop();
     if (window.BaristaGoals) {
       const goal = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA);
@@ -7627,7 +7856,7 @@
     if (btn && !btn.disabled && btn.offsetParent !== null) btn.click();
   }
   function gameKeysActive() {
-    return ready && !onStartScreen && !adBusy && !document.querySelector('.modal-overlay.open');
+    return ready && !onStartScreen && !adBusy && !document.querySelector('.modal-overlay.open') && !(window.CoachGuide && window.CoachGuide.isOpen());
   }
   function isFieldKey(e) {
     return document.activeElement?.closest(fieldSelector) || e.target?.closest?.(fieldSelector);
@@ -7646,6 +7875,11 @@
     const focus = document.activeElement;
     if (code === 'Escape') {
       if (e.repeat || adBusy) return;
+      if (window.CoachGuide && window.CoachGuide.isOpen()) {
+        e.preventDefault();
+        window.CoachGuide.dismissCoach();
+        return;
+      }
       const modal = [...document.querySelectorAll('.modal-overlay.open')].at(-1);
       if (!modal || modal.matches('#restockModal, #dayModal, #challengeResultModal, #endlessModal')) return;
       const close = modal.querySelector('[data-close-modal], #btnClosePractice, #btnCloseChallenges, #btnCloseJournal, #btnCancelPlan, #btnHelpGotIt');
@@ -7695,13 +7929,21 @@
   // The red dot opens the tab that actually has something to claim.
   document.getElementById('btnQuests').onclick = (e) => {
     window.BaristaAudio.playPop();
+    if (profile.day >= 2 && gameMode === 'career' && window.CoachGuide) window.CoachGuide.dismissCoach('quests');
     openQuestsModal(e.currentTarget.dataset.claimTab || currentQuestTab);
   };
-  document.getElementById('btnShop').onclick = () => { window.BaristaAudio.playPop(); openShopModal(currentShopTab); };
+  document.getElementById('btnShop').onclick = () => {
+    window.BaristaAudio.playPop();
+    if (window.CoachGuide) window.CoachGuide.dismissCoach('shop');
+    openShopModal(currentShopTab);
+  };
   document.getElementById('btnRecipes').onclick = () => {
     window.BaristaAudio.playPop();
     if (gameMode === 'practice') practicePicker();
-    else openRecipesModal(currentBookTab === 'rnd' && !isFeatureOpen('rnd') ? 'recipes' : currentBookTab);
+    else {
+      if (profile.day >= 3 && gameMode === 'career' && window.CoachGuide) window.CoachGuide.dismissCoach('recipes');
+      openRecipesModal(currentBookTab === 'rnd' && !isFeatureOpen('rnd') ? 'recipes' : currentBookTab);
+    }
   };
   document.getElementById('btnPractice').onclick = practicePicker;
   document.getElementById('btnStartChallenges').onclick = openChallengesModal;
@@ -7710,12 +7952,17 @@
       openRestockModal(pendingRestockDay);
     } else if (gameMode === 'career' && dayState && !dayState.active) {
       document.getElementById('dayModal').classList.add('open');
+      if (window.CoachGuide) window.CoachGuide.syncCoach('day_report', { day: dayState.day });
     } else if (gameMode === 'endless' && endlessState && !endlessState.active) {
       document.getElementById('endlessModal').classList.add('open');
     } else if (gameMode === 'challenge' && challengeState && !challengeState.active) {
       document.getElementById('challengeResultModal').classList.add('open');
     }
     if (onStartScreen && !document.querySelector('.modal-overlay.open')) renderStartLabels();
+    else if (!onStartScreen && !document.querySelector('.modal-overlay.open') && gameMode === 'career' && dayState?.active) {
+      updateChecklistAndHints();
+      syncHudCoach();
+    }
   }
 
   document.getElementById('btnCloseChallenges').onclick = () => {
@@ -7792,10 +8039,10 @@
     window.BaristaAudio.playPop();
   };
   if (motionQuery?.addEventListener) motionQuery.addEventListener('change', applyMotionPreference);
-  document.getElementById('btnStartMusic').onclick = toggleMusicSetting;
 
   document.getElementById('btnSwapGoal').onclick = e => {
     e.stopPropagation();
+    if (gameMode === 'career' && window.CoachGuide) window.CoachGuide.dismissCoach('swap_goal');
     showMainGoal = !showMainGoal;
     updateJourneyPin();
   };
@@ -7888,9 +8135,22 @@
     }
   };
   document.getElementById('btnCloseJournal').onclick = () => {
-    closeAllModals();
-    if (journalOrigin) journalOrigin.classList.add('open');
+    const origin = journalOrigin;
     journalOrigin = null;
+    closeAllModals();
+    if (origin) {
+      origin.classList.add('open');
+      if (window.CoachGuide) {
+        if (origin.id === 'dayModal') window.CoachGuide.syncCoach('day_report', { day: dayState?.day });
+        else if (origin.id === 'questsModal') window.CoachGuide.syncCoach('quests', { tab: currentQuestTab });
+        else if (origin.id === 'recipesModal') window.CoachGuide.syncCoach('recipes', { tab: currentBookTab });
+      }
+    } else if (onStartScreen) {
+      renderStartLabels();
+    } else if (gameMode === 'career' && dayState?.active) {
+      updateChecklistAndHints();
+      syncHudCoach();
+    }
   };
 
   document.getElementById('btnStartPlay').onclick = () => {
@@ -7899,7 +8159,9 @@
 
   document.getElementById('btnModes').onclick = () => {
     window.BaristaAudio.playPop();
+    if (window.CoachGuide) window.CoachGuide.dismissCoach('modes');
     document.getElementById('modesModal').classList.add('open');
+    if (window.CoachGuide) window.CoachGuide.syncCoach('modes', { day: profile.day });
   };
   document.getElementById('btnStartEndless').onclick = () => {
     closeAllModals();
@@ -7923,7 +8185,6 @@
     document.getElementById('helpModal').classList.add('open');
   }
 
-  document.getElementById('btnStartHelp').onclick = openHelpModal;
   document.getElementById('btnSettingsHelp').onclick = openHelpModal;
   document.getElementById('btnHelpPractice').onclick = () => {
     if (guidedTutorialActive) {
@@ -7948,6 +8209,7 @@
     window.BaristaAudio.playPop();
     closeAllModals();
     updateChecklistAndHints();
+    syncHudCoach();
   };
 
   document.getElementById('btnStartSettings').addEventListener('click', () => {
@@ -7977,6 +8239,7 @@
 
   document.getElementById('btnExportSave').onclick = async () => {
     disarmImport();
+    if (window.CoachGuide) window.CoachGuide.dismissCoach('backup');
     if (gameMode === 'career' && dayState?.active) saveProfile();
     const code = window.SaveManager.exportCode(profile);
     const box = document.getElementById('saveCodeBox');
@@ -8108,6 +8371,7 @@
     profile.tutorials.restock = true;
     saveProfile();
     document.getElementById('restockTutBox').style.display = 'none';
+    if (window.CoachGuide) window.CoachGuide.positionCoach();
     window.BaristaAudio.playPop();
   };
 
@@ -8140,8 +8404,13 @@
     openDayReviewsModal();
   };
 
+  document.getElementById('dayDetails').addEventListener('toggle', () => {
+    if (window.CoachGuide) window.CoachGuide.positionCoach();
+  });
+
   document.getElementById('btnDayOpenShop').onclick = () => {
     window.BaristaAudio.playPop();
+    if (window.CoachGuide) window.CoachGuide.dismissCoach('shop');
     openShopModal('ingredients');
   };
 

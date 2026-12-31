@@ -555,3 +555,639 @@ Dưới đây là báo cáo review độc lập (chỉ đọc) cho 6 task Đợt
    - Khi mở Thử thách hằng ngày từ Đua Điểm, giữ `challengeFromTitle = onStartScreen || (gameMode === 'endless' && endlessFromTitle)`.
 7. **[P2] Bổ sung test còn thiếu so với `plan.md`:**
    - Thêm unit test `pk-pace` (`tutorials.pace` legacy vs v2 + save Ngày 3 có Khoai Môn/R&D) vào `docs/save-test.cjs` và unit test `rt-goals` (`levelGoal(45)`, `activeTaleGoal`) vào `docs/progression-test.cjs`; cân nhắc thêm fallback `BaristaGoals` cho `tomorrowLabel` sau Ngày 20.
+
+
+# Khảo sát lần 3: nút Dự báo hiện sớm, Nhập theo gợi ý thiếu hướng dẫn (nguyên văn)
+
+Lệnh: `agy -p "$(cat docs/agent/agy-nhapkho.txt)" < /dev/null` — 2026-12-31, nhánh `nguoi-moi-onboarding`, commit e03a50c. Prompt kèm trích đoạn PACE, `createQuickRestockCard`, `openRestockModal`, HTML màn nhập kho, chuỗi i18n và đoạn test onboarding.
+
+---
+
+### 1. Nguyên nhân gốc
+
+1. **Nút `📊 Dự báo chi tiết & tự chọn ngân sách` (`#btnForecast`) hiện ngay ở Ngày 2:**
+   - Trong [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1331), `openRestockModal(targetDay)` gán text cho `#btnForecast` mà **không kiểm tra `PACE`** (khác với `weather`, `snacks`, `marketing`). `PACE` cũng chưa có khóa `forecast`.
+   - Trong [index.html](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L541), `#btnForecast` nằm sẵn ngoài danh sách và luôn hiển thị từ buổi nhập kho đầu tiên (Ngày 2), đúng lúc người chơi đang phải tiếp nhận hộp quy tắc HSD + Shop + Nhật ký + Sữa Dâu.
+
+2. **Nút `⚡ Nhập theo gợi ý` (`#btnQuickRestock`) không có hướng dẫn:**
+   - Hộp `#restockTutBox` trong [index.html](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L527-L536) chỉ nêu 3 quy tắc HSD/khóa kho, không nhắc gì đến nhập nhanh.
+   - `createQuickRestockCard()` trong [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1314-L1318) chỉ render nút + dòng tóm tắt nguyên liệu/số khách/tiền dư; không có lời giải thích 1 chạm hay highlight lần đầu. Hệ thống `#guide` trong ca không dùng ở màn nhập kho.
+
+---
+
+### 2. Đề xuất thiết kế & cách sửa cụ thể
+
+#### A. Lịch mở nút `📊 Dự báo chi tiết & tự chọn ngân sách`
+- **Đề xuất mở ở Ngày 4 (`PACE.v2.forecast = 4`, `PACE.legacy.forecast = 2`):**
+  - **Ngày 2** (chưa có tiền thuê, chưa thời tiết): chỉ giữ `⚡ Nhập theo gợi ý` + nhập tay, giảm tải nhận thức lần đầu gặp kho.
+  - **Ngày 3** đã dày tính năng (`practice`, `weather`, `custom` + bắt đầu thu tiền thuê mặt bằng).
+  - **Ngày 4** đang **trống mechanic** trong `PACE.v2` (chỉ có vị `mango` ở shop, có thể mở sớm bằng 12⭐). Mở `forecast` ở Ngày 4 giúp người chơi làm quen thanh trượt ngân sách ngay sau khi vừa cảm nhận biến động thời tiết/tiền thuê ở Ngày 3, và **kịp trước Ngày 5 (Ngày cao điểm đầu tiên + Khách VIP)**.
+- **Cách hiển thị:**
+  - Trong `openRestockModal(targetDay)`: ẩn hoàn toàn nút khi `targetDay < paceDay('forecast')` bằng `btnForecast.hidden = !forecastOpen` (đã có `[hidden] { display:none !important; }` ở [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L2)). Không cần dòng khóa mờ để màn Ngày 2–3 gọn.
+  - Thêm guard trong `showForecast()` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1224)): `if (pendingRestockDay < paceDay('forecast')) return;`.
+  - Thêm `'forecast'` vào `PACE_MECHANICS` ([game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L892)) + key `pace.k.forecast` (`📊 Dự báo nhập kho` / `📊 Stock forecast`) để cuối Ngày 3 báo teaser "Ngày mai".
+  - (Tùy chọn) Gắn class `.just-unlocked` cho `#btnForecast` ở lần đầu mở (cờ `u_forecast`) nếu muốn đồng bộ hiệu ứng mở khóa.
+
+#### B. Hướng dẫn cho nút `⚡ Nhập theo gợi ý`
+- **Trông thế nào & đặt ở đâu:**
+  - Đặt **ngay bên trong thẻ `.quick-restock`, phía trên nút `#btnQuickRestock`** (nguyên tắc gần kề không gian, không làm `#restockTutBox` phình to đẩy nút xuống khỏi màn hình điện thoại 320×568):
+    - 1 dòng callout nhỏ `.quick-restock-tip`:
+      - VI: `💡 Lần đầu nhập kho? Bấm 1 chạm để tự mua đủ hàng cho ca hôm nay — không cần tính tay.`
+      - EN: `💡 New to stocking? Tap once to buy enough for today's shift—no math needed.`
+    - Gắn class `.just-unlocked` (đã có sẵn trong [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3450-L3460), sẵn hỗ trợ `reduced-motion`) lên `#btnQuickRestock`.
+- **Trạng thái & khi nào tắt:**
+  - Dùng cờ riêng `profile.tutorials.quickRestock` (boolean, mặc định `false`) thay vì dùng chung `tutorials.restock`:
+    - Tránh việc bấm `Đã hiểu ✓` đóng hộp quy tắc HSD làm tắt oan tip trên nút nhập nhanh; ngược lại bấm nhập nhanh cũng không đóng đột ngột hộp quy tắc HSD trước khi người chơi kịp đọc.
+  - **Tự tắt (`profile.tutorials.quickRestock = true`) khi xảy ra 1 trong 3 hành động:**
+    1. Bấm `#btnQuickRestock` (đã dùng xong, lưu ngay trong `applyStockPlan`).
+    2. Bấm `#btnConfirmOpenDay` khi `targetDay >= 2` (đã tự nhập tay & mở ca thành công, giống `tutorials.restock`).
+    3. Bấm `#btnBuyPlan` trong bảng Dự báo (nếu người chơi `legacy` hoặc bỏ qua sang dùng Dự báo).
+
+---
+
+### 3. Rủi ro cần lưu ý
+
+- **Save cũ (`tutorials.pace === 'legacy'`):**
+  - Đặt `PACE.legacy.forecast = 2` → người chơi cũ từ Ngày 2 trở đi vẫn thấy `#btnForecast`, không bị khóa lại tính năng đã thấy.
+  - Trong [save-manager.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L211-L224), migrate `quickRestock` theo đúng chuẩn các tutorial khác:
+    `quickRestock: typeof rawTutorials.quickRestock === 'boolean' ? rawTutorials.quickRestock : clampInt(raw.day, 1, 9999, 1) > 2`
+    → Save kỳ cựu (`day > 2`) không bị hiện lại tip tân thủ; save Ngày 2 vẫn giữ tip.
+- **Tương thích [browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs):**
+  - **Pass `?lang=en` ([browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1974-L1982)):** Ở `day === 2` test bấm `click('btnForecast')` rồi `scan(el('forecastModal'))`. Pass này chạy với `profile.tutorials.pace = 'legacy'` ([browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L126)), nên với `PACE.legacy.forecast = 2` test vẫn pass. Tuy nhiên nếu ai chạy pass EN bằng `v2` sẽ fail ở `day === 2` — nên lưu ý giữ `legacy` hoặc chỉ click `btnForecast` khi `!el('btnForecast').hidden`.
+  - **Suite forecast ([browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1808-L1842)):** Chạy ở `day = 5`, `pace = 'legacy'` → không bị ảnh hưởng.
+  - **Suite `testOnboarding` & `testPace` ([browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L911-L968)):** Chạy `pace = 'v2'`.
+    - Check `vet` / `fresh` ([browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L911-L914)) tương thích hoàn toàn với quy tắc migration `day > 2`.
+    - Check `startLocked` ở `day = 3` ([browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L958-L959)) chỉ assert `!includes('Trà Đào Cam')` → thêm `forecast` vào `PACE_MECHANICS` không làm vỡ check này.
+    - Check `scan()` ở pass EN kiểm tra `scrollWidth <= clientWidth + 1` và regex không sót tiếng Việt → text `.quick-restock-tip` bắt buộc có bản dịch EN và `white-space: normal` để không tràn ở viewport 320px.
+- **Trùng key i18n sẵn có:** [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L570-L573) và [i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L752-L760) đang có key trùng `plan.quick`, `plan.left`, `plan.buy`. Cần đặt tên key mới hoàn toàn (vd. `plan.quickTip`, `pace.k.forecast`).
+
+---
+
+### 4. Các trường hợp biên (Edge cases)
+
+1. **Ví không đủ tiền mua gói gợi ý (`!plan.spent`, `short === true`):**
+   - Nhánh `if (!plan.spent)` trong `createQuickRestockCard` return sớm, không có `#btnQuickRestock`.
+   - Phải render `.quick-restock-tip` **sau** nhánh `if (!plan.spent)` để không hiện hướng dẫn trỏ vào nút không tồn tại; đồng thời **không** set `quickRestock = true` ở nhánh này.
+2. **Kho đã đủ theo dự báo (`!plan.spent`, `short === false`):**
+   - Tương tự, vào nhánh `if (!plan.spent)` nên tự động **không** hiện tip hay glow thừa.
+3. **Bug biên phát hiện thêm — Ví = 0 🪙 và kho rỗng (lúc hiện `#restockBailout`):**
+   - Tại [game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1309): `const short = planStock(forecast, Infinity).spent > 0 && profile.coins > 0;`.
+   - Khi `profile.coins === 0` và kho rỗng, `short` thành `false`, khiến thẻ hiển thị sai `✅ Kho đủ theo dự báo` ngay dưới banner cứu trợ hết nguyên liệu. Nên sửa thành `const short = planStock(forecast, Infinity).spent > 0;` (hoặc ẩn `.quick-restock` khi đang hiển thị `#restockBailout`).
+4. **Mua đồ ở Shop hoặc đổi gói Quảng bá rồi quay lại màn nhập kho:**
+   - `openRestockModal` vẽ lại toàn bộ `#restockList`, nên tip/glow tự đồng bộ theo số dư và trạng thái `quickRestock` mới nhất.
+
+---
+
+### 5. Danh sách thay đổi đề xuất
+
+| File | Thay đổi |
+| --- | --- |
+| [js/game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js) | • Thêm `forecast: 4` vào `PACE.v2` và `forecast: 2` vào `PACE.legacy`; thêm `'forecast'` vào `PACE_MECHANICS`.<br>• `openRestockModal(targetDay)`: ẩn `#btnForecast` khi `targetDay < paceDay('forecast')`.<br>• `showForecast()`: thêm guard `pendingRestockDay < paceDay('forecast')`.<br>• `createQuickRestockCard(targetDay)`: sửa điều kiện `short` khi `coins === 0`; trong nhánh `plan.spent > 0`, nếu `!profile.tutorials.quickRestock` thì render `<div class="quick-restock-tip">${t('plan.quickTip')}</div>` và gắn `.just-unlocked` cho `#btnQuickRestock`; khi bấm nút thì set `profile.tutorials.quickRestock = true`.<br>• `#btnConfirmOpenDay` & `buyPlan()`: set `profile.tutorials.quickRestock = true` (với `#btnConfirmOpenDay` khi `targetDay >= 2`). |
+| [js/save-manager.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js) | • Thêm `quickRestock: false` vào `createDefaultState().tutorials`.<br>• Migrate trong `migrateAndSanitize()`: `quickRestock` giữ boolean nếu có, ngược lại `day > 2`. |
+| [js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js) | • Thêm `plan.quickTip` và `pace.k.forecast` cho cả `vi` và `en`. |
+| [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css) | • Thêm style `.quick-restock-tip` (nền vàng nhạt/viền gọn, chữ nhỏ rõ ràng, `margin-bottom: 6px`, cho phép wrap ở màn 320px). |
+| [docs/browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs) | • Trong `testOnboarding` (`paceV2 = true`): thêm check `#btnForecast` ẩn ở Ngày 2–3 và hiện ở Ngày 4; check `.quick-restock-tip` + `.just-unlocked` hiện ở Ngày 2 khi có nút, tắt sau khi bấm `#btnQuickRestock`, và không hiện khi ví thiếu tiền (`coins = 5`) hoặc kho đã đủ.<br>• Check `vet.quickRestock === true` và `fresh.quickRestock === false`; check `legacy` save vẫn mở `#btnForecast` ở Ngày 2. |
+
+
+# Khảo sát lần 4: kiểm kê toàn bộ nút, lịch mở khóa và hệ thống hướng dẫn (nguyên văn)
+
+Lệnh: `agy -p "$(cat docs/agent/agy-huongdan.txt)" < /dev/null` — 2026-12-31, nhánh `nguoi-moi-onboarding`, commit e03a50c. Gemini tự đọc code trong workspace.
+
+---
+
+Dưới đây là kết quả kiểm kê toàn bộ nút/điều khiển tương tác và phương án thiết kế lại hệ thống mở khóa + hướng dẫn người mới cho **Boba Paws Barista** (chỉ phân tích, chưa sửa file nào).
+
+---
+
+## A. Bảng kiểm kê đầy đủ mọi nút & điều khiển tương tác
+
+> Ký hiệu cột **Hiện từ ngày (v2)**: ghi rõ **(KHÔNG QUA PACE/GATE)** với nút hiện ngay lập tức mà không đi qua `PACE` / `FEATURE_GATES` ([game.js:569-586](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L569-L586), [892-938](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L892-L938)).
+> Lưu ý quy ước: trong `finishDay()` ([game.js:4806](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4806)), `profile.day` tăng lên `2` **trước** khi mở `#dayModal` cuối Ngày 1, nên mọi nút kiểm tra `profile.day >= 2` đều đã mở ngay ở báo cáo cuối Ngày 1.
+
+### 1. Màn bắt đầu (`#startScreen` & `#modesModal`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `#btnStartMusic` ([index.html:25](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L25), [game.js:7795](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7795)) | Bật/tắt nhạc nền | Luôn `hidden` trong HTML | Không có | Nút thừa sau `pk-slim`, vẫn còn listener và cập nhật label ở `refreshAudioLabels`. |
+| `#btnStartPlay` ([index.html:48](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L48), [game.js:7896](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7896)) | Mở quán / vào ca Sự nghiệp | Ngày 1 (chính) | Chữ tự giải thích | Ổn, là CTA duy nhất ở Ngày 1. |
+| `#btnModes` ([index.html:50](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L50), [game.js:929-933](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L929-L933)) | Mở `#modesModal` (Chế độ phụ) | Ngày 3 (khi Luyện pha mở) | Viền sáng `.just-unlocked` khi có chế độ con mới mở | Chỉ sáng viền, không nói bên trong vừa mở chế độ nào và khác Sự nghiệp ra sao. |
+| `#btnStartJournal` ([index.html:51](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L51), [game.js:907](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L907)) | Mở Sổ quán (tab Tuần) | Ngày 2 (`FEATURE_GATES.journal`) | Viền sáng `.just-unlocked` + `title` chuột | Mobile không thấy `title`, chỉ thấy icon `📔` nên người mới không biết là sổ sự kiện/thống kê. |
+| `#btnStartSettings` ([index.html:52](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L52), [game.js:7911](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7911)) | Mở Cài đặt, Cách chơi, Đổi ngôn ngữ | Ngày 1 **(KHÔNG QUA GATE)** | Icon `⚙️` | Nơi duy nhất chứa Cách chơi & đổi ngôn ngữ ở màn đầu, nhưng không có chỉ dẫn. |
+| `#btnStartCheckin` ([game.js:7381](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7381)) | Nhận quà Điểm danh hôm nay (1 chạm) | Ngày 2 (`profile.day >= 2`) | Nhãn quà ngay bên trái | Không giải thích chuỗi 7 ngày nghỉ không mất tiến độ & Tem 🎟️ dùng để làm gì. |
+| `#btnStartDailyQuests` ([game.js:7397](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7397)) | Mở tab Nhiệm vụ Hôm nay | Ngày 2 (`profile.day >= 2`) | Nhãn `📅 Nhiệm vụ hôm nay a/3` | Không phân biệt với nhiệm vụ ca; mở ra gặp ngay mục "Đổi Xu lấy Tem trang trí Studio" dù Studio tới Ngày 14. |
+| `#btnStartDailyChallenge` ([game.js:2815](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2815), [7404](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7404)) | Chơi Thử thách Hằng ngày | Ngày 9 (`challenges`) | Nhãn thưởng `🎟️ + XP` | Không có giải thích ngắn rằng mỗi ngày thực chỉ thưởng 1 lần khi đạt ≥ 2⭐ và không tốn kho. |
+| `#btnStartEndless` ([index.html:61](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L61), [game.js:907](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L907)) | Bắt đầu Đua Điểm (Endless Rush) | Ngày 6 (`PACE.v2.endless`) | Viền sáng `.just-unlocked` + dòng Help #4 | Chưa giải thích luật 3 mạng, không tốn nguyên liệu kho, kiếm xu & kỷ lục. |
+| `#btnStartChallenges` ([index.html:62](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L62), [game.js:907](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L907)) | Mở 30 Màn Thử Thách | Ngày 9 (`PACE.v2.challenges`) | Viền sáng `.just-unlocked` | Chỉ thấy số sao `(0/90 ⭐)`, không có giải thích 1 câu ở lần mở đầu. |
+| `#btnPractice` ([index.html:63](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L63), [game.js:907](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L907)) | Mở Luyện pha tự do | Ngày 3 (`PACE.v2.practice`) | Viền sáng `.just-unlocked` | Chưa nêu lợi ích ngay ở nút (luyện pha không tốn kho, không giới hạn thời gian). |
+| `[data-close-modal]` trong `#modesModal` ([index.html:64](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L64)) | Đóng sheet Chế độ | Khi mở `#modesModal` | Tự giải thích | Ổn. |
+
+### 2. HUD trong ca (`.hud-bar` & `#goalStrip`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `#btnEndless` ([index.html:77](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L77), [game.js:925](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L925)) | Ẩn trong Sự nghiệp; nút `🏠 Thoát` ở Luyện/Đua/Thử thách | Khi vào chế độ phụ (Ngày 3+) | Nhãn `🏠 Thoát` | Trên màn hẹp chỉ còn icon `🏠` ([game.js:1726](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1726)); lần đầu vào Luyện/Đua nên nhắc có thể thoát về ca đang dở bất cứ lúc nào. |
+| `#btnQuests` (`🎯`, [index.html:78](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L78), [game.js:268](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L268)) | Mở Nhiệm vụ Ca / Hôm nay + Hạng quán + XP | Ngày 1 **(KHÔNG QUA GATE)** | Chấm đỏ khi có quà (tắt chấm đỏ `daily` ở Ngày 1) | Hiện từ Ngày 1 nhưng không có hướng dẫn; mở ra thấy tab "Hôm nay" (điểm danh, Tem Studio) và 2 thanh tiến độ (Hạng F–S + Barista Lv) gây ngợp ở 3 phút đầu. |
+| `#btnShop` (`🏪`, [index.html:79](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L79), [game.js:907](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L907)) | Mở Cửa hàng (4 tab) | Ngày 2 (`FEATURE_GATES.shop`) | Viền sáng `.just-unlocked` + Help #4 | Chỉ sáng viền; không giải thích khác biệt giữa "Cửa hàng (mở khóa vĩnh viễn)" và "Nhập kho (mua nguyên liệu tiêu hao)". |
+| `#btnRecipes` (`📖`, [index.html:80](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L80), [game.js:7701](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7701)) | Mở Sổ Công thức / R&D / Khách quen | Ngày 1 **(KHÔNG QUA GATE)** | Không có | Hiện từ Ngày 1 nhưng bên trong lại lộ 3 nút khóa: tab `🧪 R&D` (Ngày 6), nút `🧋 Luyện` (Ngày 3), nút `💌 Album bưu thiếp` (Ngày 2). Khi R&D mở ở Ngày 6, `#btnRecipes` cũng **không hề phát sáng** (`rnd` thiếu trong `FEATURE_BUTTONS`). |
+| `#btnSettings` (`⚙️`, [index.html:81](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L81), [game.js:7756](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7756)) | Cài đặt, Tạm dừng/Cách chơi, Lưu mã BP3 | Ngày 1 **(KHÔNG QUA GATE)** | Không có | Người mới không biết mở modal giữa ca sẽ tự tạm dừng thanh kiên nhẫn của khách, và có thể bật lại bàn tay hướng dẫn ở đây. |
+| `#goalStrip` ([index.html:86](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L86), [game.js:7598](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7598)) | Thanh mục tiêu tiếp theo (bấm để nhảy thẳng tới nơi làm) | Ngày 1 **(KHÔNG QUA GATE)** | Không có | **LỖI NGHIÊM TRỌNG:** Trên Ngày 1, thanh hiện mục tiêu Chi nhánh Sân Vườn; bấm vào gọi `openShopModal('branches')` → bị chặn `"🔒 Cửa hàng mở từ Ngày 2"`. Ở chế độ Luyện pha, bấm thanh này để đổi món nhưng không có chỉ dẫn. |
+| `#journeyPin` ([index.html:88](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L88), [game.js:1685](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1685)) | Ghim mục tiêu Hành trình 5A / Truyện Tri kỷ 5B | Barista Lv.20 (`journey.unlocked`) | Không có | Tự thay thế dòng mục tiêu chính mà không giới thiệu lần đầu. |
+| `#btnSwapGoal` (`⇄`, [index.html:89](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L89), [game.js:7797](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7797)) | Đổi qua lại giữa Ghim 5A/5B và Mục tiêu chính | Barista Lv.20 (khi có ghim) | `title` chuột | Icon `⇄` nhỏ, không có gợi ý lần đầu trên mobile. |
+
+### 3. Điều khiển pha chế (Canvas, `.side-controls`, `.ingredients-dock`, `#snackTrayBar`, phiếu món)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `.liquid-btn` (tạo động, [game.js:6357](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6357)) | Nhấn giữ để rót nước (phím `1–5`) | Ngày 1 | Bàn tay `#tutPointer` + `#pourGuide` + viền `.needed-hint` | Tốt cho cơ chế rót; chưa giải thích thanh mực tồn kho + số ly trên bình khi sang Ngày 2. |
+| `.top-btn` (tạo động, [game.js:6391](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6391)) | Chạm để thêm Đá / Topping (phím `Q–T`) | Ngày 1 | Bàn tay `#tutPointer` + `#pourGuide` + `.needed-hint` | Khá tốt. Trên Ngày 1, 3 topping chưa có hàng (trừ Kem tặng & Đá ∞) hiện số `0` xám; nên rõ ràng hơn khi sang Ngày 2 bắt đầu tiêu kho. |
+| `#liquidTrayPager .tray-tab` & `#toppingTrayPager .tray-tab` ([game.js:6331](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6331)) | Chuyển khay 1 / 2 khi sở hữu > 5 loại (phím `[ ]`) | Khi mua vị thứ 6 (từ Ngày 9–12+) | Chấm sáng `.has-needed`; bàn tay chỉ hiện nếu hand đang bật | Đến lúc mua vị thứ 6 thì đã qua Ngày 5 (bàn tay & bong bóng cơ bản đã tắt), người mới dễ lúng túng không thấy bình mới mua ở khay 1. |
+| `#cupCanvas` chạm trực tiếp ([game.js:7572](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7572)) | Chạm vào ly để lắc khi món cần lắc | Ngày 1 (khi món cần lắc) | Nhắc trong `#pourGuide` (`hoặc chạm vào ly`) | Đã có hướng dẫn. |
+| `#btnShake` ([index.html:474](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L474), [game.js:3713](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3713)) | Lắc ly 3 lần (phím `Space`) | Ngày 1 (hiện khi đổ ≥ 25% và cần lắc/Ẩn Ý) | Bàn tay `#tutPointer` + `#pourGuide` (cờ `tutorials.shake`) | Đã tốt. |
+| `#btnServe` ([index.html:478](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L478), [game.js:3733](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3733)) | Giao ly cho khách (khóa dưới 95%, phím `Enter`) | Ngày 1 | Bàn tay `#tutPointer` + `#pourGuide` + `.ready-pulse` | Đã tốt. |
+| `#btnOutOfStock` ([index.html:482](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L482), [game.js:1087](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1087)) | Xin lỗi & từ chối khách khi thiếu hàng | Khi thiếu nguyên liệu (Ngày 1+) | Bàn tay `#tutPointer` + `#pourGuide` (cờ `tutorials.outOfStock`) | Đã tốt cho cả trường hợp thiếu nước và thiếu topping. |
+| `#btnTrash` ([index.html:486](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L486), [game.js:4006](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4006)) | Đổ bỏ ly đang pha để pha lại | Ngày 1 **(KHÔNG QUA GATE)** | **Không có** | Không nhắc người chơi biết đổ bỏ sẽ mất lượng nước/topping đã dùng trong kho (từ Ngày 2) và bị phạt ở màn Thử thách Không Đổ Bỏ. |
+| `.snack-btn` trong `#snackTrayBar` ([game.js:752](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L752)) | Thêm bánh ngọt bán kèm ly (phím `Z–C`) | Ngày 7 (khi có bánh trong kho / đơn) | Viền `.needed-hint` | **THIẾU HƯỚNG DẪN + LỖI NHỎ:** `#pourGuide` hoàn toàn không nhắc chạm bánh (`updateChecklistAndHints` [game.js:3510-3535](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3510-L3535) nhảy thẳng sang `GIAO LY` dù khách gọi bánh). |
+| `.hint-reveal-btn` ([game.js:3410](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3410)) | Mở gợi ý cho Đơn Ẩn Ý (`-5 🪙` hoặc miễn phí, phím `H`) | Ngày 10 (`PACE.v2.mystery`) | `#pourGuide` nói "Đọc kỹ lời thoại..." | Lần đầu gặp Đơn Ẩn Ý không có hộp/dòng "✨ Mới!" giải thích trade-off: tự đoán đúng thưởng `+15 🪙`, bấm Gợi ý tốn `5 🪙` và mất thưởng đoán. |
+
+### 4. Báo cáo cuối ngày (`#dayModal` & `#dayReviewsModal`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `<summary>` trong `#dayDetails` ([index.html:518](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L518)) | Mở rộng bảng sổ sách chi tiết | Cuối Ngày 1 | Nhãn "Xem chi tiết" | Ổn, gọn. |
+| `#btnDayReviews` ([index.html:521](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L521), [game.js:4877](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4877)) | Xem đánh giá từng ly trong ca (`#dayReviewsModal`) | Cuối Ngày 1 (bên trong `<details>`) | Không có | Nằm sau `<details>` nên ổn, không làm rối màn chính; mở ra có nút Đóng ([index.html:634](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L634)). |
+| `#btnDayJournal` ([index.html:522](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L522), [game.js:4831](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4831)) | Mở Sổ quán (tab Thống kê) | Cuối Ngày 1 (vì `profile.day` đã thành 2) **(KHÔNG QUA `FEATURE_BUTTONS`)** | Không có | Không gắn `.just-unlocked` và không có hướng dẫn dù đây có thể là lần đầu người chơi thấy Sổ quán. |
+| `#btnDayNextGoal` ([index.html:524](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L524), [game.js:4825](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4825)) | Chạm để nhảy tới nơi làm Mục tiêu tiếp theo | Cuối Ngày 1 **(KHÔNG QUA GATE)** | Không có | Cuối Ngày 1 mục tiêu lại chỉ tới Chi nhánh Sân Vườn (680 🪙, 24 ⭐ — quá xa) thay vì hướng dẫn mua Sữa Dâu / thiết bị cơ bản; không nói rõ là nút bấm được. |
+| `.friend-moment` trong `#dayFriends` ([game.js:2926](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2926)) | Thẻ khách lên cấp thân thiết (bấm mở tab Khách quen) | Khi khách vượt mốc 3/10/25/50 ❤️ | Có câu thoại khách | Không có mũi tên `→` hay gợi ý chạm để xem bảng quyền lợi tình bạn. |
+| `#dayTale` ([index.html:527](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L527), [game.js:6440](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6440)) | Lối tắt mở Truyện Tri kỷ 5B | Khi đạt 50 ❤️ | Nhãn tự mô tả | Ổn (chỉ hiện khi có việc làm ngay). |
+| `#dayWorkshop` ([index.html:528](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L528), [game.js:6453](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6453)) | Lối tắt mở Ca chủ đề 5C | Barista Lv.25+ | Nhãn tự mô tả | Ổn (chỉ hiện khi có ca mở). |
+| `#dayGraduation` ([index.html:529](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L529), [game.js:6462](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6462)) | Lối tắt mở Tốt nghiệp 5E | Barista Lv.47+ | Nhãn tự mô tả | Ổn. |
+| `.trip-task` & `.trip-album-link` trong `#dayJourney` ([journey-view.js:42-50](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey-view.js#L42-L50)) | Chọn nhiệm vụ Hành trình 5A / mở Album | Barista Lv.20+ | Có dòng `hint` nhỏ bên dưới | Lần đầu mở Lv.20 nên có coach mark ngắn. |
+| `#btnStartNextDay` ([index.html:533](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L533), [game.js:8092](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8092)) | Chuyển sang màn Nhập kho sáng hôm sau | Cuối Ngày 1+ | Tự giải thích | Ổn. |
+| `#btnDayOpenShop` ([index.html:534](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L534), [game.js:8143](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8143)) | Mở Cửa hàng & Nâng cấp | Cuối Ngày 1 (`profile.day` đã thành 2) **(KHÔNG QUA `FEATURE_BUTTONS`)** | **Không có** | Không gắn `.just-unlocked` và không có hướng dẫn dù cuối Ngày 1 chính là thời điểm tốt nhất để giới thiệu Cửa hàng & Sữa Dâu! |
+| `#btnDoubleCoinsAd` ([index.html:535](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L535), [game.js:8195](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8195)) | Xem QC thưởng xu (`max(35, boa)`) | Cuối Ngày 1+ (ẩn nếu `adBlocked`) | Nhãn `+N 🪙` | Không cần coach mark (tự giải thích), chỉ cần giữ gọn. |
+
+### 5. Nhập kho buổi sáng (`#restockModal`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `#btnDismissRestockTut` ([index.html:548](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L548), [game.js:8106](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8106)) | Đóng hộp quy tắc kho `#restockTutBox` | Sáng Ngày 2 (cờ `tutorials.restock`) | Chính là hộp chữ 3 gạch đầu dòng | Hộp chữ khá dài, chiếm chỗ trên 320×568, nhưng lại **không nói gì** về nút `⚡ Nhập theo gợi ý`. |
+| `#btnForecast` ([index.html:560](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L560), [game.js:1321](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1321)) | Mở `#forecastModal` (Dự báo chi tiết & chọn ngân sách) | Sáng Ngày 2 **(KHÔNG QUA PACE)** | **Không có** | **LỖI (a) CHỦ DỰ ÁN PHÁT HIỆN:** Hiện ngay Ngày 2 dù không có trong lịch mở dần và trùng chức năng với nút Nhập gợi ý. |
+| `#btnClaimBailout` ([game.js:1355](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1355)) | Nhận gói tiếp tế khẩn cấp miễn phí (+3 cà phê, +3 sữa) | Khi kho cạn & ví < 14 🪙 | Dòng giải thích đi kèm | Ổn, tự giải thích rõ ràng. |
+| Nút Sửa máy trong `#restockMaintBox` ([game.js:546](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L546), [1371](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1371)) | Sửa máy pha khi độ bền < 70% | Khi độ bền < 70% (khoảng Ngày 3–4) | Dòng trạng thái trong thẻ | Không có hướng dẫn lần đầu giải thích máy mòn làm hẹp vạch rót PERFECT. |
+| `#btnQuickRestock` ([game.js:1307](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1307)) | Mua 1 chạm gói nguyên liệu vừa đủ theo dự báo | Sáng Ngày 2+ (khi cần mua & đủ tiền) | **Không có** | **LỖI (b) CHỦ DỰ ÁN PHÁT HIỆN:** Không có hướng dẫn nào. Ngoài ra khi ví `0 🪙` và kho trống, dòng ghi chú báo sai `"✅ Kho đủ theo dự báo"` ([game.js:1299](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1299)). |
+| `.mkt-card` (4 gói quảng bá, [game.js:1405](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1405)) | Chọn gói quảng bá cho ca hôm nay | Ngày 8 (`PACE.v2.marketing`) khi ví ≥ 45 🪙 | Mô tả nhỏ trong từng thẻ | Không có coach mark lần đầu ở Ngày 8 giải thích tiền quảng bá trừ ngay và tác dụng chỉ trong ca hôm nay. |
+| Nút `+N ly (X🪙)` từng bình nước ([game.js:1464](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1464)) | Nhập tay từng bình nước (FIFO, HSD 3+ ngày) | Sáng Ngày 2+ | Hộp `#restockTutBox` + nhãn HSD | Ổn khi kết hợp coach mark Nhập theo gợi ý. |
+| Nút `+N (X🪙)` từng topping ([game.js:1513](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1513)) | Nhập tay từng topping (hết hạn cuối ngày) | Sáng Ngày 2+ | Hộp `#restockTutBox` | Ổn. |
+| Nút `+N (X🪙)` từng bánh ngọt ([game.js:1560](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1560)) | Nhập bánh ngọt bán kèm | Ngày 7 (`PACE.v2.snacks`) | Nhãn giá bán trong thẻ | Không có hướng dẫn lần đầu ở Ngày 7 nói bánh không nằm trong gói gợi ý tự động, phải nhập tay và chạm khay bánh trong ca để bán kèm. |
+| `#btnConfirmOpenDay` ([index.html:564](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L564), [game.js:8114](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8114)) | Xác nhận mở quán ngày mới | Sáng Ngày 2+ | Đổi chữ khi bị khóa vì thiếu hàng | Ổn. |
+| `#btnRestockOpenShop` ([index.html:565](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L565), [game.js:8133](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8133)) | Mở Cửa hàng ngay từ màn Nhập kho | Sáng Ngày 2+ **(KHÔNG QUA `FEATURE_BUTTONS`)** | **Không có** | Nếu người chơi bỏ qua Shop ở báo cáo cuối Ngày 1, vào Nhập kho cũng không có chỉ dẫn nút này mở hương vị/thiết bị mới. |
+
+### 6. Dự báo chi tiết (`#forecastModal`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `#stockBudget` (`<input type="range">`, [index.html:578](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L578)) | Kéo chọn mức ngân sách tối đa muốn chi | Sáng Ngày 2 **(KHÔNG QUA PACE)** | Nhãn + `#planNote` ngắn | Không có hướng dẫn lần đầu giải thích kéo thanh trượt để giữ lại tiền thuê/mua nâng cấp, hệ thống tự ưu tiên nguyên liệu dễ thiếu nhất. |
+| `#btnBuyPlan` ([index.html:583](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L583), [game.js:1265](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1265)) | Mua trọn gói theo ngân sách đang kéo | Khi mở `#forecastModal` | Tự giải thích | Ổn. |
+| `#btnCancelPlan` ([index.html:584](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L584)) | Quay lại màn Nhập kho không mua | Khi mở `#forecastModal` | Tự giải thích | Ổn. |
+
+### 7. Cửa hàng (`#shopModal` — 4 tab)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `[data-shop-tab="ingredients"]` ([index.html:643](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L643)) | Tab Nguyên liệu (4 vị mở thêm) | Ngày 2 | Tên tab | Mua vị mới được tặng sẵn 1 bình 4 ly nhưng không có dòng nhắc cho người mới. |
+| Nút mua từng vị `.shop-buy` ([game.js:6769](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6769)) | Mở khóa vị mới (Sữa Dâu N2, Đào N4/12⭐, Khoai Môn N9/30⭐, Soda N12/45⭐) | Theo `SALE` | Dòng khóa mờ cho vị chưa mở bán | Ổn, có `showShortfall`. |
+| `[data-shop-tab="equipment"]` ([index.html:644](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L644)) | Tab Thiết bị (sửa máy + 5 thiết bị) | Ngày 2 **(toàn bộ thiết bị trừ Mèo phụ bếp bán ngay Ngày 2)** | Không có | `plan.md` dự kiến thiết bị cơ bản mở Ngày 4, nhưng code hiện bán luôn từ Ngày 2 (cùng lúc với Sữa Dâu, Trang trí, Chi nhánh). Nút Sửa máy 100% vẫn hiện ở trên cùng dù máy mới tinh. |
+| Nút Sửa máy & nâng cấp thiết bị `.shop-buy` ([game.js:546](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L546), [6823](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6823)) | Sửa máy / nâng cấp Lv.1–3 (+ Bậc Thầy Lv.4–5 ở Barista Lv.12) | Ngày 2 (Mèo phụ bếp: Ngày 10) | Mô tả buff từng cấp | Lần đầu mở Mèo phụ bếp (Ngày 10) nên nhắc rõ có lương mỗi ngày. |
+| `[data-shop-tab="decors"]` ([index.html:645](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L645)) | Tab Trang trí + Studio + Mẫu ly + Lối sang Màu tường | Ngày 2 | Không có | Ngày 2 mở tab này thấy **quá nhiều thứ khóa/lẫn lộn**: nút nhảy sang Sổ quán (`themes`), dòng khóa Studio (Ngày 14/55⭐), 5 đồ trang trí tăng boa (200–350🪙), và **4 dòng khóa Skin ly** (Ngày 12/45⭐). |
+| Nút `journalLink('themes', ...)` ([game.js:6838](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6838)) | Nhảy sang Sổ quán tab Trang trí tường miễn phí | Ngày 2 | Nhãn chữ | Nhảy xuyên modal khá đột ngột nếu chưa biết Sổ quán. |
+| `.studio-slot-btn` (6 vị trí), nút "Mặc định", nút mua/gắn `.shop-buy` Studio ([game.js:6867-6915](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6867-L6915)) | Chọn 6 vị trí trang trí Studio (36 món, mua bằng Xu/Tem 🎟️, 4/6 cùng bộ +8% XP) | Ngày 14 hoặc 55 ⭐ (`SALE.studio`) | Banner Set Bonus chỉ hiện sau khi đã đủ bộ | Không có coach mark khi Studio mở bán giải thích quy tắc 4/6 món cùng bộ +8% XP và dùng Tem 🎟️ từ Điểm danh/Nhiệm vụ hôm nay. |
+| Nút mua 5 đồ Decor cơ bản & 5 Skin ly `.shop-buy` ([game.js:6964](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L6964), [7005](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7005)) | Mua đồ tăng boa / mua & đeo mẫu ly | Decor: Ngày 2; Skin: Ngày 12/45⭐ | Mô tả buff trong thẻ | Skin ly mở ở Ngày 12 chưa có thông báo/coach mark. |
+| `[data-shop-tab="branches"]` ([index.html:646](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L646)) & nút mở rộng ([game.js:7045](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7045)) | Mở Chi nhánh Sân Vườn (680🪙, 24⭐) & Rooftop (1650🪙, 55⭐) | Ngày 2 | Mô tả tiền thuê & giá bán | Không giải thích khi lên chi nhánh mới thì **tiền thuê mỗi ngày tăng** nhưng giữ nguyên toàn bộ đồ đã mua. |
+| `#btnSponsorAd` ([index.html:649](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L649), [game.js:8206](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8206)) | Xem QC nhận tài trợ +45 🪙 (1 lần/ngày game) | Ngày 2 (ẩn khi `adBlocked`) | Nhãn chữ | Tự giải thích, ổn. |
+| `[data-close-modal]` ([index.html:650](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L650)) | Đóng Cửa hàng | Luôn có | Tự giải thích | Ổn. |
+
+### 8. Nhiệm vụ (`#questsModal` — 2 tab)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `[data-quest-tab="shift"]` ([index.html:678](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L678)) & nút Nhận thưởng nhiệm vụ ca ([game.js:507](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L507)) | Xem Hạng quán F–S, Barista Lv/XP, 3 nhiệm vụ ca hiện tại | Ngày 1 **(KHÔNG QUA GATE)** | Không có | Không giải thích nhiệm vụ hoàn thành nếu quên bấm Nhận sẽ tự cộng khi hết ca; 2 thanh Hạng quán và Barista Lv đặt chồng lên nhau không giải thích sự khác biệt. |
+| `[data-quest-tab="daily"]` ([index.html:679](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L679)) | Tab Hôm nay (theo ngày thực): Thử thách ngày, Điểm danh 7 ngày, 3 nhiệm vụ ngày, Đổi Xu lấy Tem | Ngày 1 **(KHÔNG QUA GATE — dù màn đầu ẩn tới Ngày 2!)** | Không có | **LỖI LỆCH LỊCH:** Hiện ngay Ngày 1, giới thiệu sớm Tem Barista 🎟️ và Studio (Ngày 14) ngay lúc người mới còn chưa rót xong ly đầu tiên. |
+| `#btnDailyChallenge` ([game.js:2815](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2815)) | Chơi Thử thách hằng ngày từ tab Hôm nay | Ngày 9 (`challenges`) | Nhãn thưởng | Thiếu hướng dẫn ngắn ở lần đầu. |
+| `#btnDailyCheckin` ([game.js:372](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L372)) | Bấm điểm danh nhận quà ngày thực | Ngày 1 **(nên từ Ngày 2)** | Nhãn quà | Nên đồng bộ mở từ Ngày 2 cùng `startToday`. |
+| `[data-claim-real-quest]` ([game.js:402](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L402)) | Nhận thưởng Tem 🎟️ + XP nhiệm vụ ngày thực | Ngày 1 **(nên từ Ngày 2)** | Nhãn thưởng | Không giải thích Tem 🎟️ dùng làm gì trước Ngày 14. |
+| `#btnExchangeTicket` ([game.js:433](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L433)) | Đổi 180 🪙 lấy 1 Tem 🎟️ (tối đa 3 lần/ngày) | Ngày 1 **(KHÔNG QUA GATE, trong khi Studio mở Ngày 14!)** | Dòng chữ nhỏ "Dùng Xu dư đổi Tem Studio" | **BẪY NGƯỜI MỚI:** Người chơi Ngày 2–5 có thể tiêu nhầm 180 🪙 đổi Tem mà tới Ngày 14 mới có chỗ xài! |
+| `#btnQuestJournal` ([index.html:681](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L681), [game.js:907](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L907)) | Mở Sổ quán (tab Tuần) | Ngày 2 (`FEATURE_BUTTONS.journal`) | Viền sáng `.just-unlocked` | Ổn về gate, cần 1 câu giải thích ngắn cho Sổ quán. |
+| `[data-close-modal]` ([index.html:685](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L685)) | Đóng Nhiệm vụ | Luôn có | Tự giải thích | Ổn. |
+
+### 9. Sổ Công thức / R&D / Khách quen (`#recipesModal` — 3 tab)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `[data-book-tab="recipes"]` ([index.html:694](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L694)) | Xem danh sách công thức, tỷ lệ, giá bán | Ngày 1 **(KHÔNG QUA GATE)** | Không có | Chưa có hướng dẫn ngắn (tra nhanh công thức & nguyên liệu cần mua để mở món mới). |
+| `.practice-small` (`🧋 Luyện`, [game.js:7116](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7116)) | Luyện pha ngay 1 công thức cụ thể giữa ca | Ngày 1 **(KHÔNG QUA GATE hiển thị!)** | Không có | **LỖI LỚN:** Nút hiện ngay Ngày 1–2 trong ca, bấm vào bị chặn `"🔒 Luyện pha mở từ Ngày 3"`. Sau Ngày 3, cần nhắc nhẹ: luyện pha sẽ tạm giữ nguyên ca đang dở. |
+| `[data-book-tab="rnd"]` ([index.html:695](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L695), [game.js:7075](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7075)) | Tab Bàn Nghiên cứu R&D (ghép 2 vị tìm 6 món Signature) | **Tab luôn hiện từ Ngày 1** (bấm bị chặn tới Ngày 6) | Có hướng dẫn chữ bên trong khi mở được | **2 LỖI:** (1) Tab hiện từ Ngày 1–5 gây bấm vào ăn thông báo khóa; (2) Ngày 6 mở khóa nhưng `rnd` **thiếu khỏi `FEATURE_BUTTONS`** nên cả `#btnRecipes` lẫn tab `rnd` đều không phát sáng! |
+| `.rnd-liq-btn` & nút `Thử ghép (80🪙)` ([game.js:7140-7168](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7140-L7168)) | Chọn 2 vị đang có và trả 80🪙 để thử nghiệm (sai hoàn 50%) | Ngày 6 (`PACE.v2.rnd`) | Đoạn `lab.how` + icon gợi ý bên dưới | Đã có văn bản giải thích bên trong, thêm 1 coach mark ngắn khi R&D mở lần đầu là đủ rõ. |
+| `[data-book-tab="customers"]` ([index.html:696](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L696)) | Xem 6 khách hàng, tim ❤️, cấp tình bạn, món thích 💌 | Ngày 1 **(KHÔNG QUA GATE)** | Không có | Chưa giải thích ngắn làm sao tăng tim (giao ly ngon) và lợi ích của tim (tăng boa, truyện, món riêng). |
+| `journalLink('cards', ...)` trong tab Khách quen ([game.js:7221](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7221)) | Mở Album Bưu Thiếp & Mời khách trong Sổ quán | Ngày 1 **(KHÔNG QUA GATE hiển thị!)** | Không có | **LỖI LỚN:** Hiện ngay Ngày 1, bấm vào bị chặn `"🔒 Sổ quán mở từ Ngày 2"`. |
+| `.gift-btn` (`🎁 +2❤️ (40🪙)`) & `.snack-gift` (`🥐 Tặng bánh`, [game.js:7295-7315](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7295-L7315)) | Tặng quà hoặc tặng bánh tồn kho để +2 ❤️ (1 lần/khách/ngày) | Khi khách đạt ≥ 10 ❤️ (Bạn bè) | Nhãn nút | Không có coach mark lần đầu đạt 10 ❤️ giải thích tặng quà lên tim nhanh + +15 XP, có thể dùng bánh thừa trong kho. |
+| Nút `📖 Truyện Tri kỷ` trong thẻ khách ([game.js:7254](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7254)) | Mở truyện 3 chương của khách Tri kỷ | Khi khách đạt ≥ 50 ❤️ | Nhãn nút | Ổn, gắn với mốc 50 ❤️. |
+| `[data-close-modal]` ([index.html:699](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L699)) | Đóng Sổ Công thức | Luôn có | Tự giải thích | Ổn. |
+
+### 10. Sổ quán (`#journalModal` — 9 tab!)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `[data-journal="week"]` ([index.html:658](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L658)) | Sự kiện Tuần (chu kỳ 7 ngày game, thưởng 40🪙 + mở chủ đề Đêm) | Ngày 2 | Dòng `week.rules` | Đã có quy tắc chữ bên trong. |
+| `[data-journal="badges"]` ([index.html:659](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L659)) | 12 Huy hiệu thành tích | Ngày 2 | Dòng `badge.rules` | Ổn. |
+| `[data-journal="cards"]` ([index.html:660](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L660)) & nút `[data-invite]` (`💌 Mời (70🪙)`, [journal-view.js:59](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L59)) | Album 6 Bưu thiếp + Gửi thiệp mời khách ghé ca sau | Ngày 2 | Dòng `invite.rules` | Ngày 2 ví còn ít xu, nút `Mời (70🪙)` xuất hiện ngay cạnh khách chưa có nguyên liệu/sao; cần giải thích ngắn ở lần đầu đủ tiền/có thể mời. |
+| `[data-journal="stats"]` ([index.html:661](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L661)) + `[data-range]` (`7/14/30 ca`, [journal-view.js:81](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L81)) + `[data-copy-metrics]` ([journal-view.js:118](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L118)) | Lãi/lỗ từng ca, lọc 7/14/30 ca, bảng mốc tiến độ, nút sao chép JSON telemetry | Ngày 2 | Dòng `stats.costs` | **NÚT DEBUG RÒ RỈ:** `[data-copy-metrics]` ("📋 Sao chép chỉ số") chép chuỗi JSON dev ra clipboard — vô nghĩa với người chơi Poki! |
+| `[data-journal="themes"]` ([index.html:662](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L662)) & `[data-theme]` ([journal-view.js:129](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journal-view.js#L129)) | Đổi miễn phí 5 chủ đề tường & họa tiết quầy | Ngày 2 | Dòng `theme.rules` | Tốt, nhưng ngày 2 người chơi đã mở sẵn `Hoa Nở` (sau 1 ca) mà không được báo vào đây đổi miễn phí. |
+| `[data-journal="journey"]` ([index.html:663](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L663)) + `[data-trip]`, `[data-label]`, `[data-trip-page]` ([journey-view.js:42-74](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/journey-view.js#L42-L74)) + `[data-grad-*]` ([graduation.js:151-178](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/graduation.js#L151-L178)) | Hành trình 5A (chọn thẻ mục tiêu lấy dấu & nhãn ly) + Tốt nghiệp 5E (Lv.45–50) | **Tab hiện từ Ngày 2 (khóa cứng tới Lv.20!)** | Có `trip.rules` sau khi mở | **HIỆN QUÁ SỚM:** Hiện tab ở Ngày 2 (phút thứ 3) trong khi Lv.20 là phút ~60+. Làm thanh tab Sổ quán phình thành 9 tab! |
+| `[data-journal="tales"]` ([index.html:664](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L664)) + `[data-tale]` (`read/list/style/guest/follow/brew/display/pin`, [tales-view.js:15-30](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales-view.js#L15-L30)) | Truyện Tri kỷ 5B (6 khách × 3 chương, mở ở 50 ❤️) | **Tab hiện từ Ngày 2 (khóa tới 50 ❤️!)** | Có `tale.intro` bên trong | **LỖI SPOILER + HIỆN SỚM:** Mở ở Ngày 2 làm lộ rõ hình & tên **Corgi** và **Capybara** dù ở tab Khách quen đang giấu bóng đen `❓ ???` ([tales-view.js:23-31](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/tales-view.js#L23-L31))! |
+| `[data-journal="workshop"]` ([index.html:665](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L665)) + `[data-workshop]`, `[data-workshop-pace]`, `[data-display]`, `[data-lab-sign]` ([workshop.js:192-228](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/workshop.js#L192-L228)) | Ca chủ đề 5C (5 chuỗi, mở ở Barista Lv.25–45) | **Tab hiện từ Ngày 2 (khóa tới Lv.25!)** | Có mô tả bên trong | **HIỆN QUÁ SỚM:** Gây choáng ngợp cho người mới Ngày 2. |
+| `[data-journal="projects"]` ([index.html:666](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L666)) + `[data-proj-build]`, `[data-proj-tint]`, `[data-proj-toggle]`, `[data-proj-preview]` ([projects.js:340-369](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/projects.js#L340-L369)) | Dự án lớn 5D (4 góc tường, 3 bước/góc, mở ở Barista Lv.30) | **Tab hiện từ Ngày 2 (khóa tới Lv.30!)** | Có hướng dẫn trong tab | **HIỆN QUÁ SỚM:** Gây choáng ngợp cho người mới Ngày 2. |
+| `#btnCloseJournal` ([index.html:669](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L669)) | Quay lại màn trước | Khi mở `#journalModal` | Tự giải thích | Ổn. |
+
+### 11. Luyện tập (`#practiceModal` & `#practiceResult`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `.practice-choice` ([game.js:2588](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2588)) | Chọn 1 món đã mở để tập pha | Ngày 3 (`PACE.v2.practice`) | Dòng `practice.rules` trên đầu modal | Ổn. |
+| `#btnClosePractice` ([index.html:593](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L593)) | Đóng danh sách luyện | Ngày 3+ | Tự giải thích | Ổn. |
+| `#btnRepeatPractice`, `#btnChangePractice`, `#btnFinishPractice` ([index.html:601-603](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L601-L603)) | Pha lại món này / Đổi món / Thoát luyện | Sau khi giao ly luyện | Tự giải thích | Ổn. |
+
+### 12. Đua Điểm (`#endlessModal`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `#btnRetryEndless`, `#btnExitEndless` ([index.html:709-710](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L709-L710)) | Chơi lại Đua Điểm / Về màn đầu hoặc ca dở | Ngày 6 (`PACE.v2.endless`) | Tự giải thích (`rush.note` bên trên) | Ổn; chỉ cần coach mark khi nút Đua mới mở ở Ngày 6. |
+
+### 13. Thử Thách 30 Màn (`#challengesModal` & `#challengeResultModal`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `[data-challenge-stage]` ([game.js:2708](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2708)) | Bắt đầu / Chơi lại từng màn 1–30 | Ngày 9 (`PACE.v2.challenges`) | Dòng `challenge.rules` + mô tả luật từng màn | Ổn; thêm coach mark khi mới mở Ngày 9 để giải thích thưởng lần đầu & 3⭐ lấy Tem 🎟️. |
+| `#btnCloseChallenges`, `#btnNextChallenge`, `#btnRetryChallenge`, `#btnBackChallenges`, `#btnExitChallengeResult` ([index.html:613, 622-625](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L613)) | Điều hướng danh sách / màn tiếp / thử lại / thoát | Ngày 9+ | Tự giải thích | Ổn. |
+
+### 14. Cài đặt (`#settingsModal`) & Hướng dẫn (`#helpModal`)
+
+| ID / Nút (file:dòng) | Tính năng | Hiện từ ngày (v2) | Hướng dẫn hiện có | Vấn đề |
+|---|---|---|---|---|
+| `#btnToggleMusic`, `#btnToggleSound`, `#btnToggleMotion`, `#btnToggleLang` ([index.html:725-729](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L725-L729)) | Nhạc, SFX, Giảm chuyển động, Đổi ngôn ngữ VI/EN | Ngày 1 | Nhãn động rõ ràng | Ổn. |
+| `#btnStartHelp` ([index.html:730](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L730), [game.js:7926](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7926)) | Nút Cách chơi cũ | Luôn `hidden` trong HTML | Không có | Nút thừa sau `pk-slim`, chỉ giữ lại để không vỡ script cũ (nên xác minh rồi dọn gọn nếu không test nào gọi). |
+| `#btnSettingsHelp` ([index.html:731](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L731)) | Mở `#helpModal` (Cách chơi & bật bàn tay chỉ dẫn) | Ngày 1 | Nhãn chữ | Nên nhắc nhẹ trong nút/coach rằng có thể bật lại bàn tay hướng dẫn ở đây. |
+| `#btnExportSave`, `#btnImportSave` ([index.html:738-739](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L738-L739)) | Xuất / Khôi phục mã lưu `BP3.` (2 chạm xem trước) | Ngày 1 | Tiêu đề + xác nhận 2 chạm | Chưa có 1 dòng ngắn giải thích dùng để chuyển tiến độ sang máy/trình duyệt khác. |
+| `#btnResetSave` ([index.html:742](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L742)) | Xóa tiến độ chơi lại từ Ngày 1 (2 chạm xác nhận) | Ngày 1 | Xác nhận 2 chạm | Ổn. |
+| `#btnBackToTitle`, `[data-close-modal]` ([index.html:743-744](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L743-L744)) | Về màn đầu (ẩn khi đang ở màn đầu) / Đóng | Ngày 1 | Tự giải thích | Ổn. |
+| `#btnHelpPractice`, `#btnHelpGotIt` ([index.html:796-797](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L796-L797)) | Bật/tắt bàn tay chỉ dẫn cả ca / Đóng Help | Ngày 1 | 5–6 bước chữ trong `#helpModal` | Bước 4 trong `#helpModal` nhắc sẵn Đua Điểm / Mèo phụ bếp ngay cả ở Ngày 1; ổn nếu coi là tổng quan, nhưng `#btnHelpPractice` nên có nhãn rõ hơn ("Bật bàn tay hướng dẫn pha"). |
+
+---
+
+## B. Các lỗi nghiêm trọng kiểu "nút Dự báo"
+
+### 1. Nút hiện sớm hơn lịch mở dần (`PACE`)
+1. **`#btnForecast` (`index.html:560`, `game.js:1321`)**: Hiện ngay sáng Ngày 2 dù không nằm trong `PACE`.
+2. **Tab `Hôm nay` (`[data-quest-tab="daily"]`, `index.html:679`) & toàn bộ nút Điểm danh / Nhiệm vụ ngày / Đổi Xu lấy Tem**: Hiện ngay **Ngày 1** trong `#questsModal`, dù màn đầu đã chủ đích ẩn `startToday` tới Ngày 2 và tắt chấm đỏ `daily` ở Ngày 1.
+3. **`#btnExchangeTicket` (`game.js:433`)**: Cho người chơi đổi `180 🪙 → 1 🎟️` ngay từ **Ngày 1**, trong khi **Studio trang trí** (nơi duy nhất tiêu Tem 🎟️) tới **Ngày 14 / 55 ⭐** mới mở! Người mới rất dễ đốt nhầm toàn bộ tiền vốn đầu game.
+4. **4 tab cuối game của Sổ quán (`journey` Lv.20, `tales` 50❤️, `workshop` Lv.25, `projects` Lv.30)** ([index.html:663-666](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L663-L666)): Đều hiện đầy đủ ngay sáng Ngày 2, biến Sổ quán thành 9 tab rối mắt ở phút thứ 3.
+5. **Tab Thiết bị (`equipment`) & Trang trí (`decors`) & Chi nhánh (`branches`) trong Shop**: Đều mở toang ở Ngày 2 (dù `plan.md` từng định thiết bị cơ bản ở Ngày 4); riêng tab Trang trí hiện sẵn 5 dòng khóa (1 Studio + 4 Skin ly) làm người mới rối mắt.
+
+### 2. Nút đang hiện nhưng bấm vào lại dẫn tới tính năng CHƯA MỞ (dead-end / "tự vả")
+1. **`#goalStrip` trong ca Ngày 1** ([game.js:7598](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7598)): Hiện trên HUD Ngày 1, bấm vào gọi `openShopModal('branches')` → báo `"🔒 Cửa hàng mở từ Ngày 2"`.
+2. **Nút `.practice-small` (`🧋 Luyện`) trong Sổ Công thức** ([game.js:7116](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7116)): Hiện ở Ngày 1–2, bấm vào báo `"🔒 Luyện pha mở từ Ngày 3"`.
+3. **Tab `[data-book-tab="rnd"]` (`🧪 R&D`) trong Sổ Công thức** ([index.html:695](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L695)): Hiện từ Ngày 1–5, bấm vào báo `"🔒 R&D mở từ Ngày 6"`.
+4. **Nút `journalLink('cards', ...)` (`💌 Album Bưu Thiếp & Mời khách`) trong tab Khách quen** ([game.js:7221](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L7221)): Hiện ở Ngày 1, bấm vào báo `"🔒 Sổ quán mở từ Ngày 2"`.
+
+### 3. Nút xuất hiện nhưng KHÔNG có hướng dẫn / bị sót chỉ dẫn mở khóa
+1. **`#btnQuickRestock` (`⚡ Nhập theo gợi ý`, `game.js:1307`)**: Không có hướng dẫn nào; cộng thêm lỗi biên ví `0 🪙` + kho thiếu lại in `"✅ Kho đủ theo dự báo"`.
+2. **R&D ở Ngày 6 (`u_rnd`)**: Cờ `tutorials.u_rnd` tồn tại trong `save-manager.js`, nhưng `'rnd'` **không có trong `FEATURE_BUTTONS`** ([game.js:907](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L907)) nên khi Ngày 6 tới, **không nút nào phát sáng** để báo R&D vừa mở!
+3. **`#btnDayOpenShop`, `#btnRestockOpenShop`, `#btnDayJournal`**: Không nằm trong `FEATURE_BUTTONS` nên không có viền sáng hay gợi ý khi mở lần đầu.
+4. **`.snack-btn` (`#snackTrayBar`, Ngày 7)**: `#pourGuide` quên không nhắc chạm bánh trước khi giao ly; không có hướng dẫn lúc bánh mở bán.
+5. **`.tray-tab` (khay nước 1/2, Ngày 9+)**: Mở sau Ngày 5 (lúc bàn tay & bong bóng cơ bản đã tự tắt) nên người chơi mới mua vị thứ 6 dễ tưởng mất bình.
+6. **`.mkt-card` (Quảng bá, Ngày 8)**, **`.hint-reveal-btn` (Ẩn Ý, Ngày 10)**, **Sửa máy (độ bền < 70%)**, **`#btnTrash` (Pha lại)**, **`.gift-btn` (Tặng quà 10❤️)**, **`#btnQuests`**, **`#btnRecipes`**, **`#btnShop`**, **`#btnModes`**, **`#btnStartJournal`**, **`#journeyPin` / `#btnSwapGoal`**: Tất cả đều thiếu câu hướng dẫn 1 dòng ngắn "bấm để làm gì, có lợi gì" ở lần đầu xuất hiện.
+
+### 4. Nút thừa / rò rỉ dev / lộ spoiler
+1. **`tales-view.js:23-31` lộ spoiler khách ẩn**: Tab Tri kỷ (mở ngay Ngày 2) in thẳng ảnh + tên thật của **Corgi** và **Capybara**, phá vỡ bóng đen `❓ ???` ở tab Khách quen.
+2. **`[data-copy-metrics="1"]` (`journal-view.js:118`)**: Nút dev xuất JSON telemetry nằm công khai trong Sổ quán → Thống kê.
+3. **`#btnStartMusic` (`index.html:25`) & `#btnStartHelp` (`index.html:730`)**: 2 nút `hidden` chết còn sót lại sau `pk-slim`.
+
+---
+
+## C. Thiết kế lại toàn diện
+
+### C.1. Lịch mở khóa đề xuất cho từng nút (hồ sơ mới `v2`)
+
+Nguyên tắc: **Ngày 1 chỉ học pha & giao ly** (tối thiểu nút, không dead-end); **từ Ngày 2 mỗi ngày mở 1–2 thứ liên kết tự nhiên**, không dồn hết vào Ngày 2; **save `legacy` hoặc đã sở hữu/đã dùng luôn mở như cũ**.
+
+| Mốc mở | Nút / Tính năng mở mới | Ghi chú giữ nhịp "mỗi ngày một thứ" |
+|---:|---|---|
+| **Ngày 1** | `#btnStartPlay`, `#btnStartSettings`, `#btnSettings`, `#btnHelpPractice`, các bình nước/topping gốc, `#btnShake`, `#btnServe`, `#btnTrash`, `#btnOutOfStock` (khi thiếu hàng), `#btnQuests` (**chỉ tab Ca này**), `#btnRecipes` (**chỉ tab Công thức & Khách quen** — ẩn `.practice-small`, ẩn tab `R&D`, ẩn nút `Album Bưu thiếp`), `#goalStrip` (**không bấm sang Shop ở Ngày 1**, hoặc hiện tiến độ ngày 1 `"☕ Phục vụ 4 khách khai trương"` rồi từ Ngày 2 mới nối sang `BaristaGoals`) | 3 phút đầu tuyệt đối sạch, không một nút nào bấm vào bị báo `"🔒 mở từ Ngày..."`! |
+| **Cuối Ngày 1 / Sáng Ngày 2** | **Nhập kho** (`#btnQuickRestock`, bình nước + topping, `#btnConfirmOpenDay`), **🏪 Cửa hàng** (`#btnShop`, `#btnDayOpenShop`, `#btnRestockOpenShop` — tab **Nguyên liệu: Sữa Dâu** + tab **Trang trí cơ bản** + tab **Chi nhánh**; ẩn dòng khóa Studio/Skin khỏi Ngày 2 hoặc gom thành 1 dòng ngắn), **📔 Sổ quán** (`#btnStartJournal`, `#btnDayJournal`, `#btnQuestJournal` — chỉ 5 tab cốt lõi: `Tuần`, `Huy hiệu`, `Bưu thiếp`, `Thống kê`, `Màu tường`), **Điểm danh & Nhiệm vụ Hôm nay** (`#btnStartCheckin`, `#btnStartDailyQuests`, tab `[data-quest-tab="daily"]` — **chưa hiện nút Đổi Xu lấy Tem**), nút `💌 Album Bưu thiếp` trong tab Khách quen | Ngày 2 chỉ xoay quanh: *Nhập kho (1 chạm) → Mua vị mới → Điểm danh*. Không có Dự báo, không có 4 tab endgame, không có bẫy Đổi Tem. |
+| **Ngày 3** | **🎮 Chế độ → 🧋 Luyện pha** (`#btnModes`, `#btnPractice`, `.practice-small` trong Công thức), **🌦️ Thời tiết**, **📝 Khách dặn riêng**, **Tiền thuê quán** (hết miễn phí khai trương) | Ngày 3 nhẹ, mở lối tập luyện không tốn kho đúng lúc xuất hiện Khách dặn riêng. |
+| **Ngày 4** | **📊 Dự báo chi tiết & tự chọn ngân sách** (`#btnForecast` → `#forecastModal`), **🍊 Trà Đào Cam** (hoặc 12⭐), **🔧 Bảo trì / Sửa máy** (hiện khi độ bền < 70%, ưu tiên sửa trước Ngày Cao Điểm) | Ngày 4 chuẩn bị hoàn hảo ngay trước Ngày Cao Điểm đầu tiên (Ngày 5). *(Thiết bị cơ bản giữ mở bán từ Ngày 2 hoặc dời sang Ngày 3/4 nếu muốn giảm tải Shop Ngày 2 — đề xuất giữ Thiết bị ở **Ngày 3** hoặc **Ngày 4**, trừ save đã mua).* |
+| **Ngày 5** | **👑 Khách VIP**, **🔥 Ngày Cao Điểm đầu tiên** | Nhịp cao trào đầu tiên sau 5 phút chơi. |
+| **Ngày 6** | **⚡ Đua Điểm** (`#btnStartEndless`), **🧪 R&D Signature** (mở tab `[data-book-tab="rnd"]` + gắn chấm/coach mark lên `#btnRecipes` và tab `rnd`) | Mở chế độ chơi lại ngắn & khám phá công thức bí mật. |
+| **Ngày 7** | **🥐 Bánh ngọt** (mục Bánh trong Nhập kho + khay `.snack-btn` trong ca), tổng kết Tuần 1 | Thêm cơ chế upsell đơn giản. |
+| **Ngày 8** | **📢 Quảng bá** (`.mkt-card` trong Nhập kho khi ví ≥ 45🪙), **🎨 Món Mix** | Tầng chiến thuật doanh thu. |
+| **Ngày 9** | **🏆 Thử Thách 30 Màn** (`#btnStartChallenges`) + **Thử thách hằng ngày** (`#btnStartDailyChallenge`, `#btnDailyChallenge`), **🟣 Khoai Môn** (hoặc 30⭐), **Khay bình 1/2** (`.tray-tab` khi sở hữu ≥ 6 vị) | Nội dung trung hạn cho phiên 15–25 phút. |
+| **Ngày 10** | **🕵️ Khách Ẩn Ý** (`.hint-reveal-btn`), **🐾 Mèo phụ bếp** (tab Thiết bị) | Cơ chế đoán món + tự động hóa. |
+| **Ngày 12** | **🫧 Soda Biển** (hoặc 45⭐), **✨ Mẫu ly** (tab Trang trí) | Tùy biến trực quan. |
+| **Ngày 13** | **🎩 Nhà phê bình** (kích hoạt HOT TREND) | Cao trào giữa game. |
+| **Ngày 14** (hoặc **55⭐**) | **🎨 Studio trang trí** (`.studio-slot-btn`, 36 món) + **🎟️ Đổi Xu lấy Tem** (`#btnExchangeTicket` mở cùng Studio!) | Nút Đổi Tem chỉ xuất hiện khi người chơi thực sự có chỗ tiêu Tem. |
+| **Mốc tiến độ dài hạn** | **10 ❤️**: nút Tặng quà `.gift-btn` / `.snack-gift`; **Lv.20**: tab `Hành trình`, `#journeyPin`, `#btnSwapGoal`; **Lv.25**: tab `Ca chủ đề`; **Lv.30**: tab `Dự án`; **50 ❤️** (bất kỳ khách nào): tab `Tri kỷ` (trong đó vẫn ẩn mặt khách chưa mở khóa); **Lv.47–50**: `#dayGraduation` & thẻ Tốt nghiệp | Người chơi mới không bao giờ thấy 4 tab Lv.20–50 ở Ngày 2! |
+
+---
+
+### C.2. Hệ thống hướng dẫn thống nhất: **Coach Mark (`CoachGuide`)**
+
+Thay vì 6 cơ chế rời rạc như hiện tại (`.just-unlocked` không chữ + `#restockTutBox` hộp dài + bàn tay chỉ chạy trong ca + nhiều nút bỏ trống), gom tất cả hướng dẫn nút/tính năng ngoài thao tác rót cơ bản về **MỘT hệ thống Coach Mark duy nhất** song hành với `#tutPointer` / `#pourGuide` (giữ nguyên `#tutPointer` + `#pourGuide` cho nhịp pha chế 1–2 giây trong ca vì thao tác cầm-giữ cần phản hồi thời gian thực).
+
+#### 1. Cơ chế hiển thị & UX (an toàn cho 320×568 và Poki)
+- **Thành phần DOM duy nhất** trong `#gameFrame` (ngay trên `#tutPointer`, `z-index: 140`):
+  ```html
+  <div class="coach-bubble" id="coachBubble" role="dialog" aria-live="polite" hidden>
+    <div class="coach-arrow" id="coachArrow"></div>
+    <div class="coach-text" id="coachText"></div>
+    <button type="button" class="coach-ok" id="btnCoachOk" data-i18n="coach.ok"></button>
+  </div>
+  ```
+- **Không dùng backdrop chặn click!**
+  - Nút mục tiêu được gắn class `.coach-target` (viền sáng + nhịp nhẹ, tôn trọng `reduced-motion`), **vẫn bấm được trực tiếp bình thường**.
+  - Bong bóng `#coachBubble` gắn `pointer-events: auto` riêng cho nó (không phủ màn hình), luôn đặt **phía trên hoặc phía dưới** nút mục tiêu tùy khoảng trống trong `#gameFrame`, tự kẹp ngang `left` cách mép khung ≥ 8px, chiều rộng tối đa `260px` (vừa đẹp trong 320px).
+  - **Không bao giờ che nút chính** (`#btnStartPlay`, `#btnStartNextDay`, `#btnConfirmOpenDay`, `#btnServe`) — kiểm tra giao cắt với hộp `avoid` nếu cần; nếu không còn chỗ thì đặt ngược phía.
+- **Cách tắt (auto-dismiss & lưu cờ):**
+  1. Bấm thẳng vào **chính nút mục tiêu** → vừa chạy chức năng của nút, vừa đánh dấu `tutorials['c_' + key] = true` (đây là trải nghiệm mượt nhất trên Poki: người chơi không bị bắt bấm thêm nút thừa!).
+  2. Hoặc bấm nút nhỏ `"Đã hiểu"` (`#btnCoachOk`) / phím `Esc` → tắt bong bóng, lưu `tutorials['c_' + key] = true`, rồi tự hiện mục kế tiếp trong hàng đợi (nếu có trong cùng màn hình).
+- **Quy tắc chống làm phiền trong ca (CRITICAL cho Poki):**
+  - **Hàng đợi (`queue`)**: tại mọi thời điểm chỉ hiển thị **tối đa 1 bong bóng** theo độ ưu tiên (`priority`).
+  - **Không bung giữa lúc khách đang đếm ngược kiên nhẫn**: trong ca đang chạy (`isSessionActive() && !modalOpen && !onStartScreen`), Coach Mark **KHÔNG** bật lên trên các nút HUD (`#btnShop`, `#btnQuests`, `#btnRecipes`, `#btnSettings`) khi khách đang chờ — chỉ hiện ở **Màn bắt đầu**, **Modal đang mở** (`#restockModal`, `#dayModal`, `#shopModal`, `#questsModal`, `#recipesModal`, `#journalModal`, `#modesModal`, `#forecastModal`, `#settingsModal`), hoặc ở **đầu ca / giữa lúc không có `#tutPointer`** cho các nút thuộc trực tiếp quầy pha mới xuất hiện lần đầu (`.snack-btn`, `.tray-tab`, `.hint-reveal-btn`, `#btnTrash` chỉ nhắc khi ly đang pha hỏng hoặc mở ở lần đầu vào ca Ngày 2). Tốt hơn nữa: khi coach mark của nút quầy pha hiện ra trong ca, **tạm dừng thanh kiên nhẫn** giống modal, hoặc chỉ hiển thị kiểu non-blocking gọn 1 dòng ở `#pourGuide` (xem phân tách rõ bên dưới).
+  - **Phân tách sạch giữa 2 lớp:**
+    - **Lớp 1 — Trong ca (thao tác pha chế thời gian thực)**: tiếp tục dùng `#tutPointer` + `#pourGuide` (gồm cả bổ sung dòng `"✨ Mới!"` cho **Bánh ngọt**, **Đơn Ẩn Ý**, **Khay bình 2**, và cảnh báo **Pha lại**). Không làm gián đoạn nhịp pha.
+    - **Lớp 2 — Nút tính năng & Modal (`CoachGuide`)**: 1 bảng cấu hình duy nhất quản lý toàn bộ nút trên Màn đầu, Báo cáo ngày, Nhập kho, Dự báo, Shop, Nhiệm vụ, Sổ Công thức, Sổ quán, Chế độ, Cài đặt.
+
+#### 2. Thiết kế API & Bảng cấu hình duy nhất (`COACH_MARKS`)
+
+Đặt toàn bộ metadata vào **1 mảng cấu hình duy nhất** (ví dụ trong `js/game.js` hoặc tách nhẹ `js/coach.js` ~120 dòng để dễ test bằng `node --test`):
+
+```js
+// Một bảng duy nhất định nghĩa: id cờ, màn hình/ngữ cảnh, selector nút, ngày/điều kiện mở, khóa i18n, độ ưu tiên
+const COACH_MARKS = [
+  // { id, scope, target, when, textKey, priority, avoid, legacyDay, autoMarkSelectors }
+  {
+    id: 'quick_restock',
+    scope: 'restockModal',
+    target: '#btnQuickRestock',
+    when: (ctx) => ctx.targetDay >= 2 && ctx.targetDay < paceDay('forecast'),
+    textKey: 'coach.quickRestock',
+    priority: 100,
+    avoid: '#btnConfirmOpenDay',
+    legacyDay: 2,
+    autoMarkSelectors: ['#btnQuickRestock', '#btnBuyPlan']
+  },
+  {
+    id: 'forecast',
+    scope: 'restockModal',
+    target: '#btnForecast',
+    when: (ctx) => ctx.targetDay >= paceDay('forecast'),
+    textKey: 'coach.forecast',
+    priority: 95,
+    avoid: '#btnConfirmOpenDay',
+    legacyDay: 4
+  },
+  // ... mỗi nút 1 dòng cấu hình
+];
+```
+
+**4 hàm API cốt lõi:**
+1. `syncCoach(scope, ctx)`:
+   - Gọi ở cuối các hàm mở/render màn hình (`showStartScreen`, `openRestockModal`, `showForecast`, `finishDay`, `openShopModal`, `openQuestsModal`, `openRecipesModal`, `renderJournal`, `openChallengesModal`, `practicePicker`, `openSettingsModal`, và sau `closeAllModals` khi về màn đầu).
+   - Lọc các mục khớp `scope`, chưa có `profile.tutorials['c_' + m.id] === true`, thỏa `m.when(ctx)`, phần tử `target` tồn tại & đang hiển thị (`offsetParent !== null` và không `disabled`).
+   - Sắp xếp theo `priority` giảm dần → chọn mục đầu tiên → gọi `showCoach(item, el)`. Nếu không có mục nào hợp lệ → `hideCoach()`.
+2. `positionCoach()`:
+   - Gọi khi hiện và khi `resize` / cuộn `.modal-box` (`scroll` listener gắn passive, throttle `requestAnimationFrame`).
+   - Chuyển tọa độ `getBoundingClientRect()` về tọa độ nội bộ `#gameFrame` chia `currentFrameScale` (y hệt `updateTutorialPointer` ở [game.js:3685](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3685)).
+   - Tự chọn đặt trên hay dưới sao cho nằm trọn trong khung và không đè lên `avoid`.
+3. `dismissCoach(id, save = true)`:
+   - Gỡ `.coach-target`, ẩn `#coachBubble`, đặt `profile.tutorials['c_' + id] = true`.
+   - Chỉ gọi `saveProfile()` nếu không đang ở chế độ Luyện/Đua (giữ đúng quy tắc Luyện tập không chạm save như `testJourney` kiểm tra!).
+   - Gọi lại `syncCoach(activeScope, activeCtx)` để hiện mục tiếp theo trong hàng đợi (nếu có).
+4. **Tích hợp `FEATURE_GATES` + `.just-unlocked`**:
+   - Giữ `tutorials.u_<key>` để tương thích ngược toàn bộ save & test cũ (`isFeatureOpen` vẫn đọc `u_<key>`).
+   - Khi `CoachGuide` chỉ vào nút có gate `key` và người chơi bấm nút đó → gọi cả `dismissCoach(id)` lẫn `markUnlockSeen(key)`.
+
+#### 3. Cách lưu & migrate save cũ (giữ schema v9, khóa `boba_paws_barista_save_v3`)
+- Lưu tất cả cờ coach mark trong `profile.tutorials` với tiền tố **`c_<id>`** (boolean, mặc định `false` cho hồ sơ mới).
+- Trong `SaveManager.migrateAndSanitize(raw)` ([save-manager.js:187-205](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L187-L205)):
+  - Tính `isLegacy = rawTutorials.pace === 'legacy' || (rawTutorials.pace !== 'v2' && day > 1)`.
+  - Với mỗi `c_<id>` có mốc `legacyDay` (hoặc điều kiện đã sở hữu/đã dùng như `ownedLiquids.length > 3`, `bestEndless > 0`, `challenges.stars`, `baristaXp`, `hearts`):
+    - Nếu `typeof rawTutorials['c_' + id] === 'boolean'` → **giữ nguyên** giá trị đã lưu.
+    - Ngược lại: nếu `isLegacy` **hoặc** `day > legacyDay` **hoặc** người chơi đã từng sở hữu/dùng tính năng đó → đặt `true` (coi như đã biết, **không bao giờ hiện lại hướng dẫn tân thủ cho người chơi cũ**).
+    - Nếu hồ sơ mới (`day === 1`, chưa có cờ) → `false`.
+- Với các nút mở theo mốc dài hạn (Lv.20, 10❤️, Lv.25, Lv.30, 50❤️): save cũ đã vượt mốc đó (ví dụ đã có `journey.stamps > 0` hoặc `day > 30`) cũng tự động `true`.
+- **Không tăng `SCHEMA_VERSION`** (vẫn là `9`), không đổi `STORAGE_KEY`, mã `BP3.` hoàn toàn tương thích ngược.
+
+---
+
+### C.3. Bảng câu hướng dẫn cụ thể (VI + EN) cho TỪNG nút
+
+> Nguyên tắc viết: **1 câu ngắn (≤ 14–18 từ), cấu trúc "Làm gì → Được lợi gì"**, khóa mới dạng `coach.*` (không đụng các khóa `plan.*` đã tồn tại).
+
+| Khóa `coach.*` | Nút mục tiêu | Tiếng Việt (`vi`) | Tiếng Anh (`en`) |
+|---|---|---|---|
+| `coach.ok` | `#btnCoachOk` | Đã hiểu | Got it |
+| `coach.quickRestock` | `#btnQuickRestock` | ⚡ Bấm 1 chạm để quán tự nhập vừa đủ nguyên liệu cho khách hôm nay. | ⚡ Tap once to auto-buy just enough stock for today's guests. |
+| `coach.forecast` | `#btnForecast` | 📊 Xem dự báo từng món và kéo thanh ngân sách để tự kiểm soát chi tiêu. | 📊 See demand per item and slide your budget to control spending. |
+| `coach.budgetSlider` | `#stockBudget` | 🎚️ Kéo thanh này để giới hạn tiền nhập kho, hệ thống tự ưu tiên món dễ thiếu. | 🎚️ Slide to cap stock spend—most-needed items are bought first. |
+| `coach.restockShop` | `#btnRestockOpenShop` | 🏪 Ghé Cửa hàng để mua thêm vị mới, thiết bị và trang trí vĩnh viễn. | 🏪 Visit the Shop for permanent new flavors, gear, and décor. |
+| `coach.repair` | `.maint-card .shop-buy` | 🔧 Máy pha bị mòn sẽ thu hẹp vạch rót chuẩn—sửa máy để rót dễ đạt 3⭐. | 🔧 Worn gear narrows the perfect pour zone—repair it for easier 3⭐. |
+| `coach.snacks` | `#restockList .snack-first-btn` | 🥐 Nhập bánh bán kèm (hết hạn cuối ngày) để kiếm thêm xu khi khách gọi! | 🥐 Stock side pastries (1-day shelf life) for bonus combo coins! |
+| `coach.marketing` | `.mkt-card` | 📢 Chạy quảng bá cho ca hôm nay để kéo thêm khách và khách VIP ×1.8 xu. | 📢 Run a 1-day promo to bring more guests and ×1.8 coin VIPs. |
+| `coach.dayShop` | `#btnDayOpenShop` | 🏪 Dùng xu vừa kiếm mua vị mới hoặc nâng cấp để bán ly giá cao hơn! | 🏪 Spend earned coins on new flavors or upgrades for higher payouts! |
+| `coach.dayGoal` | `#btnDayNextGoal` | 🎯 Bấm thẻ mục tiêu để nhảy thẳng tới nơi mở khóa mốc tiếp theo. | 🎯 Tap your goal card to jump straight to your next milestone. |
+| `coach.shop` | `#btnShop` | 🏪 Cửa hàng đã mở! Mua vị mới và nâng cấp quán vĩnh viễn tại đây. | 🏪 Shop is open! Buy new flavors and permanent upgrades here. |
+| `coach.shopEquip` | `[data-shop-tab="equipment"]` | ⚙️ Nâng cấp thiết bị giúp rót dễ chuẩn hơn, tăng giá bán và giữ kho lâu hơn. | ⚙️ Upgrade gear for easier pours, higher prices, and longer shelf life. |
+| `coach.shopDecor` | `[data-shop-tab="decors"]` | 🪴 Trang trí quán tăng tiền boa mỗi ly và làm đẹp quầy pha chế. | 🪴 Café décor boosts tips on every cup and brightens your counter. |
+| `coach.shopBranches` | `[data-shop-tab="branches"]` | 🏬 Mở chi nhánh mới để bán giá cao hơn và đón thêm khách (tiền thuê cũng tăng). | 🏬 Expand to new branches for higher prices and more guests (higher rent too). |
+| `coach.studio` | `.studio-slot-btn` | 🎨 Studio đã mở! Ghép 4/6 món cùng bộ để nhận thêm +8% Barista XP. | 🎨 Studio unlocked! Equip 4/6 items from one set for +8% Barista XP. |
+| `coach.skins` | `.skin-first-btn` | ✨ Đổi mẫu ly để làm đẹp quầy và nhận thêm phần trăm tiền boa! | ✨ Equip new cup styles to look great and earn extra tips! |
+| `coach.helper` | `.helper-buy-btn` | 🐾 Mèo phụ bếp tự thêm đá & topping sau khi bạn rót xong (trả lương mỗi ngày). | 🐾 Helper Cat auto-adds ice & toppings after you pour (daily wage). |
+| `coach.quests` | `#btnQuests` | 🎯 Xem nhiệm vụ ca, Hạng quán và nhận thưởng Xu + Sao + XP tại đây. | 🎯 Check shift quests, Café Rank, and claim Coin, Star & XP rewards here. |
+| `coach.dailyTab` | `[data-quest-tab="daily"]` | 📅 Điểm danh 7 ngày & làm nhiệm vụ hôm nay để nhận xu và Tem trang trí 🎟️. | 📅 Check in and clear daily quests for coins and Studio Tickets 🎟️. |
+| `coach.checkin` | `#btnStartCheckin` | 🎁 Quà mỗi ngày! Nhận miễn phí 1 chạm—nghỉ chơi không mất chuỗi 7 ngày. | 🎁 Free daily gift! Tap to claim—missing a day never breaks your streak. |
+| `coach.exchange` | `#btnExchangeTicket` | 🎟️ Đổi xu dư lấy Tem Barista để mua đồ trong Studio trang trí. | 🎟️ Trade spare coins for Tickets to unlock Studio décor. |
+| `coach.recipes` | `#btnRecipes` | 📖 Tra nhanh công thức mọi món và xem danh sách Khách quen tại đây. | 📖 Look up drink recipes and check your Regulars' favorites here. |
+| `coach.rnd` | `[data-book-tab="rnd"]` | 🧪 Bàn R&D đã mở! Ghép 2 vị đang có để khám phá 6 món Signature giá cao. | 🧪 R&D Lab is open! Combine 2 owned flavors to discover 6 high-value Signatures. |
+| `coach.customers` | `[data-book-tab="customers"]` | ❤️ Phục vụ ngon để tăng tim khách—mở tăng boa, câu chuyện và món riêng. | ❤️ Serve great drinks to raise Hearts—unlock tips, stories & signature drinks. |
+| `coach.gift` | `.gift-btn` | 🎁 Tặng quà hoặc bánh tồn kho 1 lần/ngày để tăng nhanh +2 ❤️ và +15 XP. | 🎁 Gift coins or spare pastries once a day for +2 ❤️ and +15 XP. |
+| `coach.journal` | `#btnStartJournal` | 📔 Sổ quán lưu Sự kiện tuần, Huy hiệu, Bưu thiếp, Thống kê lãi và Màu tường miễn phí. | 📔 Your Journal tracks Weekly Events, Badges, Postcards, Profits & free Wall Themes. |
+| `coach.themes` | `[data-journal="themes"]` | 🎨 Bạn có thể đổi màu tường & họa tiết quầy miễn phí tại đây! | 🎨 Switch your café wall colors & counter motifs for free here! |
+| `coach.invite` | `.invite-btn[data-invite]` | 💌 Gửi thiệp mời để chắc chắn khách ghé ca sau—dễ sưu tập đủ bưu thiếp! | 💌 Send an invite so this guest visits next shift—great for collecting postcards! |
+| `coach.modes` | `#btnModes` | 🎮 Chế độ phụ đã mở! Vào đây chơi Luyện pha, Đua Điểm hoặc Thử Thách. | 🎮 Extra Modes unlocked! Play Practice, Endless Rush, or Challenges here. |
+| `coach.practice` | `#btnPractice` | 🧋 Tập pha mọi món đã mở—không tốn nguyên liệu kho, không giới hạn giờ. | 🧋 Practice any unlocked drink—zero stock used and no timer! |
+| `coach.practiceBook` | `.practice-small` | 🧋 Tập pha riêng món này ngay mà không mất ca đang chơi dở. | 🧋 Practice this drink right away without losing your current shift. |
+| `coach.endless` | `#btnStartEndless` | ⚡ Đua Điểm: 3 mạng, không tốn kho—phục vụ liên tiếp kiếm xu & phá kỷ lục! | ⚡ Endless Rush: 3 lives, free stock—serve fast for coins & high scores! |
+| `coach.challenges` | `#btnStartChallenges` | 🏆 30 màn thử thách luật đặc biệt—đạt sao lần đầu nhận Xu, XP và Tem 🎟️. | 🏆 30 special-rule stages—earn Coins, XP & Tickets 🎟️ on first clear! |
+| `coach.dailyChallenge` | `#btnStartDailyChallenge` | 🌟 Đề thử thách mới mỗi ngày—đạt từ 2⭐ nhận ngay +1 🎟️ và +40 XP! | 🌟 Fresh daily stage—score 2⭐+ once a day for +1 🎟️ and +40 XP! |
+| `coach.settings` | `#btnSettings` | ⚙️ Bật/tắt nhạc, đổi ngôn ngữ, xem Cách chơi hoặc xuất mã lưu BP3 tại đây. | ⚙️ Toggle audio, switch language, reopen How to Play, or back up your save here. |
+| `coach.backup` | `#btnExportSave` | 💾 Xuất mã BP3 để sao lưu hoặc chuyển tiến độ sang thiết bị khác. | 💾 Export a BP3 code to back up or move your café to another device. |
+| `coach.trash` | *(nhắc trong `#pourGuide` hoặc coach khi lỡ rót sai lần đầu)* | 🗑️ Đổ bỏ ly để pha lại từ đầu (từ Ngày 2 sẽ mất lượng nước đã rót). | 🗑️ Discard and restart this cup (uses poured stock from Day 2). |
+| `coach.snackTray` | *(nhắc trong `#pourGuide` dòng `✨ Mới!`)* | 🥐 Khách gọi thêm bánh! Chạm vào bánh ở khay bên trái trước khi GIAO LY. | 🥐 Guest wants a pastry! Tap the left snack tray before SERVE. |
+| `coach.trayPager` | *(nhắc trong `#pourGuide` dòng `✨ Mới!`)* | 📑 Bình nước mới nằm ở Khay 2—chạm nút Khay 1 / 2 (hoặc phím [ ]) để chuyển. | 📑 Your new flavor is on Tray 2—tap Tray 1 / 2 (or [ ]) to switch. |
+| `coach.mysteryHint` | *(nhắc trong `#pourGuide` dòng `✨ Mới!`)* | 🕵️ Đơn Ẩn Ý: tự đoán đúng thưởng +15 🪙, hoặc bấm Gợi ý (-5 🪙) để xem công thức. | 🕵️ Mystery Order: guess right for +15 🪙, or tap Hint (-5 🪙) to reveal. |
+| `coach.journeyPin` | `#btnSwapGoal` | ⇄ Chạm nút này để đổi qua lại giữa mục tiêu Hành trình đang ghim và Mục tiêu chính. | ⇄ Tap to toggle between your pinned Journey goal and your Main Goal. |
+| `coach.journeyTab` | `[data-journal="journey"]` | 🗺️ Hành trình Lv.20 đã mở! Chọn 1 thẻ mục tiêu để tích dấu và mở nhãn ly riêng. | 🗺️ Lv.20 Journey unlocked! Pick a task to earn stamps and custom cup labels. |
+| `coach.talesTab` | `[data-journal="tales"]` | 📖 Truyện Tri kỷ đã mở! Hoàn thành 3 chương để nhận quà kỷ niệm trưng tại quầy. | 📖 Soulmate Tales unlocked! Clear 3 chapters for a counter keepsake. |
+| `coach.workshopTab` | `[data-journal="workshop"]` | 🎭 Ca chủ đề đã mở! Hoàn thành các ca đặc biệt để mở vật phẩm trưng bày. | 🎭 Themed Shifts unlocked! Clear special rounds for showcase rewards. |
+| `coach.projectsTab` | `[data-journal="projects"]` | 🏗️ Dự án Quán đã mở! Xây dần 3 bước để trang hoàng bức tường phía sau quầy. | 🏗️ Café Projects unlocked! Build 3-stage murals for your back wall. |
+
+*(Lưu ý: các nút hoàn toàn tự giải thích như Đóng, Hủy, Chơi lại, Thoát, Bật/Tắt nhạc/SFX/Chuyển động/Ngôn ngữ, Xem QC nhận xu **không** cần bật coach mark tự động làm phiền người chơi — chỉ cần nhãn rõ ràng, tránh mệt mỏi hướng dẫn.)*
+
+---
+
+### C.4. Nút nên gộp / bỏ / ẩn để màn hình gọn hơn
+
+1. **Ẩn 4 tab endgame của Sổ quán cho tới khi mở khóa** (`[data-journal="journey"]` ẩn tới Lv.20, `tales` ẩn tới khi có khách ≥ 50❤️ hoặc đã có bản ghi truyện, `workshop` ẩn tới Lv.25, `projects` ẩn tới Lv.30 — hoặc có cờ `legacy` chưa cần lộ).
+   - **Tác động:** Sổ quán Ngày 2 giảm từ **9 tab** xuống **5 tab** vừa 1 hàng gọn đẹp trên 320px, đồng thời **chặn luôn lỗi lộ spoiler Corgi/Capybara** (và vẫn nên che bóng đen trong `tales-view.js` cho khách chưa đủ `reqStars`).
+2. **Ẩn các nút dẫn tới tính năng chưa mở thay vì hiện rồi báo khóa:**
+   - Ẩn `#btnForecast` ở Ngày 2–3 (mở Ngày 4).
+   - Ẩn `[data-book-tab="rnd"]` ở Ngày 1–5 (mở Ngày 6) — khi mở Ngày 6, gắn `.just-unlocked` cho cả `#btnRecipes` và tab `rnd` (thêm `'rnd'` vào `FEATURE_BUTTONS` / logic highlight).
+   - Ẩn `.practice-small` trong Công thức ở Ngày 1–2 (mở Ngày 3).
+   - Ẩn `journalLink('cards', ...)` trong tab Khách quen ở Ngày 1 (mở Ngày 2).
+   - Ẩn `[data-quest-tab="daily"]` ở Ngày 1 (mở Ngày 2 cùng `startToday`).
+   - Ẩn `#btnExchangeTicket` trong tab Hôm nay cho tới khi Studio mở bán (`onSale('studio')` — Ngày 14 hoặc 55⭐).
+   - Trong Ngày 1, `#goalStrip` chỉ hiển thị tiến độ ca khai trương (`☕ Ngày khai trương · Phục vụ X/4 khách`) và **không** gọi `openShopModal` khi bấm.
+3. **Ẩn nút debug `[data-copy-metrics="1"]` khỏi người chơi thường** (`journal-view.js:118`): chỉ hiện khi URL có `?debug=1` (hoặc giữ hàm nội bộ cho dev/test) để người chơi Poki không thấy nút kỹ thuật lạ.
+4. **Dọn gọn tab Trang trí Ngày 2**: Thay vì vẽ 4 dòng `pace-locked` liên tiếp cho 4 Skin ly (đẩy danh sách dài ra ở Ngày 2), gộp thành **1 dòng khóa duy nhất** `"✨ Mẫu ly (4 mẫu) · 🔒 Mở bán từ Ngày 12 / 45 ⭐"` (giống cách Studio đang gộp 36 món thành 1 dòng!).
+5. **Xử lý 2 nút chết `#btnStartMusic` (`index.html:25`) và `#btnStartHelp` (`index.html:730`)**: Kiểm tra không có test ngoài phụ thuộc; nếu không dùng thì xóa hẳn khỏi HTML/JS (hoặc nếu muốn giữ Cách chơi dễ tìm ở Ngày 1 thì chỉ cần 1 nút icon `❓` nhỏ cạnh `⚙️`, nhưng theo `pk-slim` hiện màn đầu đã gọn 3 nút phụ nên giữ Cách chơi trong `⚙️` + xóa 2 nút chết `hidden` là sạch nhất).
+6. **Gộp `#restockTutBox` vào hệ thống gọn hơn**: Trên 320×568, `#restockTutBox` (3 gạch đầu dòng) + `#btnQuickRestock` + coach bubble cùng xuất hiện sáng Ngày 2 sẽ khá chật. Có thể thu gọn `#restockTutBox` thành 1 hộp gấp `<details>` (hoặc giữ 2 dòng cực ngắn) và ưu tiên Coach Mark trỏ thẳng vào `#btnQuickRestock` ngay từ giây đầu tiên!
+
+---
+
+## D. Chia việc thành các task nhỏ, độc lập (ID `hd-*`)
+
+> Quy tắc: làm lần lượt từng task, mỗi task độc lập và để test xanh. Không trùng các tiền tố `nk-*`, `pk-*`, `rt-*`, `ft-*`. Task `hd-core` **thay thế hoàn toàn** `nk-forecast` và `nk-tip` trong [plan.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/plan.md).
+
+### `hd-core` · P0 · M · Khung Coach Mark + Sửa nút Dự báo (Ngày 4) + Hướng dẫn Nhập theo gợi ý
+- **File:** `js/coach.js` (mới, nạp trước `game.js` trong `index.html`), `index.html`, `style.css`, `js/game.js`, `js/save-manager.js`, `js/i18n.js`, `docs/save-test.cjs`, `docs/i18n-test.cjs`, `docs/browser-test.cjs`.
+- **Việc cụ thể:**
+  1. Dựng `window.CoachGuide` (`COACH_MARKS`, `syncCoach`, `positionCoach`, `dismissCoach`, `hideCoach`) + DOM `#coachBubble` + CSS `.coach-bubble`, `.coach-target` (hỗ trợ 320×568, `reduced-motion`, non-blocking, tránh đè nút chính).
+  2. `save-manager.js`: hỗ trợ lưu & migrate các cờ `tutorials.c_*` (giữ schema v9; save `legacy` hoặc đã qua mốc/đã dùng tự động đặt `true`).
+  3. Sửa nút Dự báo: thêm `forecast` vào `PACE` (`v2: 4`, `legacy: 2`) và `PACE_MECHANICS`, ẩn `#btnForecast` khi `targetDay < paceDay('forecast')`, chặn sớm trong `showForecast()`, thêm `pace.k.forecast` để báo cáo Ngày 3 hẹn "Ngày mai".
+  4. Gắn Coach Mark cho `#btnQuickRestock` (`c_quick_restock`, tắt khi bấm nút hoặc bấm `buyPlan` hoặc "Đã hiểu") và `#btnForecast` (`c_forecast`, hiện từ Ngày 4) và `#stockBudget` (`c_budget_slider`).
+  5. Sửa lỗi biên `createQuickRestockCard` khi `coins === 0` & kho thiếu không in sai `"✅ Kho đủ theo dự báo"`.
+- **Tiêu chí xong:** Sáng Ngày 2 (v2) không thấy `#btnForecast`, thấy bong bóng Coach Mark trỏ vào `#btnQuickRestock`, bấm nút vừa mua vừa tắt coach mark; Ngày 4 thấy `#btnForecast` kèm coach mark; save `legacy` vẫn thấy `#btnForecast` ở Ngày 2 và không thấy coach mark tân thủ.
+- **Kiểm tra:**
+  - `node --check js/coach.js js/game.js js/save-manager.js js/i18n.js docs/browser-test.cjs`
+  - `node --test docs/save-test.cjs docs/i18n-test.cjs docs/progression-test.cjs`
+  - `node docs/browser-test.cjs` (ở `390,844` và `320,568`).
+
+### `hd-day1-clean` · P0 · S · Dọn sạch dead-end Ngày 1 & khóa lệch lịch
+- **File:** `js/game.js`, `js/i18n.js`, `docs/browser-test.cjs`.
+- **Việc cụ thể:**
+  1. `#goalStrip` ở Ngày 1 (v2): hiện tiến độ ca khai trương (`X/4 khách`), không gọi `openShopModal` khi bấm.
+  2. Ẩn `.practice-small` khi `!isFeatureOpen('practice')`, ẩn `[data-book-tab="rnd"]` khi `!isFeatureOpen('rnd')`, ẩn `journalLink('cards', ...)` khi `!isFeatureOpen('journal')`, ẩn `[data-quest-tab="daily"]` khi `profile.day < 2 && !isLegacyPace()`.
+  3. Ẩn `#btnExchangeTicket` khi `!onSale('studio')` (Ngày 14 / 55⭐).
+  4. Thêm `'rnd'` vào cơ chế phát sáng mở khóa (khi Ngày 6 tới, `#btnRecipes` và tab `[data-book-tab="rnd"]` sáng viền tới khi bấm vào R&D).
+  5. Cập nhật các assert cũ trong `testOnboarding` ([browser-test.cjs:835-855](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L835-L855)) từ "bấm nút bị khóa hiện toast" sang kiểm tra nút bị ẩn + gọi thẳng `requireFeature(...)` vẫn chặn.
+- **Tiêu chí xong:** Chơi Ngày 1 (v2) bấm mọi nút nhìn thấy trên màn hình không bao giờ gặp thông báo `"🔒 mở từ Ngày..."`; Ngày 6 `#btnRecipes` phát sáng báo R&D mở.
+- **Kiểm tra:**
+  - `node --check js/game.js js/i18n.js docs/browser-test.cjs`
+  - `node --test docs/i18n-test.cjs`
+  - `node docs/browser-test.cjs`.
+
+### `hd-shift-guides` · P1 · S · Hoàn thiện hướng dẫn trong ca (Bánh ngọt, Khay 2, Ẩn Ý, Pha lại)
+- **File:** `js/game.js`, `js/save-manager.js`, `js/i18n.js`, `docs/save-test.cjs`, `docs/browser-test.cjs`.
+- **Việc cụ thể:**
+  1. Bổ sung `updateChecklistAndHints()` & `updateServeButton()` nhận diện `order.snack && cup.snack !== order.snack` → nhắc trong `#pourGuide` chạm khay bánh trước khi `GIAO LY`.
+  2. Thêm cơ chế `"✨ Mới!"` trong `#pourGuide` (kèm cờ `tutorials.c_snack_tray`, `c_tray_pager`, `c_mystery_hint`, `c_trash`) cho lần đầu gặp: (a) đơn có Bánh ngọt (Ngày 7), (b) có Khay bình 2 khi mua vị thứ 6, (c) Đơn Ẩn Ý đầu tiên (giải thích `+15 🪙` vs nút Gợi ý `-5 🪙`), (d) lần đầu rót nhầm/đổ bỏ nhắc `#btnTrash` tốn nước từ Ngày 2.
+- **Tiêu chí xong:** Gặp lần đầu từng cơ chế đều hiện dòng giải thích đúng lúc, không che ly, không lặp lại sau khi hoàn thành; save cũ quá mốc không bị hiện lại.
+- **Kiểm tra:**
+  - `node --check js/game.js js/save-manager.js js/i18n.js docs/browser-test.cjs`
+  - `node --test docs/save-test.cjs docs/i18n-test.cjs`
+  - `node docs/browser-test.cjs`.
+
+### `hd-restock-day` · P1 · S · Coach Mark cho Nhập kho nâng cao & Báo cáo cuối ngày
+- **File:** `js/coach.js`, `js/game.js`, `js/i18n.js`, `style.css`, `docs/browser-test.cjs`.
+- **Việc cụ thể:**
+  1. Gắn Coach Mark cho: nút Sửa máy (lần đầu máy < 70%), Bánh ngọt (Ngày 7), Quảng bá (Ngày 8), `#btnRestockOpenShop` (khi chưa xem Shop), `#btnDayOpenShop` (cuối Ngày 1), `#btnDayNextGoal` (Ngày 2+).
+  2. Thêm `#btnDayOpenShop`, `#btnRestockOpenShop`, `#btnDayJournal` đồng bộ với trạng thái `u_shop` / `u_journal`.
+  3. Thu gọn `#restockTutBox` để không đẩy nút chính xuống ngoài khung 320×568 khi có Coach Mark.
+- **Tiêu chí xong:** Báo cáo cuối Ngày 1 và Nhập kho Ngày 2/7/8 đều giữ nút chính nhìn thấy ngay trên 320×568 không cần cuộn, mỗi tính năng mới chỉ hiện đúng 1 bong bóng ở lần đầu.
+- **Kiểm tra:**
+  - `node --check js/coach.js js/game.js js/i18n.js docs/browser-test.cjs`
+  - `node --test docs/i18n-test.cjs`
+  - `$env:VIEWPORT='320,568'; node docs/browser-test.cjs`.
+
+### `hd-shop-quests-book` · P1 · M · Coach Mark cho Cửa hàng, Nhiệm vụ & Sổ Công thức
+- **File:** `js/coach.js`, `js/game.js`, `js/i18n.js`, `docs/browser-test.cjs`.
+- **Việc cụ thể:**
+  1. Gắn Coach Mark cho các tab Shop (`equipment`, `decors`, `branches`), Mèo phụ bếp (Ngày 10), Skin ly (Ngày 12), Studio (Ngày 14).
+  2. Gộp 4 dòng khóa Skin ly ở tab Trang trí thành 1 dòng khóa gọn giống Studio (khi chưa mở bán).
+  3. Gắn Coach Mark cho `#btnQuests` (khi có nhiệm vụ ca hoàn thành đầu tiên hoặc mở lần đầu), tab `daily` (Ngày 2), `#btnExchangeTicket` (khi Studio mở), `#btnRecipes`, tab `rnd` (Ngày 6), `.practice-small` (Ngày 3), tab `customers`, nút `.gift-btn` (lần đầu đạt 10 ❤️).
+- **Tiêu chí xong:** Mọi nút/tab trong 3 modal này có hướng dẫn 1 câu rõ lợi ích ở lần mở đầu; tab Trang trí Ngày 2 không còn 4 dòng khóa dài.
+- **Kiểm tra:**
+  - `node --check js/coach.js js/game.js js/i18n.js docs/browser-test.cjs`
+  - `node --test docs/i18n-test.cjs`
+  - `node docs/browser-test.cjs`.
+
+### `hd-journal-clean` · P1 · M · Thu gọn 9 tab Sổ quán, sửa spoiler Tri kỷ & Coach Mark Sổ quán
+- **File:** `js/journal-view.js`, `js/tales-view.js`, `js/coach.js`, `js/game.js`, `js/i18n.js`, `docs/browser-test.cjs`, `docs/journal-test.cjs`.
+- **Việc cụ thể:**
+  1. Trong `openJournal` / `renderJournal`: ẩn 4 tab endgame (`journey` < Lv.20, `tales` chưa có khách ≥ 50❤️ & chưa có record, `workshop` < Lv.25, `projects` < Lv.30) trừ khi người chơi đã mở/có dữ liệu.
+  2. Sửa `tales-view.js` không lộ mặt/tên khách chưa đủ `reqStars` (hiện bóng đen `❓ ???` đồng nhất với tab Khách quen).
+  3. Ẩn nút dev `[data-copy-metrics="1"]` trừ khi có `?debug=1` (cập nhật test nếu có test bấm nút này).
+  4. Gắn Coach Mark cho `#btnStartJournal` (Ngày 2), tab `themes` (khi mở chủ đề đầu tiên), nút `[data-invite]` (lần đầu đủ điều kiện mời), và 4 tab endgame + `#btnSwapGoal` ở đúng thời điểm mở khóa Lv.20/25/30/50❤️.
+- **Tiêu chí xong:** Sổ quán Ngày 2 chỉ hiện 5 tab gọn đẹp, không lộ Corgi/Capybara, không lộ nút dev; các tab endgame hiện lại đầy đủ kèm coach mark ngay khi đạt mốc Lv/tim.
+- **Kiểm tra:**
+  - `node --check js/journal-view.js js/tales-view.js js/coach.js js/game.js`
+  - `node --test docs/journal-test.cjs docs/tales-test.cjs docs/journey-test.cjs docs/workshop-test.cjs docs/projects-test.cjs`
+  - `node docs/browser-test.cjs`.
+
+### `hd-modes-settings` · P2 · S · Coach Mark Màn đầu, Chế độ phụ, Cài đặt & dọn nút chết
+- **File:** `index.html`, `js/coach.js`, `js/game.js`, `js/i18n.js`, `docs/browser-test.cjs`.
+- **Việc cụ thể:**
+  1. Gắn Coach Mark cho `#btnStartCheckin` (Ngày 2), `#btnModes` + `#btnPractice` (Ngày 3), `#btnStartEndless` (Ngày 6), `#btnStartChallenges` + `#btnStartDailyChallenge` (Ngày 9), `#btnSettings` / `#btnExportSave` (khi người chơi mở Cài đặt lần đầu).
+  2. Gỡ 2 nút `hidden` chết `#btnStartMusic` (`index.html:25`) và `#btnStartHelp` (`index.html:730`) cùng listener thừa (xác minh `grep` không còn file/test nào tham chiếu).
+  3. Kiểm tra lại toàn bộ lượt quét `LANG=en` ở cả 3 viewport (`390,844`, `320,568`, `1366,768`) để đảm bảo không sót chữ Việt, không tràn chữ trong `#coachBubble`.
+- **Tiêu chí xong:** Mọi chế độ phụ và màn đầu có hướng dẫn ngắn, không còn nút chết; quét EN sạch 0 lỗi tràn chữ.
+- **Kiểm tra:**
+  - `node --check js/coach.js js/game.js js/i18n.js docs/browser-test.cjs`
+  - `node --test docs/*-test.cjs`
+  - `node docs/audit.cjs; node docs/economy.cjs; node docs/journey-balance.cjs`
+  - Chrome VI + EN ở `390,844`, `320,568`, `1366,768` và `PROBE_RETENTION=1`.
+
+---
+
+## E. Rủi ro cần kiểm soát
+
+### 1. Các test sẽ vỡ (và cách phòng tránh)
+- **`docs/browser-test.cjs` — `testOnboarding` ([L835-855](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L835-L855)):**
+  - Hiện đang click vào `.practice-small`, `[data-book-tab="rnd"]`, `.journal-link` ở Ngày 1 và assert xuất hiện toast khóa. Khi `hd-day1-clean` ẩn các nút này ở Ngày 1, `querySelector(...).click()` sẽ ném lỗi `null` → **cần sửa test** kiểm tra nút bị ẩn/không tồn tại + gọi thẳng `requireFeature(...)` để giữ lớp bảo vệ.
+- **`docs/browser-test.cjs` — `reachable(...)` ([L140-146](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L140-L146)):**
+  - Dùng `document.elementFromPoint` để kiểm tra nút chính (`btnStartPlay`, `btnStartNextDay`, `btnConfirmOpenDay`) không bị che. Nếu `#coachBubble` đặt sai vị trí đè lên nút chính, test sẽ vỡ ngay → **bắt buộc** dùng cơ chế `avoid` và non-blocking (không overlay toàn màn hình).
+- **`docs/browser-test.cjs` — `testPace` ([L950](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L950)):**
+  - Assert `el('shopList').querySelectorAll('.pace-locked').length === CUP_SKINS.length` ở Ngày 2 (1 Studio + 4 Skin = 5). Nếu `hd-shop-quests-book` gộp 4 dòng khóa Skin thành 1 dòng thì số `.pace-locked` sẽ là `2` → **phải cập nhật assert này trong cùng task**.
+- **`docs/browser-test.cjs` — lượt quét EN ([L1975-2020](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1975-L2020)):**
+  - Chạy với `pace = 'legacy'` ([L127](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L127)), bấm `btnForecast` ở Ngày 2 và `[data-book-tab="rnd"]` ở Ngày 3. Nhờ giữ `PACE.legacy.forecast = 2` và `PACE.legacy.rnd = 2`, lượt EN **không vỡ**; đồng thời `scan()` sẽ tự động quét mọi `#coachBubble` xem có sót tiếng Việt hay tràn chữ không!
+- **`docs/browser-test.cjs` — `testJourney`, `testWorkshop`, `testTales` ([L291, 377, 437, 476, 546, 1122](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L291)):**
+  - Cần kiểm tra xem trước khi bấm `[data-journal="journey"|"workshop"|"projects"|"tales"]`, các test này đã set `baristaXp` / `hearts` lên đủ Lv.20/25/30/50❤️ chưa; nếu test có bước bấm tab trước khi mở khóa để kiểm tra chữ "Khóa ở Lv.20", cần điều chỉnh test khi ẩn 4 tab endgame.
+- **`docs/browser-test.cjs` — `testJourney` ([L1796](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1796)) & `practice` không chạm save ([L1875](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1875)):**
+  - Khẳng định chơi Luyện pha không được ghi đè `localStorage`. `dismissCoach()` **tuyệt đối không gọi `saveProfile()`** khi `gameMode === 'practice' || gameMode === 'endless'`!
+- **`docs/i18n-test.cjs`:**
+  - Kiểm tra tập khóa `vi` và `en` phải khớp 100%, không rỗng → mọi khóa `coach.*` thêm mới phải có đủ cả `vi` và `en` ngay trong cùng task.
+- **`docs/save-test.cjs`:**
+  - Kiểm tra bảo toàn trường cũ của `barista56–60` và không tự ghi lại `localStorage` khi mới `init()`. Thêm `c_*` vào `tutorials` trong `createDefaultState()` và `migrateAndSanitize()` an toàn với mọi test này, nhưng cần thêm test mới kiểm tra migrate save cũ (`day: 12`, `day: 2`, `pace: 'legacy'`, đã có vị/skin/tim).
+
+### 2. Rủi ro ảnh hưởng save cũ
+- **Tuyệt đối không khóa lại thứ đã sở hữu / đã dùng**: mọi điều kiện ẩn tab/nút mới (như tab `daily`, `#btnExchangeTicket`, 4 tab Sổ quán, `#btnForecast`) phải kiểm tra thêm `isLegacyPace()` hoặc đã có dữ liệu/tiến độ liên quan (`profile.dailyMeta.tickets > 0`, `profile.journey.stamps > 0`, `Object.keys(profile.tales.records).length > 0`...).
+- **Không làm phiền người chơi kỳ cựu**: migrate tự đánh dấu `c_* = true` với save `legacy` hoặc đã vượt mốc ngày/Lv/tim tương ứng.
+- **Kích thước mã xuất `BP3.`**: khoảng ~35 cờ `c_*` ngắn gọn (~450 byte trước base64, hoặc lưu gọn dạng mảng `tutorials.seen: [...]` / bitmask thì chỉ tốn vài chục byte). **Gợi ý tối ưu:** nếu dùng `tutorials.c_<key>` boolean theo đúng quy ước `u_<key>` thì rất dễ đọc/debug (~400 byte tăng thêm là hoàn toàn nhỏ so với save ~4–6 KB hiện tại).
+
+### 3. Rủi ro hiệu năng & bố cục (320×568)
+- **Không gọi `getBoundingClientRect()` trong vòng lặp 60fps `tick()`**: `positionCoach()` chỉ chạy theo sự kiện (`syncCoach`, `resize`, `scroll` qua `requestAnimationFrame`), không bao giờ đặt trong `tick()`.
+- **Cuộn modal trên 320×568**: khi người chơi cuộn `#restockModal` hoặc `#shopModal`, nút mục tiêu di chuyển theo scroll → cần lắng nghe `scroll` (capture/passive) trên `.modal-box` đang mở để cập nhật vị trí `#coachBubble`, và tự ẩn tạm nếu nút mục tiêu cuộn ra khỏi vùng nhìn thấy của modal.
+
+### 4. Rủi ro phát hành Poki
+- **3 phút đầu quyết định**: trên Poki người chơi bỏ game rất nhanh nếu bị "tường chữ" chặn tay. Coach Mark **không khóa màn hình**, chỉ dài 1 câu, biến mất ngay khi người chơi bấm nút (không ép bấm "Tiếp theo → Tiếp theo → Tiếp theo").
+- **Tương tác `gameplayStart/Stop` & Quảng cáo**: Coach Mark không phải modal nên không gọi lặp `gameplayStop/Start`, không làm loạn chuỗi `PokiSDK`, và không bung đè lên `#adOverlay` khi `adBusy === true`.
+- **Chiều dài chuỗi tiếng Anh**: phải chạy `LANG=en` ở `320,568` cho mọi Coach Mark mới để chắc chắn không vượt chiều cao khung và không cắt chữ.

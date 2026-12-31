@@ -1,0 +1,100 @@
+Bạn là game designer + UX onboarding + frontend lead cho game web "Boba Paws Barista" (JS thuần: index.html, js/game.js ~8.2k dòng, js/i18n.js, style.css, js/save-manager.js; test: docs/browser-test.cjs chạy Chrome, docs/*-test.cjs chạy node --test). Bạn đang ở thư mục dự án, hãy TỰ ĐỌC code. BƯỚC NÀY CHỈ PHÂN TÍCH, KHÔNG SỬA FILE NÀO.
+
+YÊU CẦU CỦA CHỦ DỰ ÁN (nguyên văn ý): "Tất cả các button có trên màn hình đều là tính năng và đều cần hướng dẫn cụ thể cho người mới. Phân tích lại toàn bộ và thiết kế lại toàn bộ." Bối cảnh: họ vừa phát hiện (a) sáng Ngày 2 đã hiện nút "📊 Dự báo chi tiết & tự chọn ngân sách" dù lịch mở dần không có; (b) nút "⚡ Nhập theo gợi ý" không có hướng dẫn nào. Họ nghi còn nhiều nút khác cũng vậy. Game phát hành trên Poki (người chơi nước ngoài, phiên 10–25 phút, 3 phút đầu quyết định).
+
+HÃY ĐỌC: index.html (toàn bộ modal/nút), js/game.js (PACE ~dòng 567, FEATURE_GATES/FEATURE_BUTTONS/applyFeatureGates/markUnlockSeen ~892-940, MECHANIC_TUTORIAL_KEYS, updateTutorialPointer ~3585 (bàn tay hướng dẫn), updateChecklistAndHints (bong bóng #guide), openRestockModal/createQuickRestockCard ~1290-1430, openHelpModal ~7920, màn bắt đầu/HUD/báo cáo cuối ngày/shop/sổ quán/nhiệm vụ/sách công thức/R&D/luyện tập/đua/thử thách/cài đặt), js/i18n.js (chuỗi vi/en), js/save-manager.js (tutorials.* mặc định + migrate), docs/giai-doan-6-nguoi-moi.md, docs/giai-doan-7-poki.md, docs/thoi-gian-mo-khoa-va-giu-chan-nguoi-choi.md, docs/agent/plan.md (phần đầu "nk-*" là plan sửa nhanh đã viết, có thể thay thế), và các test liên quan trong docs/browser-test.cjs (testOnboarding, testPace).
+
+DANH SÁCH NÚT TĨNH TRONG index.html (dòng: nút) — còn ~36 nút tạo động bằng createElement('button') trong game.js (thẻ shop, thẻ quảng bá, nhập kho từng vị, công thức, R&D, thử thách, nhật ký...) và các điều khiển trong ca vẽ trên canvas (vòi nước, topping, đá, lắc, phục vụ...):
+25: <button class="hud-btn" id="btnStartMusic" hidden data-i18n-title="audio.toggle" data-i18n="music.on"></button>
+48: <button class="start-play-btn" id="btnStartPlay" data-i18n="start.open"></button>
+50: <button class="btn-soft" id="btnModes" data-i18n="start.modes" hidden></button>
+51: <button class="btn-soft" id="btnStartJournal" data-i18n-aria="gate.journal">📔</button>
+52: <button class="btn-soft" id="btnStartSettings" data-i18n-aria="start.settings" data-i18n-title="start.settings">⚙️</button>
+61: <button class="btn-amber" id="btnStartEndless" data-i18n="start.rush"></button>
+62: <button class="journal-link" id="btnStartChallenges" data-i18n="start.challenges"></button>
+63: <button class="btn-soft" id="btnPractice" data-i18n="start.practice"></button>
+64: <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
+77: <button class="endless-pill" id="btnEndless" data-i18n-title="hud.rushTitle" data-i18n="hud.rush"></button>
+78: <button class="hud-btn" id="btnQuests" data-i18n-title="hud.quests">🎯</button>
+79: <button class="hud-btn" id="btnShop" data-i18n-title="hud.shop">🏪</button>
+80: <button class="hud-btn" id="btnRecipes" data-i18n-title="hud.recipes">📖</button>
+81: <button class="hud-btn" id="btnSettings" data-i18n-title="hud.settings">⚙️</button>
+88: <button hidden id="journeyPin"></button>
+89: <button hidden id="btnSwapGoal" data-i18n-aria="hud.swap" data-i18n-title="hud.swap">⇄</button>
+474: <button class="shake-btn" id="btnShake" data-kbd="Space">
+478: <button class="serve-btn" id="btnServe" data-kbd="Enter" disabled>
+482: <button class="out-stock-btn" id="btnOutOfStock" style="display:none;">
+486: <button class="trash-btn" id="btnTrash"><span data-i18n="cup.restart"></span><br><small data-i18n="cup.discard"></small></button>
+521: <button class="btn-soft" id="btnDayReviews" style="margin-bottom:6px;background:#fff4d9;border-color:#d49d52;" data-i18n="day.reviews"></button>
+522: <button class="journal-link" id="btnDayJournal" data-i18n="day.stats"></button>
+524: <button class="next-goal-btn" id="btnDayNextGoal" style="display:none;"></button>
+527: <button class="journal-link" id="dayTale" hidden></button>
+528: <button class="journal-link" id="dayWorkshop" hidden></button>
+529: <button class="journal-link" id="dayGraduation" hidden></button>
+533: <button class="btn-main" id="btnStartNextDay" data-i18n="day.stock"></button>
+534: <button class="btn-soft" id="btnDayOpenShop" data-i18n="day.upgrade"></button>
+535: <button class="btn-amber" id="btnDoubleCoinsAd" data-i18n="day.ad"></button>
+548: <button class="restock-tut-close" id="btnDismissRestockTut" data-i18n="stock.ok"></button>
+560: <button class="forecast-link" id="btnForecast"></button>
+564: <button class="btn-main" id="btnConfirmOpenDay" data-i18n="stock.open"></button>
+565: <button class="btn-soft" id="btnRestockOpenShop" data-i18n="stock.shop"></button>
+583: <button class="btn-main" id="btnBuyPlan" data-i18n="plan.quick"></button>
+584: <button class="btn-soft" id="btnCancelPlan" data-i18n="plan.back"></button>
+593: <button class="btn-soft" id="btnClosePractice" data-i18n="practice.back"></button>
+601: <button class="btn-main" id="btnRepeatPractice" data-i18n="practice.retry"></button>
+602: <button class="btn-amber" id="btnChangePractice" data-i18n="practice.pick"></button>
+603: <button class="btn-soft" id="btnFinishPractice" data-i18n="practice.exit"></button>
+613: <button class="btn-soft" id="btnCloseChallenges" data-i18n="common.close"></button>
+622: <button class="btn-main" id="btnNextChallenge" data-i18n="challenge.next"></button>
+623: <button class="btn-amber" id="btnRetryChallenge" data-i18n="challenge.retry"></button>
+624: <button class="btn-soft" id="btnBackChallenges" data-i18n="challenge.list"></button>
+625: <button class="btn-soft" id="btnExitChallengeResult" data-i18n="challenge.exit"></button>
+634: <button class="btn-soft" data-close-modal data-i18n="reviews.back"></button>
+643: <button class="shop-tab active" data-shop-tab="ingredients" data-i18n="shop.flavors"></button>
+644: <button class="shop-tab" data-shop-tab="equipment" data-i18n="shop.gear"></button>
+645: <button class="shop-tab" data-shop-tab="decors" data-i18n="shop.decor"></button>
+646: <button class="shop-tab" data-shop-tab="branches" data-i18n="shop.branches"></button>
+649: <button class="btn-amber" id="btnSponsorAd" style="padding:8px;font-size:12px;" data-i18n="shop.ad"></button>
+650: <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
+658: <button data-journal="week" data-i18n="journal.week"></button>
+659: <button data-journal="badges" data-i18n="journal.badges"></button>
+660: <button data-journal="cards" data-i18n="journal.cards"></button>
+661: <button data-journal="stats" data-i18n="journal.stats"></button>
+662: <button data-journal="themes" data-i18n="journal.decor"></button>
+663: <button data-journal="journey" data-i18n="journal.journey"></button>
+664: <button data-journal="tales" data-i18n="journal.bonds"></button>
+665: <button data-journal="workshop" data-i18n="journal.themes"></button>
+666: <button data-journal="projects" data-i18n="journal.projects"></button>
+669: <button class="btn-soft" id="btnCloseJournal" data-i18n="practice.back"></button>
+678: <button class="shop-tab active" data-quest-tab="shift" data-i18n="quests.shift"></button>
+679: <button class="shop-tab" data-quest-tab="daily" data-i18n="quests.today"></button>
+681: <button class="journal-link" id="btnQuestJournal" data-i18n="journal.title"></button>
+685: <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
+694: <button class="shop-tab active" data-book-tab="recipes" data-i18n="book.recipes"></button>
+695: <button class="shop-tab" data-book-tab="rnd" data-i18n="book.lab"></button>
+696: <button class="shop-tab" data-book-tab="customers" data-i18n="book.guests"></button>
+699: <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
+709: <button class="btn-main" id="btnRetryEndless" data-i18n="rush.replay"></button>
+710: <button class="btn-soft" id="btnExitEndless" data-i18n="rush.home"></button>
+725: <button class="btn-soft" id="btnToggleMusic" style="padding:8px;font-size:12px;" data-i18n="music.on"></button>
+726: <button class="btn-soft" id="btnToggleSound" style="padding:8px;font-size:12px;" data-i18n="sound.on"></button>
+727: <button class="btn-soft" id="btnToggleMotion" style="grid-column:1 / -1;padding:8px;font-size:12px;" data-i18n="motion.auto"></button>
+729: <button class="btn-soft" id="btnToggleLang" data-i18n="settings.lang" style="margin-bottom:10px;padding:8px;font-size:12.5px;"></button>
+730: <button hidden id="btnStartHelp" data-i18n="start.help"></button>
+731: <button class="btn-soft" id="btnSettingsHelp" style="margin-bottom:10px;padding:8px;font-size:12.5px;" data-i18n="settings.help"></button>
+738: <button class="btn-amber" id="btnExportSave" style="margin:0;padding:9px;font-size:12px;" data-i18n="save.export"></button>
+739: <button class="btn-main" id="btnImportSave" style="margin:0;padding:9px;font-size:12px;" data-i18n="save.import"></button>
+742: <button class="btn-danger" id="btnResetSave" data-i18n="save.reset"></button>
+743: <button class="btn-amber" id="btnBackToTitle" style="padding:9px;font-size:12.5px;" data-i18n="settings.home"></button>
+744: <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
+796: <button class="btn-amber" id="btnHelpPractice" style="padding:10px;font-size:13px;" data-i18n="help.guide"></button>
+797: <button class="btn-main" id="btnHelpGotIt" data-i18n="help.done"></button>
+
+CƠ CHẾ HƯỚNG DẪN HIỆN CÓ (tôi đã thấy, bạn kiểm tra lại): (1) PACE v2/legacy mở theo ngày; (2) FEATURE_GATES + class .just-unlocked (viền sáng) + cờ tutorials.u_<key>; (3) bàn tay #tutPointer trong ca (Ngày 1 hai khách đầu, lần đầu gặp cơ chế mới, bật lại từ Help); (4) bong bóng #guide trong ca; (5) hộp #restockTutBox quy tắc kho (cờ tutorials.restock); (6) modal Help; (7) dòng "Ngày mai: ..." (tomorrowLabel). Ràng buộc: giữ schema save v9, khóa boba_paws_barista_save_v3; save cũ (tutorials.pace='legacy' hoặc đã qua ngày mở) KHÔNG bao giờ bị khóa lại thứ đã thấy/đã dùng và không bị hiện lại hướng dẫn tân thủ; mọi chuỗi có vi + en, dùng textContent hoặc escape; vừa màn 320×568.
+
+HÃY TRẢ LỜI (tiếng Việt, cụ thể, dẫn file:dòng):
+A. BẢNG KIỂM KÊ ĐẦY ĐỦ mọi nút/điều khiển người chơi bấm được, nhóm theo màn hình (Màn bắt đầu, HUD trong ca, điều khiển pha chế, Báo cáo cuối ngày, Nhập kho, Dự báo, Shop từng tab, Nhiệm vụ, Sách công thức/R&D/Khách, Sổ quán từng tab, Luyện tập, Đua, Thử thách, Cài đặt, Help, modal khác). Mỗi dòng: id/nút | tính năng | hiện từ ngày nào HIỆN TẠI với hồ sơ mới (v2) — chỉ rõ nút nào hiện ngay mà không qua PACE/gate | hướng dẫn hiện có (không có / viền sáng / bàn tay / bong bóng / hộp chữ / Help) | vấn đề.
+B. CÁC LỖI KIỂU "nút Dự báo": nút hiện sớm hơn lịch, nút dẫn tới tính năng chưa mở, nút không có hướng dẫn mà người mới không hiểu được.
+C. THIẾT KẾ LẠI: (1) lịch mở khóa đề xuất cho từng nút (Ngày 1..N, hoặc mở theo điều kiện), giữ tinh thần "mỗi ngày một thứ mới", không dồn Ngày 2; (2) MỘT hệ thống hướng dẫn thống nhất (ví dụ "coach mark": viền sáng + bong bóng 1 câu trỏ vào nút ở lần đầu nút xuất hiện, tắt khi bấm nút hoặc bấm "Đã hiểu", cờ lưu tutorials.c_<key>, hàng đợi để không hiện 2 bong bóng cùng lúc, không che nút chính, không chạy trong ca khi khách đang chờ...) — mô tả API (hàm, dữ liệu cấu hình 1 bảng duy nhất), cách migrate save cũ; (3) câu hướng dẫn cụ thể vi + en cho TỪNG nút (ngắn, nói "bấm để làm gì, có lợi gì"); (4) nút nào nên gộp/bỏ/ẩn để màn hình gọn hơn.
+D. CHIA VIỆC thành các task nhỏ, độc lập, làm lần lượt (id ngắn dạng hd-xxx, không trùng: nk-*, pk-*, rt-*, ft-*), mỗi task: file sửa, việc cụ thể, tiêu chí xong, lệnh kiểm tra liên quan (node --check ..., node --test docs/xxx-test.cjs, node docs/browser-test.cjs nếu cần). Task đầu tiên nên là khung hệ thống coach mark + sửa nút Dự báo + hướng dẫn Nhập theo gợi ý.
+E. RỦI RO: test browser-test.cjs nào sẽ vỡ, ảnh hưởng save cũ, hiệu năng, Poki.

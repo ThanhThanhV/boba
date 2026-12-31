@@ -4,7 +4,7 @@
 
 ## 1. Mở dần tính năng
 
-> **Cập nhật GĐ7 (pk-pace):** hồ sơ mới dùng lịch "mỗi ngày một thứ mới" ở [giai-doan-7-poki.md](giai-doan-7-poki.md) §3. Bảng dưới là lịch GĐ6, nay chỉ còn dùng cho save đã qua Ngày 1 trước khi cập nhật (`tutorials.pace = 'legacy'`).
+> **Cập nhật GĐ7 (pk-pace) và đợt hd-\* (2026-12-31):** hồ sơ mới dùng lịch "mỗi ngày một thứ mới" ở [giai-doan-7-poki.md](giai-doan-7-poki.md) §3. Lịch đầy đủ cho mọi nút kèm hướng dẫn nằm ở [lo-trinh-mo-khoa-va-huong-dan.md](lo-trinh-mo-khoa-va-huong-dan.md). Bảng dưới là lịch GĐ6, nay chỉ còn dùng cho save đã qua Ngày 1 trước khi cập nhật (`tutorials.pace = 'legacy'`).
 
 | Ngày | Mở thêm |
 |---|---|

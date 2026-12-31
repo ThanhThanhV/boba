@@ -762,12 +762,57 @@ async function browserTests() {
     const teaser = el('startLocked');
     check(teaser.clientHeight <= parseFloat(getComputedStyle(teaser).lineHeight) + 13, 'one line preview');
     check(reachable('btnStartPlay') && !el('startScreen').scrollTop && el('btnModes').hidden, 'play above fold');
+    check(!el('btnStartMusic') && !el('btnStartHelp'), 'dead start buttons removed');
     profile.day = 2; showStartScreen();
     check(el('startLocked').textContent.includes('Luyện pha') && !el('startLocked').textContent.includes('Đua Điểm'), 'only tomorrow on title');
-    check(el('btnPractice').hidden && !el('btnStartJournal').hidden && el('btnStartEndless').hidden, 'day 2 opens the journal');
-    profile.day = 6; showStartScreen();
-    runGoalAction({type:'recipes', tab:'rnd'});
-    check(el('recipesModal').classList.contains('open') && el('recipesList').querySelector('.rnd-box'), 'R&D opens on day 6');
+    check(el('btnPractice').hidden && el('btnStartJournal').hidden && el('btnStartEndless').hidden && el('btnDayJournal').hidden, 'day 2 keeps journal hidden in v2');
+    profile.day = 4; showStartScreen();
+    check(!el('btnStartJournal').hidden && !el('btnDayJournal').hidden && el('btnStartEndless').hidden, 'day 4 opens the journal');
+    click('btnStartJournal');
+    {
+      const visTabs = [...document.querySelectorAll('#journalModal [data-journal]')].filter(b => !b.hidden).map(b => b.dataset.journal);
+      check(visTabs.length === 5 && ['week', 'badges', 'cards', 'stats', 'themes'].every(k => visTabs.includes(k)), 'day 4 journal shows 5 tabs only');
+      document.querySelector('[data-journal="stats"]').click();
+      check(!el('journalContent').querySelector('[data-copy-metrics]'), 'copy metrics button hidden without ?debug=1');
+      // Late-game tabs appear at their milestones or when data exists
+      const xpAt = lv => { let s = 0; for (let i = 1; i < lv; i++) s += baristaXp.xpForLevel(i); return s; };
+      profile.baristaXp = xpAt(20); renderJournal('week');
+      check(!document.querySelector('[data-journal="journey"]').hidden && document.querySelector('[data-journal="workshop"]').hidden, 'Lv.20 reveals journey tab');
+      profile.baristaXp = xpAt(25); renderJournal('week');
+      check(!document.querySelector('[data-journal="workshop"]').hidden && document.querySelector('[data-journal="projects"]').hidden, 'Lv.25 reveals workshop tab');
+      profile.baristaXp = xpAt(30); renderJournal('week');
+      check(!document.querySelector('[data-journal="projects"]').hidden && document.querySelector('[data-journal="tales"]').hidden, 'Lv.30 reveals projects tab');
+      profile.hearts.cat = 50; renderJournal('week');
+      check(!document.querySelector('[data-journal="tales"]').hidden, '50 hearts reveals tales tab');
+      // Tales view hides unmet Corgi & Capybara (stars < reqStars)
+      profile.stars = 0; renderJournal('tales');
+      const talesHtml = el('journalContent').innerHTML;
+      check(!/Corgi|Capybara|cust_corgi|cust_capybara/i.test(talesHtml)
+        && el('journalContent').querySelectorAll('.tale-cover.locked:disabled').length === 2, 'tales hides unmet Corgi and Capybara');
+      profile.stars = 35; renderJournal('tales');
+      check(el('journalContent').textContent.includes('Corgi') && el('journalContent').textContent.includes('Capybara')
+        && el('journalContent').querySelectorAll('.tale-cover.locked').length === 0, 'tales reveals Corgi and Capybara when met');
+      // Existing data keeps late-game tabs visible even at Lv.1 / 0 hearts
+      profile.baristaXp = 0; profile.hearts.cat = 0; profile.stars = 0;
+      profile.journey.stamps = 1;
+      profile.tales.records.cat = { chapter: 1, style: 0, guest: null, shifts: 0, progress: 0, from: 1 };
+      renderJournal('week');
+      check(!document.querySelector('[data-journal="journey"]').hidden && !document.querySelector('[data-journal="tales"]').hidden, 'late-game tabs stay visible with saved data');
+      profile.journey.stamps = 0; delete profile.tales.records.cat;
+    }
+    closeAllModals();
+    profile.day = 6; profile.tutorials.u_rnd = false; showStartScreen();
+    check(el('btnRecipes').classList.contains('just-unlocked')
+      && !document.querySelector('[data-book-tab="rnd"]').hidden
+      && document.querySelector('[data-book-tab="rnd"]').classList.contains('just-unlocked'), 'day 6 lights up recipes button and R&D tab');
+    click('btnRecipes');
+    check(el('btnRecipes').classList.contains('just-unlocked')
+      && document.querySelector('[data-book-tab="rnd"]').classList.contains('just-unlocked'), 'opening recipes keeps R&D glow until tab opened');
+    document.querySelector('[data-book-tab="rnd"]').click();
+    check(el('recipesModal').classList.contains('open') && el('recipesList').querySelector('.rnd-box')
+      && profile.tutorials.u_rnd === true
+      && !el('btnRecipes').classList.contains('just-unlocked')
+      && !document.querySelector('[data-book-tab="rnd"]').classList.contains('just-unlocked'), 'R&D opens on day 6 and clears glow');
     closeAllModals();
     profile.day = 3; showStartScreen();
     click('btnModes');
@@ -837,21 +882,48 @@ async function browserTests() {
     blocked(() => click('btnShop'), 'Cửa hàng');
     blocked(() => click('btnPractice'), 'Luyện pha', null, 3);
     blocked(() => runGoalAction({type:'shop'}), 'Cửa hàng');
-    blocked(() => runGoalAction({type:'journal'}), 'Sổ quán');
+    blocked(() => runGoalAction({type:'journal'}), 'Sổ quán', null, 4);
     blocked(() => runGoalAction({type:'recipes'}), 'R&D', null, 6);
     runGoalAction({type:'challenges'});
     check(!document.querySelector('.modal-overlay.open') && el('feedbackFloat').textContent.includes('Ngày 9'),
       'challenge goal respects unlock day');
+    // Day 1 (v2): no dead-end buttons — locked features are hidden while direct requireFeature still blocks
+    el('feedbackFloat').textContent = '';
+    check(el('goalText').textContent.includes('Ca khai trương') && el('goalStrip').classList.contains('passive'), 'day 1 goal strip shows opening shift');
+    click('goalStrip');
+    check(!document.querySelector('.modal-overlay.open') && !el('feedbackFloat').textContent.includes('🔒'), 'day 1 goal strip click does not open shop or show lock');
     click('btnRecipes');
-    blocked(() => el('recipesList').querySelector('.practice-small').click(), 'Luyện pha', 'recipesModal', 3);
-    blocked(() => document.querySelector('[data-book-tab="rnd"]').click(), 'R&D', 'recipesModal', 6);
+    check(!el('recipesList').querySelector('.practice-small'), 'day 1 hides practice button in recipesModal');
+    check(document.querySelector('[data-book-tab="rnd"]').hidden, 'day 1 hides R&D tab in recipesModal');
+    blocked(() => requireFeature('practice'), 'Luyện pha', 'recipesModal', 3);
+    blocked(() => openRecipesModal('rnd'), 'R&D', 'recipesModal', 6);
     check(currentBookTab === 'recipes' && !el('recipesList').querySelector('.rnd-box'), 'locked R&D keeps recipe list');
     document.querySelector('[data-book-tab="customers"]').click();
-    blocked(() => el('recipesList').querySelector('.journal-link').click(), 'Sổ quán', 'recipesModal');
+    check(!el('recipesList').querySelector('.journal-link'), 'day 1 hides album link in customers tab');
+    blocked(() => requireFeature('journal'), 'Sổ quán', 'recipesModal', 4);
     closeAllModals();
     click('btnQuests');
-    blocked(() => click('btnQuestJournal'), 'Sổ quán', 'questsModal');
+    check(document.querySelector('[data-quest-tab="daily"]').hidden, 'day 1 hides daily tab in questsModal');
+    check(el('btnQuestJournal').hidden, 'day 1 hides journal button in questsModal');
+    blocked(() => requireFeature('journal'), 'Sổ quán', 'questsModal', 4);
     closeAllModals();
+    // Day 1 (v2): clicking every visible HUD/modal button never triggers a "🔒" toast
+    {
+      const noLock = (fn, label) => {
+        el('feedbackFloat').textContent = '';
+        fn();
+        check(!el('feedbackFloat').textContent.includes('🔒'), 'day 1 visible button has no lock: ' + label);
+      };
+      noLock(() => click('goalStrip'), 'goalStrip');
+      noLock(() => click('btnQuests'), 'btnQuests');
+      document.querySelectorAll('#questsModal .shop-tab').forEach(tb => { if (!tb.hidden) noLock(() => tb.click(), 'quest-tab-' + tb.dataset.questTab); });
+      closeAllModals();
+      noLock(() => click('btnRecipes'), 'btnRecipes');
+      document.querySelectorAll('#recipesModal .shop-tab').forEach(tb => { if (!tb.hidden) noLock(() => tb.click(), 'book-tab-' + tb.dataset.bookTab); });
+      closeAllModals();
+      noLock(() => click('btnSettings'), 'btnSettings');
+      closeAllModals();
+    }
     const guide = () => el('pourGuide').textContent;
     cup.layers = [{ liquid: 'coffee', amount: 0.92 }];
     updateChecklistAndHints(); updateServeButton();
@@ -914,17 +986,76 @@ async function browserTests() {
     check(vet.layer && vet.custom && vet.u_shop && vet.u_challenges, 'veteran save skips onboarding');
     check(!fresh.layer && !fresh.u_shop && !fresh.u_endless, 'day 2 save keeps onboarding');
 
-    // One-tap restock; marketing hidden until the cheapest pack is affordable
+    // One-tap restock, Day 4 forecast gate, coach marks, compact restock rules & 0-coin edge case (hd-core)
     profile.needsRestock = true; profile.coins = 44; profile.liquidBatches = {};
+    profile.tutorials.restock = false;
+    profile.tutorials.c_quick_restock = false;
+    profile.tutorials.c_forecast = false;
+    profile.tutorials.c_budget_slider = false;
     openRestockModal(2);
+    el('restockModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
+    CoachGuide.positionCoach();
+    check(el('btnForecast').hidden, 'day 2 hides forecast button');
+    showForecast();
+    check(!el('forecastModal').classList.contains('open') && el('restockModal').classList.contains('open'), 'day 2 blocks showForecast');
+    check(!el('coachBubble').hidden && el('coachBubble').dataset.coachId === 'quick_restock'
+      && el('btnQuickRestock').classList.contains('coach-target'), 'day 2 shows quick_restock coach');
+    check(reachable('btnQuickRestock') && reachable('btnConfirmOpenDay')
+      && !el('restockModal').querySelector('.modal-box').scrollTop, 'day 2 restock keeps quick restock and open button reachable without scrolling');
     check(!!el('btnQuickRestock') && !el('restockList').querySelector('.mkt-card'), 'quick restock, no marketing at 44 coins');
     const before = profile.coins;
     el('btnQuickRestock').click();
     check(profile.coins < before && pendingRestockCost === before - profile.coins, 'quick restock spends from the wallet');
+    check(profile.tutorials.c_quick_restock === true && saved().tutorials.c_quick_restock === true, 'clicking quick restock marks coach seen');
+    el('restockModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
+    CoachGuide.positionCoach();
+    check(!el('coachBubble').hidden && el('coachBubble').dataset.coachId === 'restock_shop'
+      && el('btnRestockOpenShop').classList.contains('coach-target') && reachable('btnConfirmOpenDay'),
+      'quick restock queues restock_shop coach without covering open button');
+    click('btnCoachOk');
+    check(profile.tutorials.c_restock_shop === true && el('coachBubble').hidden, 'dismissing restock_shop hides bubble');
     profile.coins = 500;
     openRestockModal(2);
+    check(el('coachBubble').hidden, 'reopening day 2 restock shows no bubble');
     check(!el('restockList').querySelector('.mkt-card') && el('restockList').textContent.includes('Quảng bá mở từ Ngày 8')
       && el('restockList').textContent.includes('Bánh ngọt mở bán từ Ngày 7'), 'day 2 restock waits for promotions and pastries');
+
+    // Day 4: forecast opens with coach, then forecast modal shows budget_slider coach
+    openRestockModal(4);
+    el('restockModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
+    CoachGuide.positionCoach();
+    check(!el('btnForecast').hidden && !el('coachBubble').hidden && el('coachBubble').dataset.coachId === 'forecast'
+      && el('btnForecast').classList.contains('coach-target'), 'day 4 shows forecast button and coach');
+    check(reachable('btnConfirmOpenDay'), 'forecast coach never covers open button');
+    click('btnForecast');
+    check(el('forecastModal').classList.contains('open') && profile.tutorials.c_forecast === true, 'forecast opens and marks forecast coach seen');
+    check(!el('coachBubble').hidden && el('coachBubble').dataset.coachId === 'budget_slider'
+      && el('stockBudget').classList.contains('coach-target'), 'forecast modal shows budget_slider coach');
+    check(keyPrevented('Escape') && el('coachBubble').hidden && el('forecastModal').classList.contains('open')
+      && profile.tutorials.c_budget_slider === true, 'Esc dismisses coach without closing forecast modal');
+    click('btnCancelPlan');
+
+    // Legacy save on Day 2: forecast visible, no coach bubble, journal with all 9 tabs & exchange open
+    const keepV2 = profile;
+    profile = SaveManager.migrateAndSanitize({ day: 2, coins: 44, needsRestock: true, liquidBatches: {} });
+    openRestockModal(2);
+    check(!el('btnForecast').hidden && el('coachBubble').hidden, 'legacy day 2 sees forecast and no coach');
+    closeAllModals();
+    openJournal('week');
+    check([...document.querySelectorAll('#journalModal [data-journal]')].every(b => !b.hidden), 'legacy journal keeps all 9 tabs');
+    closeAllModals();
+    openQuestsModal('daily');
+    check(!document.querySelector('[data-quest-tab="daily"]').hidden && !!el('btnExchangeTicket'), 'legacy keeps daily tab and ticket exchange');
+    closeAllModals();
+    profile = keepV2;
+
+    // Edge case: 0 coins and empty stock must not show "Kho đủ"
+    profile.coins = 0; profile.liquidBatches = { coffee: [], milk: [], matcha: [] };
+    profile.toppingStock = { boba: 0, cream: 0, berry: 0, citrus: 0 };
+    openRestockModal(2);
+    check(!el('restockList').textContent.includes('Kho đủ') && !el('restockList').textContent.includes('Ví chưa đủ'),
+      'zero coins and empty stock prints no quick-restock note');
+    profile.coins = 500;
     openRestockModal(8);
     check(el('restockList').querySelectorAll('.mkt-card').length === MARKETING_PACKS.length, 'marketing shown when affordable');
     profile.liquidBatches = {}; profile.toppingStock = { boba: 0, cream: 0, berry: 0, citrus: 0 }; profile.coins = 60;
@@ -934,8 +1065,636 @@ async function browserTests() {
     check(profile.coins >= getDailyRent(3), 'quick restock keeps the day 3 rent');
     closeAllModals();
     showStartScreen();
+    await testCoachA();
+    await testCoachB();
+    await testShiftGuides();
     await testPace();
     window.paceV2 = false;
+  }
+
+  // hd-coach-a: start screen, day report, restock extras, shop tabs/items & quests coaches
+  async function testCoachA() {
+    const settleCoach = (modalId) => {
+      if (modalId) el(modalId)?.querySelector('.modal-box')?.getAnimations().forEach(a => a.finish());
+      CoachGuide.positionCoach();
+    };
+    const bubbleVisible = (id) => !el('coachBubble').hidden
+      && el('coachBubble').dataset.coachId === id
+      && getComputedStyle(el('coachBubble')).visibility !== 'hidden';
+
+    // 1. Start screen: Day 1 has no coach; Day 2 shows checkin then queues settings, keeping Play reachable
+    profile = SaveManager.reset();
+    showStartScreen();
+    check(el('coachBubble').hidden && !profile.tutorials.c_settings, 'day 1 start screen shows no coach');
+    profile.day = 2;
+    showStartScreen();
+    settleCoach();
+    check(bubbleVisible('checkin') && el('btnStartCheckin').classList.contains('coach-target')
+      && reachable('btnStartPlay'), 'day 2 start screen shows checkin coach and keeps play reachable');
+    el('btnStartCheckin').click();
+    settleCoach();
+    check(profile.tutorials.c_checkin === true && bubbleVisible('settings')
+      && el('btnStartSettings').classList.contains('coach-target') && reachable('btnStartPlay'),
+      'claiming checkin queues settings coach and keeps play reachable');
+    click('btnStartSettings');
+    settleCoach('settingsModal');
+    check(profile.tutorials.c_settings === true && el('settingsModal').classList.contains('open')
+      && bubbleVisible('backup') && el('btnExportSave').classList.contains('coach-target'),
+      'clicking start settings dismisses settings coach and shows backup coach');
+    closeAllModals();
+
+    // 2. End of Day 1 report: shop coach on #btnDayOpenShop, next-day button reachable compact & expanded
+    profile = SaveManager.reset();
+    showStartScreen();
+    click('btnStartPlay');
+    dayState.servedCount = 4;
+    dayState.earnedSales = 90;
+    dayState.starsSum = 12;
+    dayState.reviews = Array.from({ length: 4 }, () => ({ stars: 3, walkout: false }));
+    finishDay();
+    settleCoach('dayModal');
+    check(bubbleVisible('shop') && el('btnDayOpenShop').classList.contains('coach-target')
+      && reachable('btnStartNextDay'), 'day 1 report shows shop coach without covering next-day button');
+    el('dayDetails').querySelector('summary').click();
+    settleCoach('dayModal');
+    check(reachable('btnStartNextDay'), 'expanded day 1 report still keeps next-day button reachable');
+    click('btnDayOpenShop');
+    check(profile.tutorials.c_shop === true && el('shopModal').classList.contains('open')
+      && el('coachBubble').hidden, 'clicking report shop button dismisses shop coach and opens flavors tab');
+
+    // 3. Shop tabs (equipment, decors, branches) each show their coach on first visit and dismiss on tap
+    const equipTab = document.querySelector('.shop-tab[data-shop-tab="equipment"]');
+    const decorTab = document.querySelector('.shop-tab[data-shop-tab="decors"]');
+    const branchTab = document.querySelector('.shop-tab[data-shop-tab="branches"]');
+    equipTab.click();
+    settleCoach('shopModal');
+    check(bubbleVisible('shop_equipment') && equipTab.classList.contains('coach-target'), 'first equipment tab visit shows coach');
+    equipTab.click();
+    check(profile.tutorials.c_shop_equipment === true && el('coachBubble').hidden, 'clicking equipment tab dismisses coach');
+    decorTab.click();
+    settleCoach('shopModal');
+    check(bubbleVisible('shop_decor') && decorTab.classList.contains('coach-target'), 'first decors tab visit shows coach');
+    decorTab.click();
+    check(profile.tutorials.c_shop_decor === true && el('coachBubble').hidden, 'clicking decors tab dismisses coach');
+    branchTab.click();
+    settleCoach('shopModal');
+    check(bubbleVisible('shop_branches') && branchTab.classList.contains('coach-target'), 'first branches tab visit shows coach');
+    branchTab.click();
+    check(profile.tutorials.c_shop_branches === true && el('coachBubble').hidden, 'clicking branches tab dismisses coach');
+
+    // 4. Shop unlock items: helper (Day 10), skins (Day 12), studio (Day 14)
+    profile.day = 10; profile.coins = 1000;
+    openShopModal('equipment');
+    settleCoach('shopModal');
+    const helperRow = el('shopList').querySelector('[data-equip-id="helper"]');
+    check(!!helperRow && bubbleVisible('helper') && helperRow.classList.contains('coach-target'), 'day 10 equipment shows helper coach');
+    helperRow.click();
+    check(profile.tutorials.c_helper === true && el('coachBubble').hidden, 'clicking helper dismisses coach');
+
+    profile.day = 12;
+    openShopModal('decors');
+    settleCoach('shopModal');
+    const skinsHdr = el('shopList').querySelector('.shop-skins-hdr');
+    check(!!skinsHdr && bubbleVisible('skins') && skinsHdr.classList.contains('coach-target'), 'day 12 decors shows skins coach');
+    click('btnCoachOk');
+    check(profile.tutorials.c_skins === true && el('coachBubble').hidden, 'dismissing skins coach');
+
+    profile.day = 14;
+    openShopModal('decors');
+    settleCoach('shopModal');
+    const studioTabs = el('shopList').querySelector('.studio-slot-tabs');
+    check(!!studioTabs && bubbleVisible('studio') && studioTabs.classList.contains('coach-target'), 'day 14 decors shows studio coach');
+    studioTabs.querySelector('.studio-slot-btn').click();
+    check(profile.tutorials.c_studio === true && el('coachBubble').hidden, 'clicking studio slot dismisses studio coach');
+    closeAllModals();
+
+    // 5. Restock extras: repair (<70%), snacks (Day 7), marketing (Day 8 when affordable)
+    profile.tutorials.c_quick_restock = true;
+    profile.tutorials.c_forecast = true;
+    profile.tutorials.c_restock_shop = true;
+    profile.needsRestock = true;
+    profile.machineDurability = 50;
+    profile.coins = 200;
+    openRestockModal(6);
+    settleCoach('restockModal');
+    const repairBtn = document.querySelector('#restockMaintBox .shop-buy');
+    check(!!repairBtn && bubbleVisible('repair') && repairBtn.classList.contains('coach-target')
+      && reachable('btnConfirmOpenDay'), 'worn machine shows repair coach');
+    repairBtn.click();
+    check(profile.tutorials.c_repair === true && profile.machineDurability === 100 && el('coachBubble').hidden,
+      'clicking repair fixes machine and dismisses repair coach');
+
+    openRestockModal(7);
+    settleCoach('restockModal');
+    const snackHdr = el('restockList').querySelector('.restock-snacks-hdr');
+    check(!!snackHdr && bubbleVisible('snacks') && snackHdr.classList.contains('coach-target')
+      && reachable('btnConfirmOpenDay'), 'day 7 restock shows snacks coach without covering open button');
+    click('btnCoachOk');
+    check(profile.tutorials.c_snacks === true && el('coachBubble').hidden, 'dismissing snacks coach');
+
+    profile.coins = 20;
+    openRestockModal(8);
+    check(!el('restockList').querySelector('.mkt-card') && el('coachBubble').hidden, 'day 8 hides marketing coach when coins < 45');
+    profile.coins = 200;
+    openRestockModal(8);
+    settleCoach('restockModal');
+    const mktCard = el('restockList').querySelector('.marketing-grid .mkt-card:nth-child(2)');
+    check(!!mktCard && bubbleVisible('marketing') && mktCard.classList.contains('coach-target')
+      && reachable('btnConfirmOpenDay'), 'day 8 shows marketing coach when affordable');
+    mktCard.click();
+    check(profile.tutorials.c_marketing === true && el('coachBubble').hidden, 'clicking marketing card dismisses coach');
+    closeAllModals();
+
+    // 6. Quests: daily_tab (Day 2) and exchange (Day 14 Studio open + affordable)
+    profile.day = 2; profile.dailyMeta = dailyMeta.clean();
+    openQuestsModal('shift');
+    settleCoach('questsModal');
+    const dailyTabBtn = document.querySelector('.shop-tab[data-quest-tab="daily"]');
+    check(bubbleVisible('daily_tab') && dailyTabBtn.classList.contains('coach-target'), 'day 2 quests shows daily_tab coach');
+    dailyTabBtn.click();
+    check(profile.tutorials.c_daily_tab === true && el('coachBubble').hidden, 'clicking daily tab dismisses coach');
+
+    profile.day = 14; profile.coins = 1000;
+    openQuestsModal('daily');
+    settleCoach('questsModal');
+    const exBtn = el('btnExchangeTicket');
+    check(!!exBtn && bubbleVisible('exchange') && exBtn.classList.contains('coach-target'), 'studio unlock shows exchange coach');
+    exBtn.click();
+    settleCoach('questsModal');
+    check(profile.tutorials.c_exchange === true && bubbleVisible('daily_challenge')
+      && el('btnDailyChallenge').classList.contains('coach-target'), 'clicking exchange dismisses coach and queues daily_challenge');
+    closeAllModals();
+    showStartScreen();
+  }
+
+  // hd-coach-b: recipes, journal, modes, settings & mid-shift HUD coaches + patience pause + sandbox isolation
+  async function testCoachB() {
+    const settleCoach = (modalId) => {
+      if (modalId) el(modalId)?.querySelector('.modal-box')?.getAnimations().forEach(a => a.finish());
+      CoachGuide.positionCoach();
+    };
+    const bubbleVisible = (id) => !el('coachBubble').hidden
+      && el('coachBubble').dataset.coachId === id
+      && getComputedStyle(el('coachBubble')).visibility !== 'hidden';
+    const seenMechanics = () => {
+      MECHANIC_TUTORIAL_KEYS.forEach(k => { profile.tutorials[k] = true; });
+      profile.tutorials.outOfStock = true;
+    };
+    const xpAt = lv => { let s = 0; for (let i = 1; i < lv; i++) s += baristaXp.xpForLevel(i); return s; };
+
+    // 1. Mid-shift HUD coaches: never on Day 1; Day 2 shows quests & pauses patience without accumulated deduction
+    profile = SaveManager.reset();
+    showStartScreen();
+    click('btnStartPlay');
+    check(dayState.day === 1 && el('coachBubble').hidden, 'day 1 shift never shows HUD coach');
+    showStartScreen();
+
+    profile = SaveManager.reset();
+    profile.day = 2; profile.needsRestock = false;
+    seenMechanics();
+    showStartScreen();
+    click('btnStartPlay');
+    settleCoach();
+    check(bubbleVisible('quests') && el('btnQuests').classList.contains('coach-target')
+      && !shown('tutPointer') && reachable('btnServe'), 'day 2 shift start shows quests HUD coach without hand or covering serve');
+    const pat0 = order.patience;
+    tick(lastTs + 5000);
+    check(order.patience === pat0, 'customer patience pauses while HUD coach bubble is open');
+    click('btnCoachOk');
+    check(profile.tutorials.c_quests === true && el('coachBubble').hidden, 'dismissing quests HUD coach hides bubble');
+    tick(lastTs + 100);
+    check(Math.abs(order.patience - (pat0 - 0.1)) < 1e-6, 'dismissing HUD coach resets lastTs without accumulated decay');
+
+    // Max 1 HUD coach per shift: even with c_shop=false, closing a modal on customer 0 must not show a 2nd HUD coach
+    check(profile.tutorials.c_shop === false, 'shop coach still unseen during day 2 shift');
+    click('btnSettings');
+    closeAllModals();
+    restoreUnderlyingModal();
+    check(el('coachBubble').hidden, 'at most one HUD coach per shift');
+
+    // Only on the first customer of the shift
+    profile = SaveManager.reset();
+    profile.day = 2; profile.needsRestock = false;
+    seenMechanics();
+    profile.tutorials.c_quests = true;
+    profile.tutorials.c_shop = false;
+    guidedTutorialActive = true; // Hand active on customer 0 suppresses HUD coach
+    startDay(2);
+    check(shown('tutPointer') && el('coachBubble').hidden, 'HUD coach never appears alongside tutPointer hand');
+    guidedTutorialActive = false;
+    dayState.index = 1;
+    loadNextCustomer();
+    check(!shown('tutPointer') && el('coachBubble').hidden, 'HUD coach does not appear on 2nd customer');
+
+    // Day 3 shows recipes HUD coach; Day 4 shows shop HUD coach if still unseen
+    profile = SaveManager.reset();
+    profile.day = 3; profile.needsRestock = false;
+    seenMechanics();
+    profile.tutorials.c_quests = true;
+    startDay(3);
+    settleCoach();
+    check(bubbleVisible('recipes') && el('btnRecipes').classList.contains('coach-target')
+      && reachable('btnServe'), 'day 3 shift start shows recipes HUD coach');
+    click('btnCoachOk');
+    check(profile.tutorials.c_recipes === true && el('coachBubble').hidden, 'dismissing recipes HUD coach');
+
+    // Lv.20 swap_goal HUD coach when a journey goal is pinned
+    profile = SaveManager.reset();
+    profile.day = 4; profile.needsRestock = false;
+    profile.baristaXp = xpAt(20);
+    journey.choose(profile, 'good', false);
+    seenMechanics();
+    profile.tutorials.c_quests = true;
+    profile.tutorials.c_recipes = true;
+    profile.tutorials.c_shop = true;
+    startDay(4);
+    settleCoach();
+    check(bubbleVisible('swap_goal') && el('btnSwapGoal').classList.contains('coach-target'), 'Lv.20 pinned goal shows swap_goal HUD coach');
+    click('btnSwapGoal');
+    check(profile.tutorials.c_swap_goal === true && el('coachBubble').hidden, 'clicking swap_goal dismisses coach');
+
+    // 2. Modes & Start coaches: Day 3 modes + practice, Day 6 endless, Day 9 challenges + daily_challenge
+    profile = SaveManager.reset();
+    profile.day = 3;
+    profile.tutorials.c_checkin = true;
+    showStartScreen();
+    settleCoach();
+    check(bubbleVisible('modes') && el('btnModes').classList.contains('coach-target')
+      && reachable('btnStartPlay'), 'day 3 start screen shows modes coach and keeps play reachable');
+    click('btnModes');
+    settleCoach('modesModal');
+    check(profile.tutorials.c_modes === true && bubbleVisible('practice')
+      && el('btnPractice').classList.contains('coach-target'), 'opening modes dismisses modes coach and shows practice coach');
+    click('btnCoachOk');
+    check(profile.tutorials.c_practice === true && el('coachBubble').hidden, 'dismissing practice coach');
+    closeAllModals();
+
+    profile.day = 6;
+    showStartScreen();
+    click('btnModes');
+    settleCoach('modesModal');
+    check(bubbleVisible('endless') && el('btnStartEndless').classList.contains('coach-target'), 'day 6 modes modal shows endless coach');
+    click('btnCoachOk');
+    check(profile.tutorials.c_endless === true && el('coachBubble').hidden, 'dismissing endless coach');
+    closeAllModals();
+
+    profile.day = 9;
+    profile.tutorials.c_journal = true;
+    showStartScreen();
+    settleCoach();
+    check(bubbleVisible('daily_challenge') && el('btnStartDailyChallenge').classList.contains('coach-target')
+      && reachable('btnStartPlay'), 'day 9 start screen shows daily_challenge coach');
+    click('btnCoachOk');
+    check(profile.tutorials.c_daily_challenge === true && el('coachBubble').hidden, 'dismissing daily_challenge coach');
+    click('btnModes');
+    settleCoach('modesModal');
+    check(bubbleVisible('challenges') && el('btnStartChallenges').classList.contains('coach-target'), 'day 9 modes modal shows challenges coach');
+    click('btnCoachOk');
+    check(profile.tutorials.c_challenges === true && el('coachBubble').hidden, 'dismissing challenges coach');
+    closeAllModals();
+
+    // 3. Recipe book coaches: practice_book (Day 3), rnd (Day 6), gift (10 hearts)
+    profile = SaveManager.reset();
+    profile.day = 3; profile.needsRestock = false;
+    seenMechanics();
+    profile.tutorials.c_quests = true; profile.tutorials.c_recipes = true; profile.tutorials.c_shop = true;
+    startDay(3);
+    openRecipesModal('recipes');
+    settleCoach('recipesModal');
+    check(bubbleVisible('practice_book') && document.querySelector('.practice-small').classList.contains('coach-target'),
+      'day 3 recipe book shows practice_book coach');
+    click('btnCoachOk');
+    check(profile.tutorials.c_practice_book === true && el('coachBubble').hidden, 'dismissing practice_book coach');
+
+    profile.day = 6;
+    openRecipesModal('recipes');
+    settleCoach('recipesModal');
+    const rndTab = document.querySelector('.shop-tab[data-book-tab="rnd"]');
+    check(bubbleVisible('rnd') && rndTab.classList.contains('coach-target'), 'day 6 recipe book shows rnd coach');
+    rndTab.click();
+    check(profile.tutorials.c_rnd === true && el('coachBubble').hidden, 'clicking R&D tab dismisses rnd coach');
+
+    profile.hearts.cat = 10; profile.coins = 200;
+    openRecipesModal('customers');
+    settleCoach('recipesModal');
+    const giftBtn = el('recipesList').querySelector('[data-gift-cust="cat"]');
+    check(!!giftBtn && bubbleVisible('gift') && giftBtn.classList.contains('coach-target'), '10 hearts shows gift coach in customers tab');
+    giftBtn.click();
+    check(profile.tutorials.c_gift === true && el('coachBubble').hidden, 'clicking gift dismisses gift coach');
+    closeAllModals();
+
+    // 4. Journal coaches: journal (start), themes, invite, journey_tab (Lv.20), workshop_tab (Lv.25), projects_tab (Lv.30), tales_tab (50 hearts)
+    profile = SaveManager.reset();
+    profile.day = 4; profile.coins = 200;
+    profile.tutorials.c_checkin = true; profile.tutorials.c_modes = true;
+    showStartScreen();
+    settleCoach();
+    check(bubbleVisible('journal') && el('btnStartJournal').classList.contains('coach-target')
+      && reachable('btnStartPlay'), 'day 4 start screen shows journal coach');
+    click('btnStartJournal');
+    settleCoach('journalModal');
+    check(profile.tutorials.c_journal === true && bubbleVisible('themes')
+      && document.querySelector('[data-journal="themes"]').classList.contains('coach-target'),
+      'opening journal dismisses journal coach and shows themes coach');
+    document.querySelector('[data-journal="themes"]').click();
+    check(profile.tutorials.c_themes === true && el('coachBubble').hidden, 'clicking themes tab dismisses themes coach');
+
+    document.querySelector('[data-journal="cards"]').click();
+    settleCoach('journalModal');
+    const invBtn = el('journalContent').querySelector('[data-invite]');
+    check(!!invBtn && bubbleVisible('invite') && invBtn.classList.contains('coach-target'), 'affordable invite shows invite coach');
+    invBtn.click();
+    check(profile.tutorials.c_invite === true && el('coachBubble').hidden, 'clicking invite dismisses invite coach');
+
+    profile.baristaXp = xpAt(20);
+    renderJournal('week');
+    settleCoach('journalModal');
+    check(bubbleVisible('journey_tab') && document.querySelector('[data-journal="journey"]').classList.contains('coach-target'),
+      'Lv.20 journal shows journey_tab coach');
+    document.querySelector('[data-journal="journey"]').click();
+    check(profile.tutorials.c_journey_tab === true && el('coachBubble').hidden, 'clicking journey tab dismisses coach');
+
+    profile.baristaXp = xpAt(25);
+    renderJournal('week');
+    settleCoach('journalModal');
+    check(bubbleVisible('workshop_tab') && document.querySelector('[data-journal="workshop"]').classList.contains('coach-target'),
+      'Lv.25 journal shows workshop_tab coach');
+    document.querySelector('[data-journal="workshop"]').click();
+    check(profile.tutorials.c_workshop_tab === true && el('coachBubble').hidden, 'clicking workshop tab dismisses coach');
+
+    profile.baristaXp = xpAt(30);
+    renderJournal('week');
+    settleCoach('journalModal');
+    check(bubbleVisible('projects_tab') && document.querySelector('[data-journal="projects"]').classList.contains('coach-target'),
+      'Lv.30 journal shows projects_tab coach');
+    document.querySelector('[data-journal="projects"]').click();
+    check(profile.tutorials.c_projects_tab === true && el('coachBubble').hidden, 'clicking projects tab dismisses coach');
+
+    profile.hearts.cat = 50;
+    renderJournal('week');
+    settleCoach('journalModal');
+    check(bubbleVisible('tales_tab') && document.querySelector('[data-journal="tales"]').classList.contains('coach-target'),
+      '50 hearts journal shows tales_tab coach');
+    document.querySelector('[data-journal="tales"]').click();
+    check(profile.tutorials.c_tales_tab === true && el('coachBubble').hidden, 'clicking tales tab dismisses coach');
+    closeAllModals();
+
+    // 5. Settings backup coach: hidden on Day 1, shown on Day 2+
+    profile = SaveManager.reset();
+    profile.day = 1;
+    openSettingsModal();
+    check(el('coachBubble').hidden, 'day 1 settings shows no backup coach');
+    closeAllModals();
+    profile.day = 2;
+    openSettingsModal();
+    settleCoach('settingsModal');
+    check(bubbleVisible('backup') && el('btnExportSave').classList.contains('coach-target'), 'day 2 settings shows backup coach');
+    click('btnCoachOk');
+    check(profile.tutorials.c_backup === true && el('coachBubble').hidden, 'dismissing backup coach');
+    closeAllModals();
+
+    // 6. Sandbox isolation: no non-modes coach in Practice/Endless/Challenge/Workshop; dismissing in Practice never writes save
+    const storageKey = 'boba_paws_barista_save_v3';
+    profile = SaveManager.reset();
+    profile.day = 9; profile.baristaXp = xpAt(25);
+    saveProfile(true);
+    const saveBeforePractice = localStorage.getItem(storageKey);
+    startPractice(RECIPES[0]);
+    check(gameMode === 'practice' && el('coachBubble').hidden, 'practice shows no HUD coach');
+    openSettingsModal();
+    check(el('coachBubble').hidden, 'practice suppresses settings backup coach');
+    closeAllModals();
+    // Modes scope is the only scope allowed in sandbox, and clicking OK in Practice must not touch localStorage
+    el('modesModal').classList.add('open');
+    CoachGuide.syncCoach('modes', { day: profile.day });
+    settleCoach('modesModal');
+    check(bubbleVisible('practice'), 'modes coach allowed when modes modal opened');
+    click('btnCoachOk');
+    check(profile.tutorials.c_practice === true && localStorage.getItem(storageKey) === saveBeforePractice,
+      'dismissing coach in practice never writes save');
+    closeAllModals();
+
+    startEndlessMode();
+    check(gameMode === 'endless' && el('coachBubble').hidden, 'endless shows no HUD coach');
+    openSettingsModal();
+    check(el('coachBubble').hidden, 'endless suppresses settings coach');
+    closeAllModals();
+
+    startChallenge(1);
+    check(gameMode === 'challenge' && el('coachBubble').hidden, 'challenge shows no HUD coach');
+    openSettingsModal();
+    check(el('coachBubble').hidden, 'challenge suppresses settings coach');
+    closeAllModals();
+
+    showStartScreen();
+  }
+
+  // hd-shift: in-shift "✨ Mới!" guides (#pourGuide only, never #coachBubble or timer pause) & snack step fix
+  async function testShiftGuides() {
+    const guideEl = () => el('pourGuide');
+    const guideNews = () => guideEl().querySelector('.guide-news')?.textContent || '';
+    const guideStep = () => [...guideEl().childNodes].filter(n => !(n.classList && n.classList.contains('guide-news'))).map(n => n.textContent).join('');
+    const checkClearOfRim = (label) => {
+      const g = getCupGeom(), sc = currentFrameScale || 1, cr = canvas.getBoundingClientRect(), gr = guideEl().getBoundingClientRect();
+      const touches = gr.bottom > cr.top + g.topY * sc - 4 * sc && gr.right > cr.left + (g.cx - g.topHalfW) * sc - 4 * sc;
+      check(!touches, label + ' stays clear of cup rim');
+    };
+    const prepCareerDay = (day, opts = {}) => {
+      showStartScreen();
+      profile = SaveManager.reset();
+      profile.day = day;
+      profile.needsRestock = false;
+      profile.coins = 500;
+      MECHANIC_TUTORIAL_KEYS.forEach(k => { profile.tutorials[k] = true; });
+      profile.tutorials.outOfStock = true;
+      ['quests', 'recipes', 'shop', 'swap_goal'].forEach(id => { profile.tutorials['c_' + id] = true; });
+      if (opts.liquids) {
+        profile.ownedLiquids = [...opts.liquids];
+        opts.liquids.forEach(id => { profile.liquidBatches[id] = [{ amount: 8, daysLeft: 3 }]; });
+      } else {
+        ['coffee', 'milk', 'matcha'].forEach(id => { profile.liquidBatches[id] = [{ amount: 8, daysLeft: 3 }]; });
+      }
+      profile.toppingStock = { boba: 4, cream: 4, berry: 4, citrus: 4 };
+      profile.snackStock = { croissant: 3, mochi: 2, macaron: 2 };
+      if (opts.legacy) {
+        profile.tutorials.pace = 'legacy';
+      }
+      hideStartScreen();
+      startDay(day);
+    };
+
+    // 1. Snack tray: "✨ Mới!" once + step prompt reminds pastry before SERVE + no coachBubble / timer pause
+    prepCareerDay(7);
+    order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, false, 7, -1, { basic: true });
+    order.snack = 'croissant';
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    renderOrderTicket();
+    renderSnackTrayBar();
+    updateChecklistAndHints();
+    updateServeButton();
+    check(!guideEl().hidden && guideNews().includes('Mới!') && guideNews().includes(t('coach.snack_tray'))
+      && el('coachBubble').hidden, 'day 7 first snack order shows c_snack_tray in #pourGuide without #coachBubble');
+    checkClearOfRim('c_snack_tray');
+    const patSnack = order.patience;
+    tick(lastTs + 200);
+    check(order.patience < patSnack, 'in-shift guide never pauses customer patience');
+    // Pour coffee + add ice (cup full & iced, missing snack) -> reminds snack before GIAO LY, no ready-pulse
+    cup.layers = structuredClone(order.layers);
+    for (let i = 0; i < order.ice; i++) addTopping('ice');
+    updateChecklistAndHints();
+    updateServeButton();
+    check(guideStep().includes('Croissant') && !guideStep().includes('GIAO LY')
+      && !el('btnServe').classList.contains('ready-pulse'), 'updateChecklistAndHints reminds pastry before serve');
+    // Tap croissant on tray -> marks c_snack_tray seen, clears news, ready-pulse turns on
+    el('snackTrayBar').querySelector('.snack-btn.needed-hint').click();
+    check(profile.tutorials.c_snack_tray === true && saved().tutorials.c_snack_tray === true
+      && !guideNews() && el('btnServe').classList.contains('ready-pulse'),
+      'tapping pastry dismisses c_snack_tray and marks cup ready');
+    // Second snack order -> no "✨ Mới!", and with guide hand active it still reminds pastry before serve
+    cup = createEmptyCup();
+    order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, false, 7, -1, { basic: true });
+    order.snack = 'mochi';
+    dayState.queue[dayState.index] = order;
+    renderSnackTrayBar();
+    updateChecklistAndHints();
+    check(!guideNews() && guideEl().hidden, 'second snack order does not repeat c_snack_tray');
+    guidedTutorialActive = true;
+    cup.layers = structuredClone(order.layers);
+    for (let i = 0; i < order.ice; i++) addTopping('ice');
+    updateChecklistAndHints();
+    check(!guideEl().hidden && guideEl().textContent.includes('Mochi') && !guideEl().textContent.includes('GIAO LY')
+      && !guideNews(), 'snack step reminder still works after c_snack_tray seen');
+    guidedTutorialActive = false;
+
+    // 2. Tray 2 pager: "✨ Mới!" when needed flavor lives on Tray 2, dismissed on switching to Tray 2
+    prepCareerDay(9, { liquids: ['coffee', 'milk', 'matcha', 'strawberry', 'mango', 'taro'] });
+    liquidTrayPage = 0;
+    renderDispensers();
+    const taroRec = RECIPES.find(r => r.id === 'taro_boba');
+    order = makeSingleOrder(taroRec, CUSTOMERS[0], false, false, 9, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    renderOrderTicket();
+    updateChecklistAndHints();
+    check(!guideEl().hidden && guideNews().includes('Mới!') && guideNews().includes(t('coach.tray_pager'))
+      && el('coachBubble').hidden, 'first Tray 2 liquid shows c_tray_pager in #pourGuide');
+    checkClearOfRim('c_tray_pager');
+    document.querySelector('#liquidTrayPager .tray-tab[data-tray-page="1"]').click();
+    check(liquidTrayPage === 1 && profile.tutorials.c_tray_pager === true
+      && saved().tutorials.c_tray_pager === true && !guideNews(),
+      'switching to Tray 2 dismisses c_tray_pager and saves');
+    document.querySelector('#liquidTrayPager .tray-tab[data-tray-page="0"]').click();
+    check(!guideNews(), 'returning to Tray 1 does not repeat c_tray_pager');
+
+    // 3. Mystery hint: "✨ Mới!" on first mystery order, dismissed on Hint tap or serving without Hint
+    prepCareerDay(10);
+    order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, true, 10, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    renderOrderTicket();
+    updateChecklistAndHints();
+    check(!guideEl().hidden && guideNews().includes('Mới!') && guideNews().includes(t('coach.mystery_hint'))
+      && el('coachBubble').hidden, 'first mystery order shows c_mystery_hint in #pourGuide');
+    checkClearOfRim('c_mystery_hint');
+    el('orderChecklist').querySelector('.hint-reveal-btn').click();
+    check(order.mysteryRevealed === true && profile.tutorials.c_mystery_hint === true
+      && saved().tutorials.c_mystery_hint === true && !guideNews(),
+      'clicking hint dismisses c_mystery_hint and saves');
+    // Second mystery order does not repeat
+    order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, true, 10, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    renderOrderTicket();
+    updateChecklistAndHints();
+    check(!guideNews(), 'second mystery order does not repeat c_mystery_hint');
+    // Serving a mystery order without clicking Hint also marks c_mystery_hint seen
+    profile.tutorials.c_mystery_hint = false;
+    updateChecklistAndHints();
+    check(guideNews().includes(t('coach.mystery_hint')), 'mystery hint re-check before direct serve');
+    cup.layers = structuredClone(order.layers);
+    for (let i = 0; i < order.ice; i++) addTopping('ice');
+    serveDrink();
+    check(profile.tutorials.c_mystery_hint === true && saved().tutorials.c_mystery_hint === true,
+      'serving mystery drink directly marks c_mystery_hint seen');
+
+    // 4. Trash / Restart: never on Day 1; shows on wrong flavor or over-pour from Day 2, dismissed on #btnTrash
+    prepCareerDay(1);
+    order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, false, 1, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    cup.layers = [{ liquid: 'milk', amount: 0.3 }];
+    updateChecklistAndHints();
+    check(!guideNews().includes(t('coach.trash')), 'day 1 never shows c_trash');
+    click('btnTrash');
+    check(profile.tutorials.c_trash === false, 'day 1 discard does not consume c_trash');
+
+    prepCareerDay(2);
+    order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, false, 2, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    cup.layers = [{ liquid: 'milk', amount: 0.25 }];
+    updateChecklistAndHints();
+    check(!guideEl().hidden && guideNews().includes('Mới!') && guideNews().includes(t('coach.trash'))
+      && el('coachBubble').hidden, 'day 2 wrong liquid shows c_trash in #pourGuide');
+    checkClearOfRim('c_trash');
+    click('btnTrash');
+    check(profile.tutorials.c_trash === true && saved().tutorials.c_trash === true && !guideNews(),
+      'clicking Pha lại dismisses c_trash and saves');
+    cup.layers = [{ liquid: 'milk', amount: 0.25 }];
+    updateChecklistAndHints();
+    check(!guideNews(), 'subsequent wrong liquid does not repeat c_trash');
+    // Over-poured layer also triggers c_trash when unseen
+    profile.tutorials.c_trash = false;
+    const bacXiu = RECIPES.find(r => r.id === 'bac_xiu');
+    order = makeSingleOrder(bacXiu, CUSTOMERS[0], false, false, 2, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    cup.layers = [{ liquid: 'milk', amount: 0.80 }];
+    updateChecklistAndHints();
+    check(guideNews().includes(t('coach.trash')), 'over-poured layer triggers c_trash');
+    click('btnTrash');
+    check(profile.tutorials.c_trash === true && !guideNews(), 'discarding over-poured cup dismisses c_trash');
+
+    // 5. Legacy save never sees any of the 4 in-shift "✨ Mới!" guides
+    prepCareerDay(10, { liquids: ['coffee', 'milk', 'matcha', 'strawberry', 'mango', 'taro'], legacy: true });
+    ['snack_tray', 'tray_pager', 'mystery_hint', 'trash'].forEach(id => { profile.tutorials['c_' + id] = false; });
+    liquidTrayPage = 0; renderDispensers();
+    order = makeSingleOrder(taroRec, CUSTOMERS[0], false, false, 10, -1, { basic: true });
+    order.snack = 'croissant';
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    renderSnackTrayBar();
+    updateChecklistAndHints();
+    check(!guideNews(), 'legacy save never shows tray_pager or snack_tray guide');
+    cup.layers = [{ liquid: 'coffee', amount: 0.3 }];
+    updateChecklistAndHints();
+    check(!guideNews(), 'legacy save never shows trash guide');
+    order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, true, 10, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    updateChecklistAndHints();
+    check(!guideNews(), 'legacy save never shows mystery_hint guide');
+
+    // 6. Practice mode never shows shift guides or writes save
+    prepCareerDay(10, { liquids: ['coffee', 'milk', 'matcha', 'strawberry', 'mango', 'taro'] });
+    ['snack_tray', 'tray_pager', 'mystery_hint', 'trash'].forEach(id => { profile.tutorials['c_' + id] = false; });
+    saveProfile(true);
+    const saveKey = 'boba_paws_barista_save_v3';
+    const snapBefore = localStorage.getItem(saveKey);
+    startPractice(taroRec);
+    liquidTrayPage = 0; renderDispensers();
+    order.snack = 'croissant';
+    renderSnackTrayBar();
+    cup.layers = [{ liquid: 'coffee', amount: 0.3 }];
+    updateChecklistAndHints();
+    check(!guideNews(), 'practice mode shows no shift_guide news');
+    document.querySelector('#liquidTrayPager .tray-tab[data-tray-page="1"]').click();
+    click('btnTrash');
+    check(profile.tutorials.c_tray_pager === false && profile.tutorials.c_trash === false
+      && localStorage.getItem(saveKey) === snapBefore, 'practice mode never mutates shift_guide flags or save');
+
+    showStartScreen();
   }
 
   // New-player schedule: items go on sale by day (or earlier with stars); old saves keep the old pace.
@@ -951,10 +1710,40 @@ async function browserTests() {
     openShopModal('equipment');
     check(el('shopList').querySelector('.pace-locked')?.textContent.includes('Ngày 10'), 'helper cat waits for day 10');
     openShopModal('decors');
-    check(el('shopList').querySelectorAll('.pace-locked').length === CUP_SKINS.length, 'studio and paid cups wait');
+    check(el('shopList').querySelectorAll('.pace-locked').length === 2, 'studio and paid cups wait');
+    check(!el('shopList').querySelector('.journal-link'), 'day 2 decor hides themes journal link before day 4');
     closeAllModals();
+    // Ticket exchange hidden until Studio is on sale (or player already has tickets / exchanged)
+    profile.dailyMeta = dailyMeta.clean();
+    openQuestsModal('daily');
+    check(!document.querySelector('[data-quest-tab="daily"]').hidden && !el('btnExchangeTicket'), 'day 2 hides ticket exchange before studio');
+    profile.dailyMeta.tickets = 1;
+    openQuestsModal('daily');
+    check(!!el('btnExchangeTicket'), 'ticket exchange shown when player already has tickets');
+    profile.dailyMeta.tickets = 0; profile.day = 14;
+    openQuestsModal('daily');
+    check(!!el('btnExchangeTicket'), 'day 14 studio unlocks ticket exchange');
+    closeAllModals();
+    profile.day = 2;
     check(!['skin', 'studio', 'challenges'].includes(window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).id),
       'goal never points at a locked item');
+    {
+      const keep = profile;
+      profile = SaveManager.reset();
+      profile.day = 3;
+      profile.branch = 2;
+      profile.stars = 300;
+      check(!isFeatureOpen('journal'), 'day 3 without journal-only content keeps journal locked');
+      check(!['card', 'badge', 'tale_start', 'tale_ready', 'tale_active', 'workshop', 'project'].includes(window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).id),
+        'goal skips locked journal items before day 4');
+      profile.hearts.cat = 50;
+      check(isFeatureOpen('journal'), 'day 3 with 50 hearts opens journal');
+      openTale('cat');
+      check(el('journalModal').classList.contains('open') && el('journalContent').textContent.includes(tales.catalog.cat.title),
+        'day 3 with 50 hearts lets openTale open journal');
+      closeAllModals();
+      profile = keep;
+    }
     profile.day = 3; showStartScreen();
     check(!el('startLocked').textContent.includes('Trà Đào Cam'), 'a flavor already on sale by stars is not announced');
     profile.day = 4; profile.stars = 0; showStartScreen();

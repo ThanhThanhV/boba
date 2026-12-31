@@ -19,7 +19,7 @@ function manager(store = {}, data) {
   };
   env.window = env;
   require('./vi-context.cjs')(env);
-  for (const file of ['recipes','journal','journey','workshop','projects','graduation','tales','friendship','barista-xp','daily-meta','decor-studio','challenges']) {
+  for (const file of ['recipes','journal','journey','workshop','projects','graduation','tales','friendship','barista-xp','daily-meta','decor-studio','challenges','coach']) {
     vm.runInNewContext(fs.readFileSync('js/'+file+'.js','utf8'), env);
   }
   vm.runInNewContext(source, env);
@@ -478,4 +478,47 @@ test('pk-pace: saves past day 1 keep the legacy pace, new saves keep v2 across r
   const old = sm.migrateAndSanitize({ day: 3, ownedLiquids: ['coffee', 'milk', 'matcha', 'taro'] });
   assert.ok(old.ownedLiquids.includes('taro'), 'owned flavors are kept');
   assert.equal(old.tutorials.u_rnd, true, 'old saves past day 2 see R&D as already open');
+  assert.equal(old.tutorials.u_journal, true, 'old saves past day 2 treat u_journal as seen');
+  assert.equal(sm.migrateAndSanitize({ day: 3, tutorials: { pace: 'v2' } }).tutorials.u_journal, false, 'v2 day 3 keeps u_journal unseen');
+  assert.equal(sm.migrateAndSanitize({ day: 5, tutorials: { pace: 'v2' } }).tutorials.u_journal, true, 'v2 past day 4 marks u_journal seen');
+});
+
+test('hd-core: coach flags default false, migrate cleanly, and save-manager works without CoachGuide', () => {
+  const sm = manager();
+  const coachEnv = require('./vi-context.cjs')();
+  vm.runInNewContext(fs.readFileSync('js/coach.js', 'utf8'), coachEnv);
+  const marks = coachEnv.window.CoachGuide.MARKS;
+  assert.ok(marks.length >= 37, 'all roadmap coach marks registered');
+
+  const fresh = sm.createDefaultState();
+  for (const m of marks) {
+    assert.equal(fresh.tutorials['c_' + m.id], false, 'default false: ' + m.id);
+  }
+
+  const vet = sm.migrateAndSanitize({ day: 12 });
+  for (const m of marks) {
+    assert.equal(vet.tutorials['c_' + m.id], true, 'legacy day 12 marks seen: ' + m.id);
+  }
+
+  const day1 = sm.migrateAndSanitize({ day: 1, tutorials: { pace: 'v2' } });
+  assert.equal(day1.tutorials.c_quick_restock, false);
+  assert.equal(day1.tutorials.c_forecast, false);
+
+  const day5v2 = sm.migrateAndSanitize({ day: 5, tutorials: { pace: 'v2' }, hearts: { cat: 12 } });
+  assert.equal(day5v2.tutorials.c_quick_restock, true, 'v2 past day 2 skips quick_restock');
+  assert.equal(day5v2.tutorials.c_forecast, true, 'v2 past day 4 skips forecast');
+  assert.equal(day5v2.tutorials.c_snacks, false, 'v2 before day 7 keeps snacks');
+  assert.equal(day5v2.tutorials.c_gift, true, 'v2 past 10 hearts skips gift');
+  assert.equal(day5v2.tutorials.c_tales_tab, false, 'v2 below 50 hearts keeps tales_tab');
+
+  // Without window.CoachGuide loaded (e.g. minimal Node tests), SaveManager must not throw.
+  const minimal = { TextEncoder, TextDecoder, btoa, atob, setTimeout, clearTimeout };
+  minimal.window = minimal;
+  require('./vi-context.cjs')(minimal);
+  for (const file of ['recipes', 'journal', 'journey', 'workshop', 'projects', 'graduation', 'tales']) {
+    vm.runInNewContext(fs.readFileSync('js/' + file + '.js', 'utf8'), minimal);
+  }
+  vm.runInNewContext(source, minimal);
+  const noCoach = minimal.SaveManager.migrateAndSanitize({ day: 2, tutorials: { pace: 'v2', c_quick_restock: true } });
+  assert.equal(noCoach.tutorials.c_quick_restock, true, 'preserves existing boolean coach flags without CoachGuide');
 });

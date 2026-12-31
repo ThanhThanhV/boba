@@ -25,6 +25,29 @@ window.SaveManager = (() => {
   let localError = false;
   let localBlocked = false;
 
+  function defaultCoachFlags() {
+    const marks = window.CoachGuide && Array.isArray(window.CoachGuide.MARKS) ? window.CoachGuide.MARKS : [];
+    const out = {};
+    for (const m of marks) out['c_' + m.id] = false;
+    return out;
+  }
+
+  function migrateCoachFlags(raw, rawTutorials) {
+    const guide = window.CoachGuide;
+    const marks = guide && Array.isArray(guide.MARKS) ? guide.MARKS : [];
+    const out = {};
+    for (const [k, v] of Object.entries(rawTutorials)) {
+      if (k.startsWith('c_') && typeof v === 'boolean') out[k] = v;
+    }
+    for (const m of marks) {
+      const key = 'c_' + m.id;
+      out[key] = typeof rawTutorials[key] === 'boolean'
+        ? rawTutorials[key]
+        : (typeof guide.seenByDefault === 'function' ? !!guide.seenByDefault(raw, m.id) : false);
+    }
+    return out;
+  }
+
   function createDefaultState() {
     return {
       schemaVersion: SCHEMA_VERSION,
@@ -52,7 +75,8 @@ window.SaveManager = (() => {
       giftedCustIds: [],
       machineDurability: 100,
       tutorials: { restock: false, outOfStock: false, rushDay: false, layer: false, shake: false, topping: false, custom: false, favorite: false,
-        u_shop: false, u_rnd: false, u_practice: false, u_journal: false, u_endless: false, u_challenges: false, pace: 'v2' },
+        u_shop: false, u_rnd: false, u_practice: false, u_journal: false, u_endless: false, u_challenges: false, pace: 'v2',
+        ...defaultCoachFlags() },
       equip: { nozzle: 0, espresso_lvl: 0, speaker: 0, fridge: 0, helper: 0 },
       decors: [],
       ownedSkins: ['classic'],
@@ -217,12 +241,22 @@ window.SaveManager = (() => {
         topping: typeof rawTutorials.topping === 'boolean' ? rawTutorials.topping : clampInt(raw.day, 1, 9999, 1) > 2,
         custom: typeof rawTutorials.custom === 'boolean' ? rawTutorials.custom : clampInt(raw.day, 1, 9999, 1) > 2,
         favorite: typeof rawTutorials.favorite === 'boolean' ? rawTutorials.favorite : clampInt(raw.day, 1, 9999, 1) > 2,
-        // "Just unlocked" glow on newly opened modes; older saves past the opening day count as seen.
-        ...Object.fromEntries(Object.entries({ shop: 2, rnd: 2, practice: 2, journal: 2, endless: 3, challenges: 4 }).map(([k, d]) =>
-          ['u_' + k, typeof rawTutorials['u_' + k] === 'boolean' ? rawTutorials['u_' + k] : clampInt(raw.day, 1, 9999, 1) > d])),
         // Day-by-day unlock schedule: saves already past Day 1 when it shipped keep the older, faster one.
-        pace: rawTutorials.pace === 'v2' || rawTutorials.pace === 'legacy'
-          ? rawTutorials.pace : (clampInt(raw.day, 1, 9999, 1) > 1 ? 'legacy' : 'v2')
+        ...(() => {
+          const day = clampInt(raw.day, 1, 9999, 1);
+          const pace = rawTutorials.pace === 'v2' || rawTutorials.pace === 'legacy'
+            ? rawTutorials.pace : (day > 1 ? 'legacy' : 'v2');
+          const unlockDays = pace === 'legacy'
+            ? { shop: 2, rnd: 2, practice: 2, journal: 2, endless: 3, challenges: 4 }
+            : { shop: 2, rnd: 6, practice: 3, journal: 4, endless: 6, challenges: 9 };
+          return {
+            // "Just unlocked" glow on newly opened modes; older saves past the opening day count as seen.
+            ...Object.fromEntries(Object.entries(unlockDays).map(([k, d]) =>
+              ['u_' + k, typeof rawTutorials['u_' + k] === 'boolean' ? rawTutorials['u_' + k] : day > d])),
+            pace
+          };
+        })(),
+        ...migrateCoachFlags(raw, rawTutorials)
       },
       equip: {
         nozzle: clampInt(rawEq.nozzle, 0, 5, 0),

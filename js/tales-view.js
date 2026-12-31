@@ -21,9 +21,14 @@ window.TalesView = (() => {
       <img src="${guest(r.guest).img}" alt="${guest(r.guest).name}"/>
       ${small?'':`<b>${c.name} &amp; ${guest(r.guest).name}</b>`}</div>`;
   }
+  const isMet = (p, c) => !c?.reqStars || (p?.stars || 0) >= c.reqStars || !!p?.tales?.records?.[c.id];
   function list(p) {
     const cards=window.BARISTA_DATA.CUSTOMERS.map(c=>{
       const id=c.id, t=T.catalog[id], r=p.tales.records[id];
+      if(!isMet(p,c)) {
+        return `<button type="button" class="tale-cover locked" disabled>
+          <span class="tale-mystery" aria-hidden="true">❓</span><span>❓ ???<b>???</b><small>🔒 ${tr('friend.stars',{n:c.reqStars})}</small></span></button>`;
+      }
       const status=!T.eligible(p,id)?tr('tale.hearts',{n:p.hearts[id]||0}):
         r?.chapter===3?tr('tale.keepsake'):p.tales.active===id?'📌 '+(T.ready(r,id)?tr('tale.private'):task(r,id)):
         `${tr('tale.chapters',{n:r?.chapter||0})} · ${r?tr('tale.continue'):tr('tale.read')}`;
@@ -35,6 +40,11 @@ window.TalesView = (() => {
   }
   function detail(p,id) {
     const t=T.catalog[id], c=guest(id), r=p.tales.records[id], ch=r?.chapter||0;
+    if(!isMet(p,c)) {
+      return button(id,'list',tr('tale.back'))+`<article class="tale-page locked">
+        <header><span class="tale-mystery" aria-hidden="true">❓</span><div>❓ ???<h3>???</h3></div></header>
+        <p>🔒 ${tr('friend.stars',{n:c.reqStars})}</p></article>`;
+    }
     const active=p.tales.active===id;
     const dye=t.colors[r?.style||0];
     let html=button(id,'list',tr('tale.back'))+`<article class="tale-page" style="--dye:${dye}">

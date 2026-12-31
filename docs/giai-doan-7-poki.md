@@ -33,14 +33,16 @@ Người chơi Poki thường chơi mỗi phiên 10–25 phút. Vì vậy đợt
 
 ## 3. Lịch "mỗi ngày một thứ mới"
 
+> **Cập nhật 2026-12-31 (hd-\*):** Dự báo và Sổ quán dời sang Ngày 4, Đổi Tem mở cùng Studio, nút dẫn tới tính năng chưa mở bị ẩn hẳn, và mỗi nút mới có một câu hướng dẫn (coach mark). Lịch đầy đủ cho mọi nút kèm câu hướng dẫn vi/en nằm ở [lo-trinh-mo-khoa-va-huong-dan.md](lo-trinh-mo-khoa-va-huong-dan.md). Bảng dưới đã cập nhật theo lịch đó.
+
 Áp dụng cho hồ sơ bắt đầu từ Ngày 1 (`tutorials.pace = 'v2'`). Save đã qua Ngày 1 trước khi cập nhật giữ lịch GĐ6 (`'legacy'`), nên không ai bị khóa lại thứ đã thấy hoặc đã dùng. Thứ đã sở hữu luôn dùng được.
 
 | Ngày | Mở thêm |
 |---:|---|
 | 1 | 3 vị gốc, rót 1–2 tầng, lắc, kem tặng |
-| 2 | Nhập kho (nước và topping), 🏪 Cửa hàng (🍓 Sữa Dâu), 📔 Sổ quán |
+| 2 | Nhập kho (nước và topping, ⚡ Nhập theo gợi ý), 🏪 Cửa hàng (🍓 Sữa Dâu), 🎁 Điểm danh và tab Hôm nay |
 | 3 | 📝 Khách dặn riêng, 🧋 Luyện pha, 🌦️ Thời tiết |
-| 4 | 🍊 Trà Đào Cam (hoặc sớm hơn ở 12⭐) |
+| 4 | 📊 Dự báo chi tiết & tự chọn ngân sách, 📔 Sổ quán, 🍊 Trà Đào Cam (hoặc sớm hơn ở 12⭐) |
 | 5 | 👑 Khách VIP, 🔥 Ngày cao điểm đầu tiên |
 | 6 | ⚡ Đua Điểm, 🧪 R&D |
 | 7 | 🥐 Bánh ngọt |
@@ -49,7 +51,7 @@ Người chơi Poki thường chơi mỗi phiên 10–25 phút. Vì vậy đợt
 | 10 | 🕵️ Khách Ẩn Ý, 🐾 Mèo phụ bếp |
 | 12 | 🫧 Soda Biển, ✨ Mẫu ly (hoặc 45⭐) |
 | 13 | 🎩 Nhà phê bình |
-| 14 | 🎨 Studio trang trí (hoặc 55⭐) |
+| 14 | 🎨 Studio trang trí và 🎟️ Đổi Xu lấy Tem (hoặc 55⭐) |
 
 - Bảng lịch gom ở một chỗ: `PACE` và `SALE` trong `js/game.js`. `window.BaristaPace` cho `goals.js` biết món nào chưa bán, để thanh mục tiêu không chỉ tới món đang khóa.
 - Khách vẫn gọi bánh nếu trong kho đã có bánh. Chỉ nút nhập bánh mới chờ tới Ngày 7.

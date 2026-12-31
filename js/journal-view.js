@@ -102,6 +102,37 @@ window.JournalView = (() => {
       ${renderTelemetrySummary(j)}`;
   }
 
+  function isDebugUrl() {
+    try {
+      return new URLSearchParams(window.location?.search || '').get('debug') === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isTabVisible(tab, profile) {
+    if (!profile || profile.tutorials?.pace === 'legacy') return true;
+    const lv = window.BaristaXP ? window.BaristaXP.getLevelInfo(profile.baristaXp || 0).level : 1;
+    const any50 = Object.values(profile.hearts || {}).some(h => (Number(h) || 0) >= 50);
+    if (tab === 'journey') {
+      const j = profile.journey;
+      return lv >= 20 || any50 || !!profile.graduation?.graduated
+        || !!(j && (j.stamps > 0 || j.active || j.label > 0 || (j.slots || []).some(s => s.progress > 0)));
+    }
+    if (tab === 'workshop') {
+      const w = profile.workshop || {};
+      return lv >= 25 || Object.keys(window.BaristaWorkshop?.series || {}).some(k => (w[k]?.done?.length || 0) > 0);
+    }
+    if (tab === 'projects') {
+      const items = Object.values(profile.projects?.items || {});
+      return lv >= 30 || !!window.BaristaProjects?.unlocked?.(profile) || items.some(it => (it.stage || 0) > 0);
+    }
+    if (tab === 'tales') {
+      return any50 || Object.keys(profile.tales?.records || {}).length > 0;
+    }
+    return true;
+  }
+
   function renderTelemetrySummary(j) {
     const m = j.metrics || {};
     const ms = m.milestones || {};
@@ -114,8 +145,8 @@ window.JournalView = (() => {
       ${t('stats.garden')}: <b>${fmtMs(ms.branch1Day, ms.branch1Min)}</b> · Rooftop: <b>${fmtMs(ms.branch2Day, ms.branch2Min)}</b><br>
       ${t('stats.rank')}: <b>${fmtMs(ms.rankSDay, ms.rankSMin)}</b> · ${t('stats.cards')}: <b>${fmtMs(ms.allCardsDay, ms.allCardsMin)}</b><br>
       ${t('stats.shop')}: <b>${fmtMs(ms.allShopDay, ms.allShopMin)}</b> · ${t('stats.gear')}: <b>${fmtMs(ms.masterShopDay, ms.masterShopMin)}</b><br>
-      ${t('stats.studio')}: <b>${fmtMs(ms.studioDay, ms.studioMin)}</b> · ${t('stats.full')}: <b>${fmtMs(ms.fullShopDay, ms.fullShopMin)}</b><br>
-      <button data-copy-metrics="1" style="margin-top:6px;">${t('stats.copy')}</button>
+      ${t('stats.studio')}: <b>${fmtMs(ms.studioDay, ms.studioMin)}</b> · ${t('stats.full')}: <b>${fmtMs(ms.fullShopDay, ms.fullShopMin)}</b>${isDebugUrl() ? `<br>
+      <button data-copy-metrics="1" style="margin-top:6px;">${t('stats.copy')}</button>` : ''}
     </div>`;
   }
 
@@ -143,8 +174,15 @@ window.JournalView = (() => {
   }
 
   function render(tab, profile, shift, range, unlockedRecipes = [], extra = {}) {
-    document.querySelectorAll('[data-journal]').forEach(b =>
-      b.setAttribute('aria-pressed',String(b.dataset.journal===tab)));
+    let visibleCount = 0;
+    document.querySelectorAll('[data-journal]').forEach(b => {
+      const visible = isTabVisible(b.dataset.journal, profile);
+      b.hidden = !visible;
+      if (visible) visibleCount++;
+      b.setAttribute('aria-pressed', String(b.dataset.journal === tab));
+    });
+    const tabsEl = document.querySelector('#journalModal .journal-tabs');
+    if (tabsEl) tabsEl.dataset.count = String(visibleCount);
     const content = document.getElementById('journalContent');
     content.innerHTML = tab==='week' ? week(profile,shift) : tab==='stats' ? stats(profile,range)+window.JourneyView.stats(profile.journey)+renderStage5Metrics(profile)
       : tab==='workshop' ? window.BaristaWorkshop.render(profile)
