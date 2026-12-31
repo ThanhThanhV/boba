@@ -14,15 +14,10 @@ window.BaristaGraduation = (() => {
   const HOUSE_SIG_TIP = 6;      // 3 stars on the house signature drink
   const PARTNER_TIP = 5;        // 2+ stars for the honorary partner
   const PARTNER_PATIENCE = 1.15;
-  const PARTNER_QUOTES = {
-    cat: ['Meo~ Tớ ghé ủng hộ quán của Barista Huyền Thoại đây!', 'Chuông may mắn của tớ reo vang từ lúc bạn tốt nghiệp đó!'],
-    bear: ['Gấu Bơ tới chung vui nè! Cho tớ một ly thật đặc biệt nhé.', 'Từ ngày bạn lên Lv.50, quán thơm mùi Matcha hơn hẳn!'],
-    fox: ['Cáo Kính ghi chép: quán này xứng đáng 5 sao. Pha cho tớ nhé!', 'Tớ dẫn cả đám bạn tới khoe Barista tốt nghiệp đây!'],
-    bunny: ['Thỏ Bông mang hoa tới chúc mừng nè! Pha cho tớ một ly nha~', 'Tớ kể với cả xóm về Lễ Tốt Nghiệp của bạn rồi đó!'],
-    corgi: ['Gâu! Corgi Phô Mai tới cổ vũ chủ quán Huyền Thoại!', 'Tớ chạy một mạch tới đây chỉ để uống ly của bạn đó!'],
-    capybara: ['Capybara thong thả ghé quán… ly của bạn làm ngày dài dịu lại.', 'Ngồi đây ngắm bạn pha là thấy bình yên rồi~']
-  };
-  const HOUSE_SIG_QUOTE = 'Cho mình đúng Món Đại Diện của quán nhé!';
+  // Quotes are looked up when a visit is generated, so they follow the current language.
+  const tr = (key, vars) => window.I18N.t(key, vars);
+  const PARTNER_QUOTES = Object.fromEntries(['cat', 'bear', 'fox', 'bunny', 'corgi', 'capybara']
+    .map((id) => [id, [0, 1].map((n) => 'grad.quote.' + id + '.' + n)]));
 
   function getLevel(p) {
     return window.BaristaXP ? window.BaristaXP.getLevelInfo(p?.baristaXp || 0).level : 1;
@@ -135,23 +130,23 @@ window.BaristaGraduation = (() => {
 
     const stepsHtml = `
       <div class="grad-steps">
-        <span class="${lv >= PREVIEW_LV ? 'done' : ''}">Lv.45 Xem trước</span>
-        <span class="${lv >= SUMMARY_LV ? 'done' : ''}">Lv.46 Tổng kết</span>
-        <span class="${lv >= DRINK_LV ? 'done' : ''}">Lv.47 Món đại diện</span>
-        <span class="${lv >= PARTNER_LV ? 'done' : ''}">Lv.48 Khách đồng hành</span>
-        <span class="${lv >= GRAD_LV ? 'done' : ''}">Lv.50 Tốt nghiệp</span>
+        <span class="${lv >= PREVIEW_LV ? 'done' : ''}">${tr('grad.step.45')}</span>
+        <span class="${lv >= SUMMARY_LV ? 'done' : ''}">${tr('grad.step.46')}</span>
+        <span class="${lv >= DRINK_LV ? 'done' : ''}">${tr('grad.step.47')}</span>
+        <span class="${lv >= PARTNER_LV ? 'done' : ''}">${tr('grad.step.48')}</span>
+        <span class="${lv >= GRAD_LV ? 'done' : ''}">${tr('grad.step.50')}</span>
       </div>`;
 
     const summaryHtml = lv >= SUMMARY_LV ? `
       <div class="grad-stats">
-        <div>Ca đã chốt: <b>${p.journal?.days || 0}</b> · Ly đã bán: <b>${p.journal?.served || 0}</b> (${p.journal?.excellent || 0} ly 3⭐)</div>
-        <div>Tri kỷ: <b>${soulmates}/6</b> · Bưu thiếp: <b>${p.journal?.cards?.length || 0}/6</b> · Dấu 5A: <b>${p.journey?.stamps || 0}</b></div>
-        <div>Thử thách: <b>${chStars}/90 ⭐</b> · Dự án 5D: <b>${projDone}/12</b> · Kỷ lục Đua: <b>${p.bestEndless || 0}</b></div>
+        <div>${tr('grad.stats.0', { days: p.journal?.days || 0, served: p.journal?.served || 0, excellent: p.journal?.excellent || 0 })}</div>
+        <div>${tr('grad.stats.1', { soulmates, cards: p.journal?.cards?.length || 0, stamps: p.journey?.stamps || 0 })}</div>
+        <div>${tr('grad.stats.2', { stars: chStars, projects: projDone, rush: p.bestEndless || 0 })}</div>
       </div>` : '';
 
     const drinkPickerHtml = lv >= DRINK_LV ? `
       <div class="grad-picker">
-        <label>🧋 Món đại diện: <b>${drink?.name || 'Cà Phê Đá'}</b></label>
+        <label>${tr('grad.drink')} <b>${drink?.name || tr('grad.drinkDefault')}</b></label>
         <div class="grad-chips">${(unlockedRecipes.length ? unlockedRecipes : allRecs.slice(0, 6)).map((r) =>
           `<button data-grad-drink="${r.id}" aria-pressed="${g.sigDrinkId === r.id}">${r.name}</button>`
         ).join('')}</div>
@@ -159,7 +154,7 @@ window.BaristaGraduation = (() => {
 
     const partnerPickerHtml = lv >= PARTNER_LV ? `
       <div class="grad-picker">
-        <label>🐾 Khách đồng hành: <b>${partner?.name || 'Mèo Mochi'}</b></label>
+        <label>${tr('grad.partner')} <b>${partner?.name || tr('alt.cat')}</b></label>
         <div class="grad-chips">${(data?.CUSTOMERS || []).filter((c) => (p.stars || 0) >= (c.reqStars || 0)).map((c) =>
           `<button data-grad-partner="${c.id}" aria-pressed="${g.partnerId === c.id}">${c.name}</button>`
         ).join('')}</div>
@@ -170,22 +165,22 @@ window.BaristaGraduation = (() => {
         <div class="grad-diploma-head">
           <img src="${partner?.img || ''}" alt="${partner?.name || ''}"/>
           <div>
-            <b>🎓 BẰNG TỐT NGHIỆP BARISTA HUYỀN THOẠI · LV.50</b><br>
-            <small>Món đại diện: <b>${drink?.name || ''}</b> · Đồng hành: <b>${partner?.name || ''}</b></small><br>
-            <small>Cấp ngày ${g.graduatedDay} · Ca chơi tiếp sau Lv.50: <b>${g.postShifts}</b></small>
+            <b>${tr('grad.diploma')}</b><br>
+            <small>${tr('grad.diplomaPicks', { drink: drink?.name || '', partner: partner?.name || '' })}</small><br>
+            <small>${tr('grad.diplomaDay', { day: g.graduatedDay, n: g.postShifts })}</small>
           </div>
         </div>
-        <p>“Cảm ơn chủ quán đã giữ ngọn lửa ấm áp suốt hành trình Boba Paws. Mọi tài sản, XP và kỷ niệm đều được giữ nguyên để bạn tự do quay lại bất cứ lúc nào!”</p>
+        <p>${tr('grad.thanks')}</p>
         <div class="grad-actions">
-          <button data-grad-trophy="1">${g.showTrophy ? 'Ẩn Cúp & Bảng hiệu Lv.50' : '🏆 Trưng Cúp & Bảng hiệu Lv.50'}</button>
-          <button data-grad-replay="workshop">🧪 Chơi lại Ca chủ đề</button>
-          <button data-grad-replay="projects">🏗️ Mở Dự án 5D</button>
-          <button data-grad-replay="challenges">🏆 30 Màn Thử Thách</button>
+          <button data-grad-trophy="1">${g.showTrophy ? tr('grad.hideTrophy') : tr('grad.showTrophy')}</button>
+          <button data-grad-replay="workshop">${tr('grad.replay.workshop')}</button>
+          <button data-grad-replay="projects">${tr('grad.replay.projects')}</button>
+          <button data-grad-replay="challenges">${tr('grad.replay.challenges')}</button>
         </div>
-      </div>` : `<small>${lv >= READY_LV ? '✨ Chỉ còn 1 cấp nữa là mở Lễ Tốt Nghiệp & Cúp đặt quầy Lv.50!' : `Còn ${GRAD_LV - lv} cấp để nhận Cúp Huyền Thoại Lv.50 (không yêu cầu hoàn thành truyện phụ).`}</small>`;
+      </div>` : `<small>${lv >= READY_LV ? tr('grad.oneLeft') : tr('grad.levelsLeft', { n: GRAD_LV - lv })}</small>`;
 
     return `<section class="grad-card ${g.graduated ? 'graduated' : ''}">
-      <h3>${g.graduated ? '🎓 Lễ Tốt Nghiệp Barista Lv.50' : `🎓 Hướng tới Lễ Tốt Nghiệp (Lv.${lv}/50)`}</h3>
+      <h3>${g.graduated ? tr('grad.title') : tr('grad.towards', { lv })}</h3>
       ${stepsHtml}
       ${summaryHtml}
       ${drinkPickerHtml}
@@ -215,7 +210,7 @@ window.BaristaGraduation = (() => {
 
   function partnerQuote(custId, day) {
     const q = PARTNER_QUOTES[custId];
-    return q ? q[count(day) % q.length] : HOUSE_SIG_QUOTE;
+    return q ? tr(q[count(day) % q.length]) : tr('grad.houseQuote');
   }
 
   // Bonus coins for serving the honorary visit; 0 for any normal order.
@@ -224,7 +219,8 @@ window.BaristaGraduation = (() => {
   }
 
   return {
-    HOUSE_SIG_TIP, PARTNER_TIP, PARTNER_PATIENCE, HOUSE_SIG_QUOTE,
+    HOUSE_SIG_TIP, PARTNER_TIP, PARTNER_PATIENCE,
+    get HOUSE_SIG_QUOTE() { return tr('grad.houseQuote'); },
     pickShiftAppearance, partnerQuote, visitBonus,
     PREVIEW_LV, SUMMARY_LV, DRINK_LV, PARTNER_LV, READY_LV, GRAD_LV,
     clean, sync, markCelebrated, recordPostShift, setSignatureDrink, setPartner, toggleTrophy, render

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const env = {window:{}};
+const env = require('./vi-context.cjs')();
 for (const file of ['recipes','journal','barista-xp','journey','journey-view']) {
   vm.runInNewContext(fs.readFileSync('js/'+file+'.js','utf8'),env);
 }

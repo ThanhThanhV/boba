@@ -1,0 +1,149 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('js/i18n.js', 'utf8');
+function load(search = '', language = 'en-US') {
+  const window = { location: { search }, navigator: { language } };
+  vm.runInNewContext(source, { window, URLSearchParams });
+  return window.I18N;
+}
+
+test('every HTML key has nonempty Vietnamese and English copy', () => {
+  const { vi, en } = load().tables;
+  assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
+  for (const key of Object.keys(vi)) assert.ok(vi[key].trim() && en[key].trim(), key);
+  const html = fs.readFileSync('index.html', 'utf8');
+  for (const [, key] of html.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)) {
+    assert.ok(Object.hasOwn(vi, key), key);
+  }
+  assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->|<[^>]*>/g, ''), /[đĐạ-ỹ]/u);
+});
+
+test('URL, saved preference, browser, then English', () => {
+  assert.equal(load('?lang=vi').resolveLang('en'), 'vi');
+  assert.equal(load('?lang=en', 'vi-VN').resolveLang('vi'), 'en');
+  assert.equal(load('?lang=fr', 'vi-VN').resolveLang('en'), 'en');
+  assert.equal(load('', 'vi-VN').lang, 'vi');
+  assert.equal(load('', 'ja').resolveLang('fr'), 'en');
+});
+
+test('interpolation, Vietnamese fallback and locale changes', () => {
+  const api = load();
+  assert.equal(api.t('start.resume', { n: 0 }), '▶ RESUME DAY 0');
+  assert.equal(api.t('motion.system', { name: '$&' }), '⚙️ Auto motion ($&)');
+  delete api.tables.en['start.week'];
+  assert.equal(api.t('start.week', { n: 3, name: 'Hoa' }), '📔 Sổ quán · Tuần 3 · Hoa');
+  assert.equal(api.fmt(1234.5), '1,234.5');
+  api.setLang('vi');
+  assert.equal(api.fmt(1234.5), '1.234,5');
+  assert.equal(api.t('start.play'), '▶ MỞ QUÁN NGAY!');
+});
+
+function loadCatalog() {
+  const { window } = require('./vi-context.cjs')();
+  vm.runInNewContext(fs.readFileSync('js/recipes.js', 'utf8'), { window });
+  return window;
+}
+
+test('catalog copy follows language changes on existing references and defaults to vi', () => {
+  const window = loadCatalog();
+  const data = window.BARISTA_DATA;
+  const original = JSON.stringify(data);
+  const bacXiu = data.RECIPES.find(r => r.id === 'bac_xiu');
+  assert.equal(bacXiu.name, 'Bạc Xỉu 2 Tầng');
+  window.I18N = load('?lang=en');
+  assert.equal(bacXiu.name, 'Bạc Xỉu (sweet milk coffee)');
+  assert.equal(data.LIQUIDS.coffee.short, 'Coffee');
+  for (const group of Object.values(data)) {
+    for (const item of Object.values(group)) {
+      for (const key of ['name', 'short', 'desc', 'fav', 'quote', 'riddle', 'buff', 'buffs', 'masterBuffs']) {
+        if (!(key in item)) continue;
+        const label = item.id + '.' + key;
+        assert.equal(item[key], item[key + '_en'], label);
+        for (const text of [item[key]].flat()) assert.ok(text.trim(), label);
+      }
+      if (item.buffs) {
+        assert.equal(item.buffs.length, item.prices.length);
+        assert.equal(item.masterBuffs.length, item.masterPrices.length);
+      }
+    }
+  }
+  data.LIQUIDS.coffee.short_en = undefined;
+  assert.equal(data.LIQUIDS.coffee.short, 'Cà phê');
+  data.LIQUIDS.coffee.short_en = 'Coffee';
+  window.I18N.setLang('vi');
+  assert.equal(JSON.stringify(data), original);
+});
+
+test('English riddles give colors in pour order, ice count, shake cues and toppings', () => {
+  const window = loadCatalog();
+  window.I18N = load('?lang=en');
+  const colors = { coffee: 'brown', milk: 'white', matcha: 'green', strawberry: 'pink',
+    mango: 'orange', taro: 'purple', soda: 'blue' };
+  const hints = { boba: /boba|pearls/i, cream: /cream\b/i, berry: /strawberry slice/i, citrus: /citrus/i };
+  const data = window.BARISTA_DATA;
+  for (const recipe of [...data.RECIPES, ...data.SIGNATURE_RECIPES, ...data.CHARACTER_RECIPES, ...data.TRIPLE_LAYER_RECIPES]) {
+    const { id, riddle } = recipe;
+    const sequence = recipe.layers.map(layer => colors[layer.liquid]).join('.*');
+    assert.match(riddle, new RegExp(sequence, 'i'), id);
+    assert.ok(riddle.includes(recipe.ice + ' scoops of ice'), id);
+    assert.equal(/\bshake\b/i.test(riddle), recipe.needsShake, id);
+    for (const topping of recipe.toppings) assert.match(riddle, hints[topping], id);
+  }
+});
+
+function loadMeta() {
+  const env = require('./vi-context.cjs')();
+  for (const name of ['recipes', 'journal', 'journey', 'workshop', 'projects', 'graduation',
+    'tales', 'friendship', 'barista-xp', 'daily-meta',
+    'decor-studio', 'challenges', 'goals', 'save-manager']) {
+    vm.runInNewContext(fs.readFileSync('js/' + name + '.js', 'utf8'), env);
+  }
+  return env.window;
+}
+
+test('meta catalogs, saved daily quests and errors follow live language changes', () => {
+  const { I18N, BaristaDailyMeta: daily, BaristaJournal: journal, BaristaChallenges: challenges,
+    BaristaDecorStudio: studio, BaristaFriendship: friends, BaristaXP: xp, SaveManager: db,
+    BaristaGoals: goals, BARISTA_DATA: data } = loadMeta();
+  const meta = daily.clean();
+  daily.syncDate(meta, '2026-12-31');
+  const saved = daily.clean(JSON.parse(JSON.stringify(meta)));
+  const stage = challenges.STAGES[0], item = studio.ITEMS[0];
+  const guest = friends.getTier(10);
+  const profile = db.createDefaultState();
+  const goal = () => goals.getNextGoal(profile, data).shortLabel;
+  const before = JSON.stringify(saved);
+  assert.equal(I18N.lang, 'vi');
+  assert.match(stage.title, /^Màn 1/);
+  assert.match(goal(), /Sân Vườn/);
+  I18N.setLang('en');
+  assert.equal(stage.title, 'Stage 1 · Precision');
+  assert.match(stage.desc, /2 guests/);
+  assert.equal(item.name, 'Sakura Wall');
+  assert.equal(guest.name, 'Friend');
+  assert.match(friends.getStory('bear', 10), /Bo/);
+  assert.equal(xp.getLevelInfo(0).title, 'Trainee');
+  assert.match(journal.letters.cat, /coffee/);
+  assert.equal(journal.themes[0][2], 'Honey wood');
+  assert.match(goal(), /Garden/);
+  assert.match(db.importCode('invalid').error, /must start with BP3/);
+  for (const q of [...saved.quests, ...meta.quests]) {
+    assert.equal(q.title, I18N.tables.en['daily.' + q.id]);
+  }
+  I18N.setLang('vi');
+  assert.equal(JSON.stringify(saved), before);
+  assert.equal(guest.name, 'Bạn bè');
+  assert.match(stage.title, /^Màn 1/);
+});
+
+test('save migration preserves supported languages and leaves legacy saves automatic', () => {
+  const db = loadMeta().SaveManager;
+  const base = db.createDefaultState();
+  for (const lang of ['vi', 'en', undefined, 'invalid', 1]) {
+    const state = db.migrateAndSanitize({ ...base, settings: { lang } });
+    assert.equal(state.settings.lang, ['vi', 'en'].includes(lang) ? lang : undefined);
+  }
+});

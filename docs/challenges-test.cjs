@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 
-const env = { window: {} };
+const env = require('./vi-context.cjs')();
 for (const file of ['challenges', 'recipes']) {
   vm.runInNewContext(fs.readFileSync('js/' + file + '.js', 'utf8'), env);
 }
@@ -79,4 +79,22 @@ test('All 3 Rooftop Triple-Layer recipes sum to 1.0 liquid and have 3 layers', (
     const total = r.layers.reduce((s, l) => s + l.amount, 0);
     assert.ok(Math.abs(total - 1) < 1e-6, r.id);
   }
+});
+
+test('Daily special: same stage all day, a different stage across dates, valid recipes', () => {
+  const a = CH.dailyStage('2027-01-05');
+  const b = CH.dailyStage('2027-01-05');
+  assert.equal(JSON.stringify([a.type, a.recipeIds, a.custOffset]), JSON.stringify([b.type, b.recipeIds, b.custOffset]));
+  assert.equal(a.id, 'daily');
+  assert.equal(a.count, 4);
+  assert.equal(a.recipeIds.length, 4);
+  const ids = new Set(D.RECIPES.map(r => r.id));
+  const keys = new Set();
+  for (let d = 1; d <= 28; d++) {
+    const st = CH.dailyStage(`2027-02-${String(d).padStart(2, '0')}`);
+    st.recipeIds.forEach(id => assert.ok(ids.has(id), id));
+    keys.add(st.type + ':' + st.recipeIds.join(','));
+  }
+  assert.ok(keys.size >= 20, 'dates give varied stages');
+  assert.equal(CH.STAGES.some(s => s.id === 'daily'), false, 'not part of the 30-stage list');
 });

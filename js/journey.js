@@ -1,13 +1,16 @@
 // Career-only, cumulative goals. Nothing here consumes the order generator's RNG.
 window.BaristaJourney = (() => {
   const XP = 60;
+  // Display names follow the live language; ids and targets are what the save uses.
+  const task = (id, icon, target, whole) => ({ id, icon, target, ...(whole ? { whole } : {}),
+    get name() { return window.I18N.t('trip.task.' + id); } });
   const tasks = [
-    { id:'good', icon:'☕', name:'Phục vụ ly từ 2 sao', target:16 },
-    { id:'perfect', icon:'🎯', name:'Rót tầng PERFECT', target:12 },
-    { id:'profit', icon:'📈', name:'Kết thúc ca có lãi', target:3, whole:true },
-    { id:'served', icon:'🧋', name:'Phục vụ ly bất kỳ', target:24 },
-    { id:'excellent', icon:'🌟', name:'Pha ly 3 sao', target:14 },
-    { id:'busy', icon:'🏡', name:'Hoàn tất ca bán ít nhất 4 ly', target:4, whole:true }
+    task('good', '☕', 16),
+    task('perfect', '🎯', 12),
+    task('profit', '📈', 3, true),
+    task('served', '🧋', 24),
+    task('excellent', '🌟', 14),
+    task('busy', '🏡', 4, true)
   ];
   const byId = new Map(tasks.map(t => [t.id,t]));
   const levels = [20,25,30,32,35,40,45,50];

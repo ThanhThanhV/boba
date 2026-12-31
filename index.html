@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Boba Paws" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>Boba Paws: Barista</title>
+  <title data-i18n="app.title"></title>
   <meta name="theme-color" content="#f5dab4" />
   <link rel="manifest" href="manifest.json?v=barista63" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=barista63" />
@@ -21,65 +21,72 @@
   <!-- START / TITLE SCREEN -->
   <div class="start-screen" id="startScreen">
     <div class="start-top-bar">
-      <div class="start-pill" id="startBranchTag">☕ Tiệm Nhỏ Nắng Chiều</div>
-      <button class="hud-btn" id="btnStartMusic" title="Bật/tắt nhạc nền">🎵 Nhạc: Bật</button>
+      <div class="start-pill" id="startBranchTag" data-i18n="branch.0"></div>
+      <button class="hud-btn" id="btnStartMusic" hidden data-i18n-title="audio.toggle" data-i18n="music.on"></button>
     </div>
 
     <div class="start-logo-wrap">
-      <div class="start-logo">🐾 Boba Paws</div>
-      <div class="start-ribbon">BARISTA CAFÉ</div>
+      <div class="start-logo" data-i18n="app.logo"></div>
+      <div class="start-ribbon" data-i18n="app.ribbon"></div>
     </div>
 
     <div class="start-hero">
       <div class="hero-stage-circle"></div>
-      <img class="hero-char" src="assets/cust_cat.png" alt="Mèo Mochi" />
-      <img class="hero-char right" src="assets/cust_bunny.png" alt="Thỏ Bông" />
+      <img class="hero-char" src="assets/cust_cat.png" data-i18n-alt="alt.cat" />
+      <img class="hero-char right" src="assets/cust_bunny.png" data-i18n-alt="alt.bunny" />
       <div class="hero-cups">
-        <img src="assets/cup_coffee.png" alt="Cà phê đá" />
-        <img src="assets/cup_strawberry.png" alt="Trà sữa dâu" />
-        <img src="assets/cup_matcha.png" alt="Matcha kem" />
+        <img src="assets/cup_coffee.png" data-i18n-alt="alt.coffee" />
+        <img src="assets/cup_strawberry.png" data-i18n-alt="alt.berry" />
+        <img src="assets/cup_matcha.png" data-i18n-alt="alt.matcha" />
       </div>
     </div>
 
-    <div class="start-save-card" id="startSaveSummary">
-      🌱 Chào mừng chủ quán mới! Tự tay rót, lắc & pha chế phục vụ thú cưng!
-    </div>
+    <div class="start-save-card" id="startSaveSummary" data-i18n="start.welcome"></div>
 
+    <div id="startToday" hidden></div>
     <div class="start-actions">
-      <button class="start-play-btn" id="btnStartPlay">▶ MỞ QUÁN NGAY!</button>
-      <button class="journal-link" id="btnStartJournal">📔 Sổ quán · Sự kiện và bộ sưu tập</button>
-      <button class="journal-link" id="btnStartChallenges" style="background:#f5f0ff;border-color:#8a56d6;color:#4c1d95;">🏆 Thử Thách 30 Màn · 0/90 ⭐</button>
+      <button class="start-play-btn" id="btnStartPlay" data-i18n="start.open"></button>
       <div class="start-sub-row">
-        <button class="btn-amber" id="btnStartEndless" style="margin:0;padding:9px 4px;font-size:12px;">⚡ Đua Điểm</button>
-        <button class="btn-soft" id="btnPractice" style="margin:0;padding:9px 4px;font-size:12px;">🧋 Luyện pha</button>
-        <button class="btn-soft" id="btnStartHelp" style="margin:0;padding:9px 4px;font-size:12px;">❓ Cách chơi</button>
-        <button class="btn-soft" id="btnStartSettings" style="margin:0;padding:9px 4px;font-size:12px;">⚙️ Cài đặt</button>
+        <button class="btn-soft" id="btnModes" data-i18n="start.modes" hidden></button>
+        <button class="btn-soft" id="btnStartJournal" data-i18n-aria="gate.journal">📔</button>
+        <button class="btn-soft" id="btnStartSettings" data-i18n-aria="start.settings" data-i18n-title="start.settings">⚙️</button>
       </div>
       <div class="start-locked" id="startLocked" hidden></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modesModal">
+    <div class="modal-box">
+      <h2 data-i18n="start.modes"></h2>
+      <button class="btn-amber" id="btnStartEndless" data-i18n="start.rush"></button>
+      <button class="journal-link" id="btnStartChallenges" data-i18n="start.challenges"></button>
+      <button class="btn-soft" id="btnPractice" data-i18n="start.practice"></button>
+      <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
     </div>
   </div>
 
   <!-- TOP HUD -->
   <header class="hud-bar">
     <div class="hud-left">
-      <div class="day-pill" id="dayText">Ngày 1</div>
+      <div class="day-pill" id="dayText" data-i18n="hud.day"></div>
       <div class="cust-pill" id="custProgress">1/4</div>
       <div class="coin-pill">🪙 <span id="coinText">0</span></div>
       <div class="rep-pill">⭐ <span id="starText">0</span></div>
     </div>
     <div class="hud-actions">
-      <button class="endless-pill" id="btnEndless" title="Chế độ Đua Điểm Vô Tận (3 mạng)">⚡ Đua</button>
-      <button class="hud-btn" id="btnQuests" title="Nhiệm vụ ngày & Hạng quán">🎯</button>
-      <button class="hud-btn" id="btnShop" title="Cửa hàng & Nâng cấp">🏪</button>
-      <button class="hud-btn" id="btnRecipes" title="Sổ công thức & Khách quen">📖</button>
-      <button class="hud-btn" id="btnSettings" title="Cài đặt & Lưu tiến trình">⚙️</button>
+      <button class="endless-pill" id="btnEndless" data-i18n-title="hud.rushTitle" data-i18n="hud.rush"></button>
+      <button class="hud-btn" id="btnQuests" data-i18n-title="hud.quests">🎯</button>
+      <button class="hud-btn" id="btnShop" data-i18n-title="hud.shop">🏪</button>
+      <button class="hud-btn" id="btnRecipes" data-i18n-title="hud.recipes">📖</button>
+      <button class="hud-btn" id="btnSettings" data-i18n-title="hud.settings">⚙️</button>
     </div>
   </header>
 
   <!-- BRANCH GOAL PROGRESS STRIP -->
-  <div class="goal-strip" id="goalStrip" title="Bấm để mở mục Chi nhánh & Nâng cấp">
-    <div class="goal-copy"><span id="goalText">🎯 Mục tiêu: Sân Vườn (0/15 ⭐ • 30/360 🪙)</span>
-    <button hidden id="journeyPin"></button></div>
+  <div class="goal-strip" id="goalStrip" data-i18n-title="hud.branches">
+    <div class="goal-copy"><span id="goalText" data-i18n="hud.goal"></span></div>
+    <button hidden id="journeyPin"></button>
+    <button hidden id="btnSwapGoal" data-i18n-aria="hud.swap" data-i18n-title="hud.swap">⇄</button>
     <div class="goal-progress-wrap"><div class="goal-progress-fill" id="goalFill"></div></div>
   </div>
 
@@ -286,17 +293,17 @@
         <div class="patience-wrap">
           <div class="patience-bar" id="patienceBar"></div>
         </div>
-        <img class="customer-img" id="customerImg" src="assets/cust_cat.png" alt="Khách hàng" />
+        <img class="customer-img" id="customerImg" src="assets/cust_cat.png" data-i18n-alt="order.customer" />
         <img class="customer-partner-img" id="customerPartnerImg" hidden alt="" />
       </div>
 
       <div class="order-ticket" id="orderTicket">
         <div class="cup-report" id="cupReport" role="status" hidden></div>
         <div class="ticket-head">
-          <span class="ticket-title" id="orderTitle">Cà Phê Đá</span>
+          <span class="ticket-title" id="orderTitle" data-i18n="order.coffee"></span>
           <span class="ticket-price" id="orderPrice">22 🪙</span>
         </div>
-        <div class="ticket-quote" id="orderQuote">Cho mình 1 ly mát lạnh nhé!</div>
+        <div class="ticket-quote" id="orderQuote" data-i18n="order.greeting"></div>
         <div class="checklist" id="orderChecklist"></div>
         <div class="oos-tip" id="oosTip" style="display:none;"></div>
       </div>
@@ -304,14 +311,14 @@
 
     <div class="counter-ledge">
       <span id="taleCloth" hidden aria-hidden="true"></span>
-      <span class="studio-mascot-badge" id="studioMascotBadge" style="display:none;" title="Linh vật Studio"></span>
-      <span class="soulmate-rack" id="soulmateMascotRack" style="display:none;" title="Linh vật Tri Kỷ (+3% boa mỗi món)"></span>
+      <span class="studio-mascot-badge" id="studioMascotBadge" style="display:none;" data-i18n-title="counter.mascot"></span>
+      <span class="soulmate-rack" id="soulmateMascotRack" style="display:none;" data-i18n-title="counter.soulmate"></span>
       <span id="taleCounter" hidden></span>
-      <span id="gardenTray" hidden aria-label="Khay bánh Sân Vườn">🥐 🍡 🧁</span>
-      <span id="workshopShowcase" class="workshop-showcase" hidden aria-label="Kỷ vật Ca chủ đề"></span>
-      <span id="projectShowcase" class="project-showcase" hidden aria-label="Dự án trang trí dài hạn"></span>
-      <span id="gradTrophy" class="grad-trophy" hidden aria-label="Cúp Tốt Nghiệp Barista Lv.50">🏆 LV.50</span>
-      <div class="counter-bell" title="Quầy phục vụ"></div>
+      <span id="gardenTray" hidden data-i18n-aria="counter.tray">🥐 🍡 🧁</span>
+      <span id="workshopShowcase" class="workshop-showcase" hidden data-i18n-aria="counter.keepsakes"></span>
+      <span id="projectShowcase" class="project-showcase" hidden data-i18n-aria="counter.projects"></span>
+      <span id="gradTrophy" class="grad-trophy" hidden data-i18n-aria="counter.trophy" data-i18n="counter.level"></span>
+      <div class="counter-bell" data-i18n-title="counter.bell"></div>
     </div>
   </section>
 
@@ -434,7 +441,7 @@
         <line x1="22" y1="0" x2="22" y2="8" stroke="#7a4c2a" stroke-width="2"/>
         <line x1="72" y1="0" x2="72" y2="8" stroke="#7a4c2a" stroke-width="2"/>
         <rect x="0" y="8" width="94" height="30" rx="6" fill="#f5c542" stroke="#9e6808" stroke-width="2.5"/>
-        <text x="47" y="21" text-anchor="middle" font-size="9.5" font-weight="900" fill="#543104">🏆 BARISTA LV.50</text>
+        <text x="47" y="21" text-anchor="middle" font-size="9.5" font-weight="900" fill="#543104" data-i18n="counter.board"></text>
         <text class="grad-board-drink" x="47" y="33" text-anchor="middle" font-size="7.5" font-weight="700" fill="#6b4124"></text>
       </g>
 
@@ -452,31 +459,31 @@
     <!-- 5D project emblems on the back wall: own layer, outside branch/studio colour filters -->
     <svg class="proj-wall-svg" id="projWallSvg" viewBox="0 0 440 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
     <div class="pour-guide" id="pourGuide">
-      👇 <b>Nhấn giữ</b> nút vòi bên dưới để rót tới vạch xanh!
+      👇 <b data-i18n="hint.hold"></b> <span data-i18n="hint.pour"></span>
     </div>
-    <div class="combo-pill" id="comboPill">🔥 Chuỗi x2</div>
-    <div class="feedback-float" id="feedbackFloat">PERFECT! ✨</div>
+    <div class="combo-pill" id="comboPill" data-i18n="combo.streak"></div>
+    <div class="feedback-float" id="feedbackFloat" data-i18n="combo.perfect"></div>
 
     <canvas id="cupCanvas"></canvas>
 
-    <div class="helper-badge" id="helperBadge">🐱 <span id="helperStatus">Phụ bếp sẵn sàng</span></div>
+    <div class="helper-badge" id="helperBadge">🐱 <span id="helperStatus" data-i18n="helper.ready"></span></div>
     <div class="day-buff-bar" id="dayBuffBar" style="display:none;"></div>
     <div class="snack-tray-bar" id="snackTrayBar" style="display:none;"></div>
 
     <div class="side-controls">
       <button class="shake-btn" id="btnShake" data-kbd="Space">
         <span style="font-size:18px;line-height:1;">🌀</span>
-        <span id="shakeBtnText">LẮC 0/3</span>
+        <span id="shakeBtnText" data-i18n="cup.shake"></span>
       </button>
       <button class="serve-btn" id="btnServe" data-kbd="Enter" disabled>
         <span style="font-size:20px;line-height:1;">🛎️</span>
-        <span>GIAO LY</span>
+        <span data-i18n="cup.serve"></span>
       </button>
       <button class="out-stock-btn" id="btnOutOfStock" style="display:none;">
         <span style="font-size:15px;line-height:1;">😔</span>
-        <span>Hết hàng</span>
+        <span data-i18n="cup.soldOut"></span>
       </button>
-      <button class="trash-btn" id="btnTrash">🗑️ Pha lại<br><small>(Đổ bỏ)</small></button>
+      <button class="trash-btn" id="btnTrash"><span data-i18n="cup.restart"></span><br><small data-i18n="cup.discard"></small></button>
     </div>
   </main>
 
@@ -484,19 +491,19 @@
   <footer class="ingredients-dock">
     <div class="dock-row-label">
       <div class="dock-label-left">
-        <span>🫖 Bình ủ trà</span>
+        <span data-i18n="tray.drinks"></span>
         <div class="tray-pager" id="liquidTrayPager"></div>
       </div>
-      <span id="fillPctText">Mực nước: 0%</span>
+      <span id="fillPctText" data-i18n="tray.fill"></span>
     </div>
     <div class="liquids-row" id="liquidsRow"></div>
 
     <div class="dock-row-label">
       <div class="dock-label-left">
-        <span>🧋 Khay topping</span>
+        <span data-i18n="tray.toppings"></span>
         <div class="tray-pager" id="toppingTrayPager"></div>
       </div>
-      <span id="iceCountText">Đá: 0 lần</span>
+      <span id="iceCountText" data-i18n="tray.ice"></span>
     </div>
     <div class="toppings-row" id="toppingsRow"></div>
   </footer>
@@ -504,77 +511,86 @@
   <!-- MODAL: END OF DAY SUMMARY -->
   <div class="modal-overlay" id="dayModal">
     <div class="modal-box">
-      <h2 id="daySummaryTitle">🌅 Kết thúc Ngày 1!</h2>
-      <p id="dayUnlockNote">Mở khóa nguyên liệu mới cho ngày mai!</p>
-      <div class="unlock-news" id="dayUnlockNews" hidden></div>
-      <div class="score-breakdown" id="dayBreakdown"></div>
-      <button class="next-goal-btn" id="btnDayNextGoal" style="display:none;"></button>
-      <button class="journal-link" id="dayTale" hidden></button>
-      <button class="journal-link" id="dayWorkshop" hidden></button>
-      <button class="journal-link" id="dayGraduation" hidden></button>
-      <div id="dayJourney" hidden></div>
-      <button class="journal-link" id="btnDayJournal">📊 Thống kê và thành tích</button>
-      <button class="btn-soft" id="btnDayReviews" style="margin-bottom:6px;background:#fff4d9;border-color:#d49d52;">📝 Xem lịch sử đánh giá hôm nay</button>
-      <button class="btn-amber" id="btnDoubleCoinsAd">🎬 Xem QC: Nhận thêm +30 🪙</button>
-      <button class="btn-main" id="btnStartNextDay">📦 Nhập kho Ngày 2 →</button>
-      <button class="btn-soft" id="btnDayOpenShop">🏠 Nâng cấp quán trước</button>
+      <h2 id="daySummaryTitle" data-i18n="day.title"></h2>
+      <div class="day-body">
+        <div class="score-breakdown" id="daySummary"></div>
+        <details id="dayDetails">
+          <summary data-i18n="report.details"></summary>
+          <p id="dayUnlockNote" data-i18n="day.subtitle"></p>
+          <div class="score-breakdown" id="dayBreakdown"></div>
+          <button class="btn-soft" id="btnDayReviews" style="margin-bottom:6px;background:#fff4d9;border-color:#d49d52;" data-i18n="day.reviews"></button>
+          <button class="journal-link" id="btnDayJournal" data-i18n="day.stats"></button>
+        </details>
+        <button class="next-goal-btn" id="btnDayNextGoal" style="display:none;"></button>
+        <div class="unlock-news" id="dayUnlockNews" hidden></div>
+        <div id="dayFriends" hidden></div>
+        <button class="journal-link" id="dayTale" hidden></button>
+        <button class="journal-link" id="dayWorkshop" hidden></button>
+        <button class="journal-link" id="dayGraduation" hidden></button>
+        <div id="dayJourney" hidden></div>
+      </div>
+      <div class="day-actions">
+        <button class="btn-main" id="btnStartNextDay" data-i18n="day.stock"></button>
+        <button class="btn-soft" id="btnDayOpenShop" data-i18n="day.upgrade"></button>
+        <button class="btn-amber" id="btnDoubleCoinsAd" data-i18n="day.ad"></button>
+      </div>
     </div>
   </div>
 
   <!-- MODAL: MORNING RESTOCK / INVENTORY PREP -->
   <div class="modal-overlay" id="restockModal">
     <div class="modal-box restock-modal-box">
-      <h2 id="restockTitle">📦 Nhập Kho Sáng Ngày 2</h2>
+      <h2 id="restockTitle" data-i18n="stock.title"></h2>
       <div class="restock-forecast" id="restockForecast"></div>
       <div class="restock-tut-box" id="restockTutBox" style="display:none;">
         <div class="restock-tut-head">
-          <span>💡 Quy tắc Kho & Hạn Sử Dụng</span>
-          <button class="restock-tut-close" id="btnDismissRestockTut">Đã hiểu ✓</button>
+          <span data-i18n="stock.rules"></span>
+          <button class="restock-tut-close" id="btnDismissRestockTut" data-i18n="stock.ok"></button>
         </div>
         <ul>
-          <li>🧴 <b>Nước (HSD 3 ngày):</b> Trừ lô cũ trước, qua 3 ngày sẽ hỏng.</li>
-          <li>🧋 <b>Topping (HSD 1 ngày):</b> Hết ngày bỏ phần dư <i>(Đá miễn phí)</i>.</li>
-          <li>🔒 <b>Khóa nhập trong ca:</b> Hết hàng giữa ca phải từ chối khách!</li>
+          <li>🧴 <b data-i18n="stock.drinks"></b> <span data-i18n="stock.oldest"></span></li>
+          <li>🧋 <b data-i18n="stock.toppings"></b> <span data-i18n="stock.leftovers"></span> <i data-i18n="stock.ice"></i>.</li>
+          <li>🔒 <b data-i18n="stock.lock"></b> <span data-i18n="stock.empty"></span></li>
         </ul>
       </div>
       <div class="restock-wallet-row">
-        <span>🪙 Ví hiện có: <b id="restockCoins">0</b> 🪙</span>
-        <span id="restockSpentTag">Đã nhập: 0 🪙</span>
+        <span><span data-i18n="stock.wallet"></span> <b id="restockCoins">0</b> 🪙</span>
+        <span id="restockSpentTag" data-i18n="stock.spent"></span>
       </div>
       <button class="forecast-link" id="btnForecast"></button>
       <div class="restock-bailout" id="restockBailout" style="display:none;"></div>
       <div class="restock-maint" id="restockMaintBox" style="display:none;"></div>
       <div class="list-col restock-list" id="restockList"></div>
-      <button class="btn-main" id="btnConfirmOpenDay">▶ Mở Quán Ngay!</button>
-      <button class="btn-soft" id="btnRestockOpenShop">🏪 Qua Cửa Hàng Nâng Cấp</button>
+      <button class="btn-main" id="btnConfirmOpenDay" data-i18n="stock.open"></button>
+      <button class="btn-soft" id="btnRestockOpenShop" data-i18n="stock.shop"></button>
     </div>
   </div>
 
   <!-- MODAL: DAILY REVIEW HISTORY (RESETS NEXT DAY) -->
   <div class="modal-overlay" id="forecastModal">
     <section class="modal-box plan-box" role="dialog" aria-labelledby="forecastTitle">
-      <h2 id="forecastTitle">📦 Dự báo &amp; nhập nhanh</h2>
+      <h2 id="forecastTitle" data-i18n="plan.title"></h2>
       <p id="forecastRange"></p>
       <div class="budget-row">
-        <label for="stockBudget">Ngân sách tối đa</label>
+        <label for="stockBudget" data-i18n="plan.limit"></label>
         <output id="stockLimit" for="stockBudget"></output>
       </div>
-      <input type="range" min="0" step="1" id="stockBudget" aria-label="Ngân sách nhập hàng">
-      <div class="plan-grid plan-header"><span>Mặt hàng</span><span>Còn</span><span>Dự kiến</span><span>Mua</span></div>
+      <input type="range" min="0" step="1" id="stockBudget" data-i18n-aria="plan.budget">
+      <div class="plan-grid plan-header"><span data-i18n="plan.item"></span><span data-i18n="plan.left"></span><span data-i18n="plan.need"></span><span data-i18n="plan.buy"></span></div>
       <div id="planItems"></div>
       <p id="planNote"></p>
       <div id="planTotal" role="status"></div>
-      <button class="btn-main" id="btnBuyPlan">Nhập nhanh</button>
-      <button class="btn-soft" id="btnCancelPlan">Quay lại nhập thủ công</button>
+      <button class="btn-main" id="btnBuyPlan" data-i18n="plan.quick"></button>
+      <button class="btn-soft" id="btnCancelPlan" data-i18n="plan.back"></button>
     </section>
   </div>
 
   <div class="modal-overlay" id="practiceModal">
     <section class="modal-box" role="dialog" aria-labelledby="practiceTitle">
-      <h2 id="practiceTitle">🧋 Chọn món luyện pha</h2>
-      <p>Không giới hạn thời gian hay nguyên liệu. Không nhận xu, sao hoặc tim. Ca đang bán được giữ nguyên.</p>
+      <h2 id="practiceTitle" data-i18n="practice.title"></h2>
+      <p data-i18n="practice.rules"></p>
       <div class="list-col" id="practiceList"></div>
-      <button class="btn-soft" id="btnClosePractice">Quay lại</button>
+      <button class="btn-soft" id="btnClosePractice" data-i18n="practice.back"></button>
     </section>
   </div>
 
@@ -582,210 +598,211 @@
     <section class="modal-box" role="dialog" aria-labelledby="practiceScore">
       <h2 id="practiceScore"></h2>
       <div id="practiceDetails"></div>
-      <button class="btn-main" id="btnRepeatPractice">Pha lại món này</button>
-      <button class="btn-amber" id="btnChangePractice">Chọn món khác</button>
-      <button class="btn-soft" id="btnFinishPractice">Kết thúc luyện pha</button>
+      <button class="btn-main" id="btnRepeatPractice" data-i18n="practice.retry"></button>
+      <button class="btn-amber" id="btnChangePractice" data-i18n="practice.pick"></button>
+      <button class="btn-soft" id="btnFinishPractice" data-i18n="practice.exit"></button>
     </section>
   </div>
 
   <!-- MODAL: 30 CHALLENGE STAGES -->
   <div class="modal-overlay" id="challengesModal">
     <section class="modal-box" role="dialog" aria-labelledby="challengesTitle">
-      <h2 id="challengesTitle">🏆 30 Màn Thử Thách</h2>
-      <p id="challengesSub" style="font-size:11px;margin-bottom:8px;">Không hao kho · Không mất ca Sự nghiệp · Thưởng lần đầu Xu, XP & 🎟️ Tem!</p>
+      <h2 id="challengesTitle" data-i18n="challenge.title"></h2>
+      <p id="challengesSub" style="font-size:11px;margin-bottom:8px;" data-i18n="challenge.rules"></p>
       <div class="list-col" id="challengesList"></div>
-      <button class="btn-soft" id="btnCloseChallenges">Đóng</button>
+      <button class="btn-soft" id="btnCloseChallenges" data-i18n="common.close"></button>
     </section>
   </div>
 
   <!-- MODAL: CHALLENGE STAGE RESULT -->
   <div class="modal-overlay" id="challengeResultModal">
     <section class="modal-box" role="dialog" aria-labelledby="challengeResultTitle">
-      <h2 id="challengeResultTitle">🏆 Kết Quả Thử Thách</h2>
+      <h2 id="challengeResultTitle" data-i18n="challenge.result"></h2>
       <div class="score-breakdown" id="challengeResultBody"></div>
-      <button class="btn-main" id="btnNextChallenge">▶ Màn kế tiếp</button>
-      <button class="btn-amber" id="btnRetryChallenge">↺ Chơi lại màn này</button>
-      <button class="btn-soft" id="btnBackChallenges">📋 Danh sách 30 màn</button>
+      <button class="btn-main" id="btnNextChallenge" data-i18n="challenge.next"></button>
+      <button class="btn-amber" id="btnRetryChallenge" data-i18n="challenge.retry"></button>
+      <button class="btn-soft" id="btnBackChallenges" data-i18n="challenge.list"></button>
+      <button class="btn-soft" id="btnExitChallengeResult" data-i18n="challenge.exit"></button>
     </section>
   </div>
 
   <div class="modal-overlay" id="dayReviewsModal">
     <div class="modal-box">
-      <h2 id="dayReviewsTitle">📝 Đánh Giá Ngày 1</h2>
-      <p style="font-size:11px;margin-bottom:8px;">Chi tiết đánh giá của khách hôm nay (tự làm mới khi sang ngày mới).</p>
+      <h2 id="dayReviewsTitle" data-i18n="reviews.title"></h2>
+      <p style="font-size:11px;margin-bottom:8px;" data-i18n="reviews.note"></p>
       <div class="list-col" id="dayReviewsList"></div>
-      <button class="btn-soft" data-close-modal>← Quay lại Báo Cáo Ngày</button>
+      <button class="btn-soft" data-close-modal data-i18n="reviews.back"></button>
     </div>
   </div>
 
   <!-- MODAL: SHOP UPGRADES (4 TABS) -->
   <div class="modal-overlay" id="shopModal">
     <div class="modal-box">
-      <h2>🏪 Cửa Hàng Đầu Tư Quán</h2>
+      <h2 data-i18n="shop.title"></h2>
       <div class="shop-tabs shop-tabs-4">
-        <button class="shop-tab active" data-shop-tab="ingredients">🍓 Vị mới</button>
-        <button class="shop-tab" data-shop-tab="equipment">⚙️ Thiết bị</button>
-        <button class="shop-tab" data-shop-tab="decors">🎨 Trang trí</button>
-        <button class="shop-tab" data-shop-tab="branches">🏠 Chi nhánh</button>
+        <button class="shop-tab active" data-shop-tab="ingredients" data-i18n="shop.flavors"></button>
+        <button class="shop-tab" data-shop-tab="equipment" data-i18n="shop.gear"></button>
+        <button class="shop-tab" data-shop-tab="decors" data-i18n="shop.decor"></button>
+        <button class="shop-tab" data-shop-tab="branches" data-i18n="shop.branches"></button>
       </div>
       <div class="list-col" id="shopList"></div>
-      <button class="btn-amber" id="btnSponsorAd" style="padding:8px;font-size:12px;">🎬 Tài trợ nguyên liệu (+45 🪙)</button>
-      <button class="btn-soft" data-close-modal>Đóng</button>
+      <button class="btn-amber" id="btnSponsorAd" style="padding:8px;font-size:12px;" data-i18n="shop.ad"></button>
+      <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
     </div>
   </div>
 
   <div class="modal-overlay" id="journalModal">
     <section class="modal-box journal-box" role="dialog" aria-labelledby="journalHeading">
-      <h2 id="journalHeading">📔 Sổ quán</h2>
+      <h2 id="journalHeading" data-i18n="journal.title"></h2>
       <div class="journal-tabs">
-        <button data-journal="week">Tuần</button>
-        <button data-journal="badges">Huy hiệu</button>
-        <button data-journal="cards">Bưu thiếp</button>
-        <button data-journal="stats">Thống kê</button>
-        <button data-journal="themes">Trang trí</button>
-        <button data-journal="journey">Hành trình</button>
-        <button data-journal="tales">Tri kỷ</button>
-        <button data-journal="workshop">Chủ đề</button>
-        <button data-journal="projects">Dự án</button>
+        <button data-journal="week" data-i18n="journal.week"></button>
+        <button data-journal="badges" data-i18n="journal.badges"></button>
+        <button data-journal="cards" data-i18n="journal.cards"></button>
+        <button data-journal="stats" data-i18n="journal.stats"></button>
+        <button data-journal="themes" data-i18n="journal.decor"></button>
+        <button data-journal="journey" data-i18n="journal.journey"></button>
+        <button data-journal="tales" data-i18n="journal.bonds"></button>
+        <button data-journal="workshop" data-i18n="journal.themes"></button>
+        <button data-journal="projects" data-i18n="journal.projects"></button>
       </div>
       <div id="journalContent"></div>
-      <button class="btn-soft" id="btnCloseJournal">Quay lại</button>
+      <button class="btn-soft" id="btnCloseJournal" data-i18n="practice.back"></button>
     </section>
   </div>
 
   <!-- MODAL: DAILY QUESTS & SHOP RANK -->
   <div class="modal-overlay" id="questsModal">
     <div class="modal-box">
-      <h2>🎯 Nhiệm Vụ & Hạng Quán</h2>
+      <h2 data-i18n="quests.title"></h2>
       <div class="shop-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:6px;">
-        <button class="shop-tab active" data-quest-tab="shift">🎯 Ca hiện tại</button>
-        <button class="shop-tab" data-quest-tab="daily">📅 Hôm nay (🎟️)</button>
+        <button class="shop-tab active" data-quest-tab="shift" data-i18n="quests.shift"></button>
+        <button class="shop-tab" data-quest-tab="daily" data-i18n="quests.today"></button>
       </div>
-      <button class="journal-link" id="btnQuestJournal">📔 Sổ quán</button>
+      <button class="journal-link" id="btnQuestJournal" data-i18n="journal.title"></button>
       <div class="rank-card" id="rankSummaryCard"></div>
       <div class="xp-card" id="baristaXpCard"></div>
       <div class="list-col" id="questsList" style="margin:8px 0 12px;"></div>
-      <button class="btn-soft" data-close-modal>Đóng</button>
+      <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
     </div>
   </div>
 
   <!-- MODAL: RECIPE BOOK, R&D LAB & CUSTOMER HEARTS -->
   <div class="modal-overlay" id="recipesModal">
     <div class="modal-box">
-      <h2>📖 Sổ Công Thức & Khách Quen</h2>
+      <h2 data-i18n="book.title"></h2>
       <div class="shop-tabs" style="grid-template-columns:1fr 1fr 1fr;">
-        <button class="shop-tab active" data-book-tab="recipes">🧋 Công thức</button>
-        <button class="shop-tab" data-book-tab="rnd">🧪 R&D</button>
-        <button class="shop-tab" data-book-tab="customers">❤️ Khách quen</button>
+        <button class="shop-tab active" data-book-tab="recipes" data-i18n="book.recipes"></button>
+        <button class="shop-tab" data-book-tab="rnd" data-i18n="book.lab"></button>
+        <button class="shop-tab" data-book-tab="customers" data-i18n="book.guests"></button>
       </div>
       <div class="list-col" id="recipesList"></div>
-      <button class="btn-soft" data-close-modal>Đóng</button>
+      <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
     </div>
   </div>
 
   <!-- MODAL: ENDLESS RUSH RESULT -->
   <div class="modal-overlay" id="endlessModal">
     <div class="modal-box">
-      <h2>⚡ Kết thúc Giờ Cao Điểm!</h2>
-      <p id="endlessSub">Tuyệt lắm! Doanh thu đua điểm đã được chuyển về ví quán chính.</p>
+      <h2 data-i18n="rush.title"></h2>
+      <p id="endlessSub" data-i18n="rush.note"></p>
       <div class="score-breakdown" id="endlessBreakdown"></div>
-      <button class="btn-main" id="btnRetryEndless">⚡ Đua lại kỷ lục mới</button>
-      <button class="btn-soft" id="btnExitEndless">🏠 Quay về Quán chính</button>
+      <button class="btn-main" id="btnRetryEndless" data-i18n="rush.replay"></button>
+      <button class="btn-soft" id="btnExitEndless" data-i18n="rush.home"></button>
     </div>
   </div>
 
   <!-- MODAL: SETTINGS & SAVE MANAGER -->
   <div class="modal-overlay" id="settingsModal">
     <div class="modal-box">
-      <h2>⚙️ Cài Đặt & Lưu Tiến Trình</h2>
+      <h2 data-i18n="settings.title"></h2>
       <div class="save-status-box">
-        <div class="score-line"><span>💾 Chế độ lưu</span><span id="saveModeText">LocalStorage</span></div>
-        <div class="score-line"><span>🕒 Lưu gần nhất</span><span id="saveTimeText">Vừa xong</span></div>
-        <div class="score-line"><span>📦 Phiên bản dữ liệu</span><span id="saveSchemaText">v3</span></div>
+        <div class="score-line"><span data-i18n="save.mode"></span><span id="saveModeText" data-i18n="save.storage"></span></div>
+        <div class="score-line"><span data-i18n="save.last"></span><span id="saveTimeText" data-i18n="save.now"></span></div>
+        <div class="score-line"><span data-i18n="save.version"></span><span id="saveSchemaText" data-i18n="save.schema"></span></div>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-        <button class="btn-soft" id="btnToggleMusic" style="padding:8px;font-size:12px;">🎵 Nhạc: Bật</button>
-        <button class="btn-soft" id="btnToggleSound" style="padding:8px;font-size:12px;">🔊 SFX: Bật</button>
-        <button class="btn-soft" id="btnToggleMotion" style="grid-column:1 / -1;padding:8px;font-size:12px;">✨ Hiệu ứng: Tự động</button>
+        <button class="btn-soft" id="btnToggleMusic" style="padding:8px;font-size:12px;" data-i18n="music.on"></button>
+        <button class="btn-soft" id="btnToggleSound" style="padding:8px;font-size:12px;" data-i18n="sound.on"></button>
+        <button class="btn-soft" id="btnToggleMotion" style="grid-column:1 / -1;padding:8px;font-size:12px;" data-i18n="motion.auto"></button>
       </div>
-      <button class="btn-soft" id="btnSettingsHelp" style="margin-bottom:10px;padding:8px;font-size:12.5px;">❓ Xem Hướng Dẫn Cách Chơi</button>
+      <button class="btn-soft" id="btnToggleLang" data-i18n="settings.lang" style="margin-bottom:10px;padding:8px;font-size:12.5px;"></button>
+      <button hidden id="btnStartHelp" data-i18n="start.help"></button>
+      <button class="btn-soft" id="btnSettingsHelp" style="margin-bottom:10px;padding:8px;font-size:12.5px;" data-i18n="settings.help"></button>
 
-      <div style="text-align:left;font-size:11.5px;font-weight:800;margin-bottom:4px;color:#5a3214;">
-        🔐 Sao lưu / Chuyển máy (Mã có Checksum):
-      </div>
-      <textarea class="save-textarea" id="saveCodeBox" placeholder="Bấm 'Tạo mã sao lưu' để lấy mã, hoặc dán mã BP3... từ máy khác vào đây rồi bấm 'Khôi phục'."></textarea>
+      <div style="text-align:left;font-size:11.5px;font-weight:800;margin-bottom:4px;color:#5a3214;" data-i18n="save.backup"></div>
+      <textarea class="save-textarea" id="saveCodeBox" data-i18n-placeholder="save.placeholder"></textarea>
       <div class="save-msg" id="saveMsg"></div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-        <button class="btn-amber" id="btnExportSave" style="margin:0;padding:9px;font-size:12px;">📋 Tạo & Copy mã</button>
-        <button class="btn-main" id="btnImportSave" style="margin:0;padding:9px;font-size:12px;">📥 Khôi phục mã</button>
+        <button class="btn-amber" id="btnExportSave" style="margin:0;padding:9px;font-size:12px;" data-i18n="save.export"></button>
+        <button class="btn-main" id="btnImportSave" style="margin:0;padding:9px;font-size:12px;" data-i18n="save.import"></button>
       </div>
 
-      <button class="btn-danger" id="btnResetSave">🗑️ Xóa tiến trình & Chơi lại từ Ngày 1</button>
-      <button class="btn-amber" id="btnBackToTitle" style="padding:9px;font-size:12.5px;">🏠 Về Màn Hình Chính</button>
-      <button class="btn-soft" data-close-modal>Đóng</button>
+      <button class="btn-danger" id="btnResetSave" data-i18n="save.reset"></button>
+      <button class="btn-amber" id="btnBackToTitle" style="padding:9px;font-size:12.5px;" data-i18n="settings.home"></button>
+      <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
     </div>
   </div>
 
   <!-- MODAL: HOW TO PLAY GUIDE -->
   <div class="modal-overlay" id="helpModal">
     <div class="modal-box">
-      <h2>❓ Hướng Dẫn Pha Chế</h2>
+      <h2 data-i18n="help.title"></h2>
       <div class="list-col" style="margin:10px 0 14px;">
         <div class="howto-step">
           <div class="howto-num">1</div>
           <div>
-            <div class="ht">💧 Nhấn GIỮ vòi để rót đúng vạch</div>
-            <div class="hd">Xem đơn khách ở trên, nhấn giữ vòi đồ uống và thả tay đúng vạch xanh trên ly để đạt <b>PERFECT!</b> (Món 2 tầng nhớ rót đúng thứ tự từ dưới lên).</div>
+            <div class="ht" data-i18n="help.pour"></div>
+            <div class="hd"><span data-i18n="help.line"></span> <b data-i18n="help.perfect"></b> <span data-i18n="help.layers"></span></div>
           </div>
         </div>
         <div class="howto-step">
           <div class="howto-num">2</div>
           <div>
-            <div class="ht">🧊 Thêm Đá, Topping & 🌀 Lắc ly</div>
-            <div class="hd">Chạm khay dưới để thả đủ số lần đá (mỗi lần chạm 3 viên), trân châu, kem tươi, lát trái cây. Món có nhãn <b>🌀 Lắc</b> thì bấm nút LẮC (hoặc chạm vào ly) 3 lần!</div>
+            <div class="ht" data-i18n="help.toppings"></div>
+            <div class="hd"><span data-i18n="help.tray"></span> <b data-i18n="help.shake"></b> <span data-i18n="help.times"></span></div>
           </div>
         </div>
         <div class="howto-step">
           <div class="howto-num">3</div>
           <div>
-            <div class="ht">🔥 Giữ chuỗi 3⭐ & 🕵️ Giải Đơn Ẩn Ý</div>
-            <div class="hd">3 ly đạt 3⭐ liên tiếp kích hoạt <b>FEVER ×1,6 tiền boa</b>! Khách mới đến dần: VIP từ Ngày 3, Khách Ẩn Ý (tự đoán món, +15 🪙) từ Ngày 4.</div>
+            <div class="ht" data-i18n="help.streak"></div>
+            <div class="hd"><span data-i18n="help.fever"></span> <b data-i18n="help.bonus"></b><span data-i18n="help.guests"></span></div>
           </div>
         </div>
         <div class="howto-step kbd-only">
           <div class="howto-num"><svg class="kbd-icon" viewBox="0 0 24 16" aria-hidden="true"><rect x="1" y="1.5" width="22" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 6h2M9 6h2M13 6h2M17 6h2M5 9.5h2M17 9.5h2M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
           <div>
-            <div class="ht">Phím tắt trên máy tính</div>
-            <div class="hd">Giữ <b>1–5</b> để rót vòi tương ứng · <b>Q W E R T</b> thêm đá/topping · <b>Z X C</b> thêm bánh · <b>Space</b> lắc · <b>Enter</b> giao ly · <b>H</b> mở gợi ý đơn ẩn ý · <b>[ ]</b> đổi khay vòi.</div>
+            <div class="ht" data-i18n="help.keys"></div>
+            <div class="hd"><span data-i18n="keys.hold"></span> <b>1–5</b> <span data-i18n="keys.pour"></span> <b data-i18n="keys.toppingKeys"></b> <span data-i18n="keys.toppings"></span> <b data-i18n="keys.snackKeys"></b> <span data-i18n="keys.snacks"></span> <b data-i18n="keys.space"></b> <span data-i18n="keys.shake"></span> <b data-i18n="keys.enter"></b> <span data-i18n="keys.serve"></span> <b data-i18n="keys.h"></b> <span data-i18n="keys.hint"></span> <b>[ ]</b> <span data-i18n="keys.switch"></span></div>
           </div>
         </div>
         <div class="howto-step">
           <div class="howto-num">4</div>
           <div>
-            <div class="ht">🏪 Đầu tư quán & ⚡ Đua Điểm</div>
-            <div class="hd">Dùng 🪙 Xu vào <b>Shop</b> mua thêm Vị mới đắt tiền, thuê <b>Mèo Phụ Bếp</b> tự thêm topping và lên đời Chi nhánh Sân Vườn / Rooftop!<br>⚡ Đua dùng kho miễn phí. Ly từ 2⭐ nhận 65% tiền bán và boa, cộng 1⭐. Thưởng thêm 15 xu ở ly 5, 30 xu ở ly 10 và 50 xu mỗi 10 ly sau đó. Ly 1⭐ mất một mạng và không nhận thưởng.</div>
+            <div class="ht" data-i18n="help.shop"></div>
+            <div class="hd"><span data-i18n="help.spend"></span> <b data-i18n="help.store"></b> <span data-i18n="help.hire"></span> <b data-i18n="help.cat"></b> <span data-i18n="help.upgrade"></span><br><span data-i18n="help.rush"></span></div>
           </div>
         </div>
         <div class="howto-step">
           <div class="howto-num">5</div>
           <div>
-            <div class="ht">📦 Nhập Kho & Hạn Sử Dụng (HSD)</div>
-            <div class="hd">Chốt nhập nguyên liệu trước khi mở quán! <b>Nước có HSD 3 ngày</b> (tự trừ lô cũ trước), <b>Topping dùng trong ngày</b> (cuối ngày bỏ dư, riêng Đá miễn phí). Trong ca không thể nhập thêm — hết hàng phải từ chối khách!</div>
+            <div class="ht" data-i18n="help.stock"></div>
+            <div class="hd"><span data-i18n="help.before"></span> <b data-i18n="help.drinks"></b> <span data-i18n="help.oldest"></span> <b data-i18n="help.fresh"></b> <span data-i18n="help.expiry"></span></div>
           </div>
         </div>
       </div>
-      <button class="btn-amber" id="btnHelpPractice" style="padding:10px;font-size:13px;">👆 Bật bàn tay chỉ dẫn từng bước</button>
-      <button class="btn-main" id="btnHelpGotIt">Đã hiểu, pha chế thôi! 🧋</button>
+      <button class="btn-amber" id="btnHelpPractice" style="padding:10px;font-size:13px;" data-i18n="help.guide"></button>
+      <button class="btn-main" id="btnHelpGotIt" data-i18n="help.done"></button>
     </div>
   </div>
 
   <!-- MOCK AD OVERLAY -->
   <div class="ad-overlay" id="adOverlay">
     <div class="spinner"></div>
-    <div style="font-weight:800;font-size:14px;">Đang phát quảng cáo có thưởng…</div>
-    <div style="font-size:11px;opacity:0.75;">(Mô phỏng Poki / CrazyGames SDK trên local)</div>
+    <div style="font-weight:800;font-size:14px;" data-i18n="ad.loading"></div>
+    <div id="adSimulation" hidden style="font-size:11px;opacity:0.75;" data-i18n="ad.local" data-name="Poki / CrazyGames"></div>
   </div>
 
   <!-- FX LAYER FOR FLYING CUP, COINS & CUSTOMER REACTIONS -->
@@ -794,7 +811,7 @@
   <!-- Interactive Tutorial Hand INSIDE game-frame so it scales 1:1 with the game! -->
   <div class="tut-pointer" id="tutPointer">
     <div class="tut-pointer-inner">
-      <div class="tut-action-tag" id="tutActionTag">NHẤN GIỮ!</div>
+      <div class="tut-action-tag" id="tutActionTag" data-i18n="hint.pointer"></div>
       <svg class="tut-hand-svg" viewBox="0 0 64 64" aria-hidden="true">
         <path d="M26 8 C26 4 34 4 34 8 L34 25 L38 23 C41 22 44 24 44 27 L44 29 L47 28 C50 27 53 29 53 33 L53 40 C53 49 46 56 36 56 L28 56 C20 56 15 51 14 43 L11 32 C10 28 13 25 16 26 L23 30 L23 8 Z"
               fill="#fffdf8" stroke="#4d2912" stroke-width="4" stroke-linejoin="round" transform="rotate(180 32 32)"/>
@@ -806,6 +823,7 @@
 </div>
 
 <script src="js/sdk.js?v=barista63"></script>
+<script src="js/i18n.js?v=barista63"></script>
 <script src="js/journal.js?v=barista63"></script>
 <script src="js/friendship.js?v=barista63"></script>
 <script src="js/barista-xp.js?v=barista63"></script>

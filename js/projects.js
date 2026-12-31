@@ -1,6 +1,9 @@
 // Stage 5D: Long-Term Decor Projects (4 areas x 3 steps = 320,000 coins sink + surplus Ticket color tints).
 // Completely separate from barista57 Full Shop milestone; never gates stories, XP or Lv.50 graduation.
 window.BaristaProjects = (() => {
+  const fmt = n => window.I18N ? window.I18N.fmt(n) : n.toLocaleString('vi');
+  // Names and labels are getters so cards follow the live language; saves keep only ids.
+  const tr = (key, vars) => window.I18N.t(key, vars);
   const TINT_COST = 3; // Tickets per extra color palette
   // Career shifts to play after building a step before the next one opens (index = next step).
   // Rich players still live through each step; legacy saves without builtAtDays start unblocked.
@@ -10,29 +13,29 @@ window.BaristaProjects = (() => {
     {
       id: 'terrace',
       icon: '🌅',
-      name: 'Sân Thượng Ánh Hoàng Hôn',
+      get name() { return tr('goal.project.terrace'); },
       tints: [
-        { id: 'warm',   name: 'Nắng Chiều',   color: '#e59a54', cost: 0 },
-        { id: 'rose',   name: 'Hoàng Hôn Hồng', color: '#d96c8e', cost: TINT_COST },
-        { id: 'indigo', name: 'Chạng Vạng Tím', color: '#6b5eb8', cost: TINT_COST }
+        { id: 'warm',   get name() { return tr('proj.terrace.tint.warm'); },   color: '#e59a54', cost: 0 },
+        { id: 'rose',   get name() { return tr('proj.terrace.tint.rose'); }, color: '#d96c8e', cost: TINT_COST },
+        { id: 'indigo', get name() { return tr('proj.terrace.tint.indigo'); }, color: '#6b5eb8', cost: TINT_COST }
       ],
       steps: [
         {
           cost: 15000,
-          name: 'Dựng giàn gỗ & đèn dây sân thượng',
-          reqLabel: 'Đạt ít nhất 5 ca đã chốt',
+          get name() { return tr('proj.terrace.step.0'); },
+          get reqLabel() { return tr('goal.project.terrace.0'); },
           check: (p) => (p.journal?.days || 0) >= 5
         },
         {
           cost: 25000,
-          name: 'Bố trí ghế mây & cây xanh đón gió',
-          reqLabel: 'Phục vụ ít nhất 20 ly đạt 3⭐',
+          get name() { return tr('proj.terrace.step.1'); },
+          get reqLabel() { return tr('goal.project.terrace.1'); },
           check: (p) => (p.journal?.excellent || 0) >= 20
         },
         {
           cost: 40000,
-          name: 'Khánh thành Sân Thượng Ánh Hoàng Hôn',
-          reqLabel: 'Đạt Barista Lv.32 hoặc có ít nhất 1 Tri kỷ',
+          get name() { return tr('proj.terrace.step.2'); },
+          get reqLabel() { return tr('goal.project.terrace.2'); },
           check: (p) => getLevel(p) >= 32 || soulmateCount(p) >= 1
         }
       ]
@@ -40,29 +43,29 @@ window.BaristaProjects = (() => {
     {
       id: 'photo_corner',
       icon: '📸',
-      name: 'Góc Check-in Kỷ Niệm',
+      get name() { return tr('goal.project.photo_corner'); },
       tints: [
-        { id: 'cream',  name: 'Kem Phim Cũ',  color: '#d4a359', cost: 0 },
-        { id: 'pastel', name: 'Pastel Kẹo',   color: '#e87ca8', cost: TINT_COST },
-        { id: 'mint',   name: 'Bạc Hà Sáng',  color: '#46a68c', cost: TINT_COST }
+        { id: 'cream',  get name() { return tr('proj.photo_corner.tint.cream'); },  color: '#d4a359', cost: 0 },
+        { id: 'pastel', get name() { return tr('proj.photo_corner.tint.pastel'); },   color: '#e87ca8', cost: TINT_COST },
+        { id: 'mint',   get name() { return tr('proj.photo_corner.tint.mint'); },  color: '#46a68c', cost: TINT_COST }
       ],
       steps: [
         {
           cost: 15000,
-          name: 'Tường bưu thiếp khách quen',
-          reqLabel: 'Sưu tập đủ 6/6 bưu thiếp',
+          get name() { return tr('proj.photo_corner.step.0'); },
+          get reqLabel() { return tr('goal.project.photo_corner.0'); },
           check: (p) => (p.journal?.cards?.length || 0) >= 6
         },
         {
           cost: 25000,
-          name: 'Phông nền ly trà sữa nghệ thuật',
-          reqLabel: 'Mở ít nhất 3 món Signature',
+          get name() { return tr('proj.photo_corner.step.1'); },
+          get reqLabel() { return tr('goal.project.photo_corner.1'); },
           check: (p) => (p.unlockedSignatures?.length || 0) >= 3
         },
         {
           cost: 40000,
-          name: 'Khánh thành Góc Check-in Studio',
-          reqLabel: 'Đạt Barista Lv.35 hoặc có ít nhất 3 Tri kỷ',
+          get name() { return tr('proj.photo_corner.step.2'); },
+          get reqLabel() { return tr('goal.project.photo_corner.2'); },
           check: (p) => getLevel(p) >= 35 || soulmateCount(p) >= 3
         }
       ]
@@ -70,29 +73,29 @@ window.BaristaProjects = (() => {
     {
       id: 'roastery',
       icon: '☕',
-      name: 'Góc Rang Xay Thủ Công',
+      get name() { return tr('goal.project.roastery'); },
       tints: [
-        { id: 'copper', name: 'Đồng Cổ Điển', color: '#b56537', cost: 0 },
-        { id: 'walnut', name: 'Gỗ Óc Chó',    color: '#6e452b', cost: TINT_COST },
-        { id: 'gold',   name: 'Vàng Nghệ Nhân', color: '#c79b2c', cost: TINT_COST }
+        { id: 'copper', get name() { return tr('proj.roastery.tint.copper'); }, color: '#b56537', cost: 0 },
+        { id: 'walnut', get name() { return tr('proj.roastery.tint.walnut'); },    color: '#6e452b', cost: TINT_COST },
+        { id: 'gold',   get name() { return tr('proj.roastery.tint.gold'); }, color: '#c79b2c', cost: TINT_COST }
       ],
       steps: [
         {
           cost: 15000,
-          name: 'Quầy hạt rang nguyên bản',
-          reqLabel: 'Đạt Barista Lv.32',
+          get name() { return tr('proj.roastery.step.0'); },
+          get reqLabel() { return tr('goal.project.roastery.0'); },
           check: (p) => getLevel(p) >= 32
         },
         {
           cost: 25000,
-          name: 'Máy xay đồng thủ công',
-          reqLabel: 'Phục vụ tổng cộng ít nhất 100 ly',
+          get name() { return tr('proj.roastery.step.1'); },
+          get reqLabel() { return tr('goal.project.roastery.1'); },
           check: (p) => (p.journal?.served || 0) >= 100
         },
         {
           cost: 40000,
-          name: 'Khánh thành Góc Hương Nghệ Nhân',
-          reqLabel: 'Đạt Barista Lv.38',
+          get name() { return tr('proj.roastery.step.2'); },
+          get reqLabel() { return tr('goal.project.roastery.2'); },
           check: (p) => getLevel(p) >= 38
         }
       ]
@@ -100,29 +103,29 @@ window.BaristaProjects = (() => {
     {
       id: 'gallery',
       icon: '🏛️',
-      name: 'Triển Lãm Kỷ Niệm Quán',
+      get name() { return tr('goal.project.gallery'); },
       tints: [
-        { id: 'ivory',  name: 'Ngà Bảo Tàng', color: '#c9a675', cost: 0 },
-        { id: 'royal',  name: 'Nhung Hoàng Gia', color: '#6b479e', cost: TINT_COST },
-        { id: 'jade',   name: 'Ngọc Bích',    color: '#2e8268', cost: TINT_COST }
+        { id: 'ivory',  get name() { return tr('proj.gallery.tint.ivory'); }, color: '#c9a675', cost: 0 },
+        { id: 'royal',  get name() { return tr('proj.gallery.tint.royal'); }, color: '#6b479e', cost: TINT_COST },
+        { id: 'jade',   get name() { return tr('proj.gallery.tint.jade'); },    color: '#2e8268', cost: TINT_COST }
       ],
       steps: [
         {
           cost: 15000,
-          name: 'Tủ kính trưng bày nhãn ly',
-          reqLabel: 'Đạt Barista Lv.35',
+          get name() { return tr('proj.gallery.step.0'); },
+          get reqLabel() { return tr('goal.project.gallery.0'); },
           check: (p) => getLevel(p) >= 35
         },
         {
           cost: 25000,
-          name: 'Khung tranh hành trình quán',
-          reqLabel: 'Đạt ít nhất 4 dấu Hành trình hoặc Lv.38',
+          get name() { return tr('proj.gallery.step.1'); },
+          get reqLabel() { return tr('goal.project.gallery.1'); },
           check: (p) => (p.journey?.stamps || 0) >= 4 || getLevel(p) >= 38
         },
         {
           cost: 40000,
-          name: 'Khánh thành Phòng Triển Lãm Boba Paws',
-          reqLabel: 'Đạt Barista Lv.42',
+          get name() { return tr('proj.gallery.step.2'); },
+          get reqLabel() { return tr('goal.project.gallery.2'); },
           check: (p) => getLevel(p) >= 42
         }
       ]
@@ -185,15 +188,15 @@ window.BaristaProjects = (() => {
 
   function canBuildNext(p, projId) {
     const proj = BY_ID[projId];
-    if (!proj || !p || !unlocked(p)) return { ok: false, reason: 'Mở ở Lv.30 hoặc sau khi mua hết đồ Xu' };
+    if (!proj || !p || !unlocked(p)) return { ok: false, reason: tr('proj.locked') };
     const st = p.projects?.items?.[projId];
-    if (!st || st.stage >= proj.steps.length) return { ok: false, reason: 'Đã hoàn thành 3/3 ✓' };
+    if (!st || st.stage >= proj.steps.length) return { ok: false, reason: tr('proj.complete') };
     const step = proj.steps[st.stage];
     if (!step.check(p)) return { ok: false, reason: step.reqLabel };
     const wait = waitLeft(p, projId);
-    if (wait > 0) return { ok: false, reason: `⏳ Chơi thêm ${wait} ca để chuẩn bị bước này`, wait };
+    if (wait > 0) return { ok: false, reason: tr('goal.prepare', { n: wait }), wait };
     if ((p.coins || 0) < step.cost) {
-      return { ok: false, reason: `Thiếu ${(step.cost - (p.coins || 0)).toLocaleString('vi-VN')} 🪙`, cost: step.cost };
+      return { ok: false, reason: tr('proj.short', { n: fmt(step.cost - (p.coins || 0)) }), cost: step.cost };
     }
     return { ok: true, step, nextStage: st.stage + 1, cost: step.cost };
   }
@@ -212,15 +215,15 @@ window.BaristaProjects = (() => {
   function selectOrBuyTint(p, projId, tintId) {
     const proj = BY_ID[projId];
     const st = p?.projects?.items?.[projId];
-    if (!proj || !st || st.stage <= 0) return { ok: false, reason: 'Cần xây ít nhất Bước 1' };
+    if (!proj || !st || st.stage <= 0) return { ok: false, reason: tr('proj.needStep') };
     const tint = proj.tints.find((t) => t.id === tintId);
-    if (!tint) return { ok: false, reason: 'Bảng màu không hợp lệ' };
+    if (!tint) return { ok: false, reason: tr('proj.badTint') };
     if (st.tints.includes(tintId)) {
       st.tint = tintId;
       return { ok: true, purchased: false, tint };
     }
     const tickets = p.dailyMeta?.tickets || 0;
-    if (tickets < tint.cost) return { ok: false, reason: `Thiếu ${tint.cost - tickets} 🎟️` };
+    if (tickets < tint.cost) return { ok: false, reason: tr('proj.shortTickets', { n: tint.cost - tickets }) };
     p.dailyMeta.tickets -= tint.cost;
     st.tints.push(tintId);
     st.tint = tintId;
@@ -313,11 +316,11 @@ window.BaristaProjects = (() => {
   function render(p, armedKey = '', preview = null) {
     const isOpen = unlocked(p);
     if (!isOpen) {
-      return `<div class="log-event"><h3>🏗️ Dự án trang trí dài hạn</h3>
-        Mở khóa khi đạt <b>Barista Lv.30</b> hoặc mua hết toàn bộ nhóm đồ Xu.<br>
-        Mỗi dự án gồm 3 bước (15.000 / 25.000 / 40.000 🪙) kết hợp mục tiêu thực chơi và lựa chọn bảng màu bằng 🎟️ Tem dư. Hoàn toàn độc lập, không ảnh hưởng mốc Toàn bộ Shop hay cốt truyện!</div>`;
+      return `<div class="log-event"><h3>${tr('proj.lockedTitle')}</h3>
+        ${tr('proj.lockedUnlock')}<br>
+        ${tr('proj.lockedInfo')}</div>`;
     }
-    const coins = (p.coins || 0).toLocaleString('vi-VN');
+    const coins = fmt(p.coins || 0);
     const tickets = p.dailyMeta?.tickets || 0;
     const totalBuilt = CATALOG.reduce((s, c) => s + (p.projects?.items?.[c.id]?.stage || 0), 0);
     const cards = CATALOG.map((proj) => {
@@ -329,17 +332,17 @@ window.BaristaProjects = (() => {
         const check = canBuildNext(p, proj.id);
         const key = `${proj.id}:${st.stage}`;
         const armed = armedKey === key;
-        const costStr = nextStep.cost.toLocaleString('vi-VN');
+        const costStr = fmt(nextStep.cost);
         actionHtml = `
           <div class="proj-step">
-            <b>Bước ${st.stage + 1}/3: ${nextStep.name}</b>
-            <small>Điều kiện: ${nextStep.reqLabel}${STEP_WAIT[st.stage] ? ` · chơi ${STEP_WAIT[st.stage]} ca sau bước trước` : ''} · Chi phí: <b>${costStr} 🪙</b></small>
+            <b>${tr('proj.step', { n: st.stage + 1, name: nextStep.name })}</b>
+            <small>${tr('proj.req', { req: nextStep.reqLabel })}${STEP_WAIT[st.stage] ? tr('proj.wait', { n: STEP_WAIT[st.stage] }) : ''}${tr('proj.cost', { cost: costStr })}</small>
             <button data-proj-build="${proj.id}" data-proj-stage="${st.stage}" ${check.ok ? '' : 'disabled'}>
-              ${armed ? `⚠️ Bấm lần nữa xác nhận chi ${costStr} 🪙` : check.ok ? `🏗️ Xây Bước ${st.stage + 1} (${costStr} 🪙)` : check.reason}
+              ${armed ? tr('proj.confirm', { cost: costStr }) : check.ok ? tr('proj.build', { n: st.stage + 1, cost: costStr }) : check.reason}
             </button>
           </div>`;
       } else {
-        actionHtml = `<div class="proj-done">✨ Đã khánh thành trọn vẹn 3/3 bước!</div>`;
+        actionHtml = `<div class="proj-done">${tr('proj.done')}</div>`;
       }
 
       const tintBar = st.stage > 0 ? `
@@ -350,7 +353,7 @@ window.BaristaProjects = (() => {
             const label = selected ? `✓ ${t.name}` : owned ? t.name : `${t.name} (${t.cost}🎟️)`;
             return `<button data-proj-tint="${proj.id}" data-tint-id="${t.id}" aria-pressed="${selected}" style="--tint:${t.color}">${label}</button>`;
           }).join('')}
-          <button data-proj-toggle="${proj.id}">${st.show ? 'Ẩn khỏi quầy' : 'Trưng trên quầy'}</button>
+          <button data-proj-toggle="${proj.id}">${st.show ? tr('proj.hide') : tr('late.show')}</button>
         </div>` : '';
 
       const isPreview = preview && preview.id === proj.id;
@@ -358,23 +361,23 @@ window.BaristaProjects = (() => {
       const shownStage = v ? v.stage : st.stage;
       const shownColor = v ? v.color : activeTint.color;
       const art = shownStage > 0
-        ? thumb(proj.id, shownStage, shownColor, isPreview ? '👁️ Đang xem trước' : 'Trên tường quán')
-        : '<span class="proj-thumb-wrap empty">Chưa xây</span>';
+        ? thumb(proj.id, shownStage, shownColor, isPreview ? tr('proj.previewing') : tr('proj.onWall'))
+        : `<span class="proj-thumb-wrap empty">${tr('proj.empty')}</span>`;
       const previewBtns = [
-        nextStep ? `<button class="proj-preview-btn${isPreview && preview.stage === st.stage + 1 && !preview.tint ? ' is-on' : ''}" data-proj-preview="${proj.id}" data-preview-stage="${st.stage + 1}">👁️ Xem trước bước ${st.stage + 1}</button>` : '',
+        nextStep ? `<button class="proj-preview-btn${isPreview && preview.stage === st.stage + 1 && !preview.tint ? ' is-on' : ''}" data-proj-preview="${proj.id}" data-preview-stage="${st.stage + 1}">${tr('proj.preview', { n: st.stage + 1 })}</button>` : '',
         ...(st.stage > 0 ? proj.tints.filter((t) => !st.tints.includes(t.id)).map((t) =>
           `<button class="proj-preview-btn${isPreview && preview.tint === t.id ? ' is-on' : ''}" data-proj-preview="${proj.id}" data-preview-stage="${st.stage}" data-preview-tint="${t.id}" style="--tint:${t.color}">👁️ ${t.name}</button>`) : [])
       ].join('');
       return `<section class="proj-card" style="--proj-color:${activeTint.color}">
-        <div class="proj-head"><b>${proj.icon} ${proj.name}</b><span>${st.stage}/3 bước</span></div>
+        <div class="proj-head"><b>${proj.icon} ${proj.name}</b><span>${tr('proj.steps', { n: st.stage })}</span></div>
         <div class="proj-visual">${art}<div class="proj-preview-row">${previewBtns}</div></div>
         ${actionHtml}
         ${tintBar}
       </section>`;
     }).join('');
 
-    return `<h3>🏗️ Dự Án Dài Hạn (${totalBuilt}/${CATALOG.length * 3} bước)</h3>
-      <p>Số dư: <b>${coins} 🪙</b> · <b>${tickets} 🎟️</b>. Tách riêng khỏi mốc Toàn bộ Shop. Các khoản chi lớn yêu cầu bấm xác nhận 2 lần.</p>
+    return `<h3>${tr('proj.title', { n: totalBuilt, total: CATALOG.length * 3 })}</h3>
+      <p>${tr('proj.intro', { coins, tickets })}</p>
       ${cards}`;
   }
 

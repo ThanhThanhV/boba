@@ -1,13 +1,18 @@
 // Pure 30-Stage Independent Challenge Mode (3 stars per stage, one-time first-clear rewards).
 window.BaristaChallenges = (() => {
+  const { t } = window.I18N;
   const TYPES = [
-    { id: 'precision', icon: '🎯', label: 'Chuẩn Xác',   desc: 'Pha chuẩn xác từng ly đạt 3⭐' },
-    { id: 'speed',     icon: '⚡', label: 'Tốc Độ',      desc: 'Khách vội hơn — thao tác thật nhanh!' },
-    { id: 'no_helper', icon: '🐾', label: 'Tự Lực',      desc: 'Tắt Mèo Phụ Bếp — tự làm 100%!' },
-    { id: 'mystery',   icon: '🕵️', label: 'Suy Luận',    desc: 'Toàn bộ là Đơn Ẩn Ý phải tự đoán!' },
-    { id: 'vip_rush',  icon: '👑', label: 'Liên Hoàn VIP',desc: 'Toàn bộ khách VIP áp lực cao!' },
-    { id: 'zero_waste',icon: '♻️', label: 'Không Đổ Bỏ', desc: 'Cấm đổ bỏ ly — sai 1 lần là rớt sao!' }
-  ];
+    { id: 'precision', icon: '🎯' },
+    { id: 'speed',     icon: '⚡' },
+    { id: 'no_helper', icon: '🐾' },
+    { id: 'mystery',   icon: '🕵️' },
+    { id: 'vip_rush',  icon: '👑' },
+    { id: 'zero_waste',icon: '♻️' }
+  ].map(type => ({
+    ...type,
+    get label() { return t('challenge.' + type.id); },
+    get desc() { return t('challenge.' + type.id + '.desc'); }
+  }));
 
   // Deterministic recipe pools using progressively richer drinks across 30 stages
   const EASY_RECIPES = ['iced_coffee', 'bac_xiu', 'matcha_cream', 'matcha_latte', 'dirty_matcha'];
@@ -29,8 +34,8 @@ window.BaristaChallenges = (() => {
       id,
       type: typeObj.id,
       icon: typeObj.icon,
-      title: `Màn ${id} · ${typeObj.label}`,
-      desc: `${typeObj.desc} (${count} khách)`,
+      get title() { return t('challenge.stage', { id, label: typeObj.label }); },
+      get desc() { return t('challenge.desc', { desc: typeObj.desc, count }); },
       count,
       recipeIds,
       patienceMult: typeObj.id === 'speed' ? 0.72 : typeObj.id === 'vip_rush' ? 0.78 : Math.max(0.76, 1.0 - tier * 0.04),
@@ -43,6 +48,39 @@ window.BaristaChallenges = (() => {
       rewardTickets3Star: isMilestone ? 2 : 1
     };
   });
+
+  // Daily special: one stage per real date, the same for every player on that date.
+  function dateSeed(isoDate) {
+    let h = 2166136261;
+    const s = String(isoDate || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function dailyStage(isoDate) {
+    let seed = dateSeed(isoDate);
+    const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 16;
+    const typeObj = TYPES[next() % TYPES.length];
+    const pool = next() % 2 ? HARD_RECIPES : MID_RECIPES;
+    const recipeIds = [];
+    for (let k = 0; k < 4; k++) recipeIds.push(pool[next() % pool.length]);
+    return {
+      id: 'daily', daily: true, date: isoDate,
+      type: typeObj.id, icon: typeObj.icon,
+      get title() { return t('dailyc.title', { icon: typeObj.icon, label: typeObj.label }); },
+      get desc() { return t('challenge.desc', { desc: typeObj.desc, count: 4 }); },
+      count: 4,
+      recipeIds,
+      level: 24, custOffset: next() % 6,
+      patienceMult: typeObj.id === 'speed' ? 0.72 : typeObj.id === 'vip_rush' ? 0.78 : 0.84,
+      noHelper: typeObj.id === 'no_helper',
+      allMystery: typeObj.id === 'mystery',
+      allVip: typeObj.id === 'vip_rush',
+      zeroWaste: typeObj.id === 'zero_waste'
+    };
+  }
 
   const clamp = (v, min, max) => {
     const n = Number(v);
@@ -125,6 +163,6 @@ window.BaristaChallenges = (() => {
 
   return {
     STAGES, TYPES,
-    clean, isUnlocked, totalStars, evaluateRun, settleStage
+    clean, isUnlocked, totalStars, evaluateRun, settleStage, dailyStage
   };
 })();

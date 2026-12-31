@@ -1,50 +1,52 @@
 // Approved 5C themed workshop variants (5 series, Lv.25..45).
 // Saves contain only the completed prefix of each series, display flags, pace preference and local metrics.
 window.BaristaWorkshop = (() => {
+  // Display copy is resolved on read so it follows the live language; saves hold only ids.
+  const tr = (key, vars) => window.I18N.t(key, vars);
   const series = {
     garden: {
-      title:'🌿 Tiệc trà Sân Vườn',level:25,reward:'Khay bánh trưng bày',
+      get title(){return tr('unlock.shift.25');},level:25,get reward(){return tr('goal.reward.25');},
       rounds:[
-        {id:'leaf',slot:1,base:'matcha_latte',snack:'mochi',hint:'Trà xanh hai tầng và bánh gạo dẻo.',other:'bac_xiu',wrong:'macaron'},
-        {id:'dawn',slot:0,base:'bac_xiu',snack:'croissant',hint:'Cà phê nhiều sữa và bánh hình trăng khuyết.',other:'iced_coffee',wrong:'mochi'},
-        {id:'pink',slot:2,base:'strawberry_boba',snack:'macaron',hint:'Ly hồng có trân châu và bánh kẹp hạnh nhân.',other:'mango_tea',wrong:'croissant'},
-        {id:'citrus',slot:1,base:'mango_tea',snack:'mochi',hint:'Trà có lát cam và bánh gạo dẻo.',other:'matcha_latte',wrong:'macaron'}
+        {id:'leaf',slot:1,base:'matcha_latte',snack:'mochi',get hint(){return tr('ws.hint.leaf');},other:'bac_xiu',wrong:'macaron'},
+        {id:'dawn',slot:0,base:'bac_xiu',snack:'croissant',get hint(){return tr('ws.hint.dawn');},other:'iced_coffee',wrong:'mochi'},
+        {id:'pink',slot:2,base:'strawberry_boba',snack:'macaron',get hint(){return tr('ws.hint.pink');},other:'mango_tea',wrong:'croissant'},
+        {id:'citrus',slot:1,base:'mango_tea',snack:'mochi',get hint(){return tr('ws.hint.citrus');},other:'matcha_latte',wrong:'macaron'}
       ]
     },
     night: {
-      title:'🌙 Đêm ba tầng',level:30,reward:'Viền ly phát sáng',
+      get title(){return tr('unlock.shift.30');},level:30,get reward(){return tr('goal.reward.30');},
       rounds:[
-        {id:'moon',slot:2,base:'triple_matcha_mocha',seq:'012',ratio:[40,30,30],hint:'Sữa ở đáy, cà phê trên cùng.'},
-        {id:'sky',slot:1,base:'triple_sunset_berry',seq:'021',ratio:[35,30,35],hint:'Sữa ở đáy, đào cam ở giữa.'},
-        {id:'stars',slot:0,base:'triple_midnight_galaxy',seq:'102',ratio:[30,40,30],hint:'Đáy dâu, trên cùng là soda.'},
-        {id:'eclipse',slot:2,base:'triple_matcha_mocha',seq:'210',ratio:[30,25,45],hint:'Cà phê ở đáy, lớp sữa phủ trên cùng.'}
+        {id:'moon',slot:2,base:'triple_matcha_mocha',seq:'012',ratio:[40,30,30],get hint(){return tr('ws.hint.moon');}},
+        {id:'sky',slot:1,base:'triple_sunset_berry',seq:'021',ratio:[35,30,35],get hint(){return tr('ws.hint.sky');}},
+        {id:'stars',slot:0,base:'triple_midnight_galaxy',seq:'102',ratio:[30,40,30],get hint(){return tr('ws.hint.stars');}},
+        {id:'eclipse',slot:2,base:'triple_matcha_mocha',seq:'210',ratio:[30,25,45],get hint(){return tr('ws.hint.eclipse');}}
       ]
     },
     lab: {
-      title:'🧪 Bàn thử vị',level:35,reward:'Trang công thức ký tên',
+      get title(){return tr('unlock.shift.35');},level:35,get reward(){return tr('goal.reward.35');},
       rounds:[
-        {id:'velvet',mode:'lab',slot:0,base:'matcha_latte',reqTop:'boba',reqShake:true,wrongTop:'berry',hint:'Biến thể Matcha Trân Châu Lắc: thêm trân châu (gốc không có) và lắc đều 3 nhịp (gốc không lắc).'},
-        {id:'ruby',mode:'lab',slot:1,base:'strawberry_boba',reqTop:'citrus',reqIce:4,wrongTop:'cream',hint:'Biến thể Dâu Cam Mát Lạnh: thêm lát cam chanh và tăng lên 4 muỗng đá (gốc chỉ 2).'},
-        {id:'amber',mode:'lab',slot:2,base:'taro_latte',reqTop:'berry',reqShake:true,wrongTop:'citrus',hint:'Biến thể Khoai Môn Dâu Bọt: thêm lát dâu tươi và lắc tạo bọt (gốc không lắc).'},
-        {id:'spark',mode:'lab',slot:1,base:'ocean_soda',reqTop:'cream',reqIce:2,wrongTop:'berry',hint:'Biến thể Soda Mây Kem: phủ kem tươi và chỉ 2 muỗng đá (gốc 4) cho vị kem đậm.'}
+        {id:'velvet',mode:'lab',slot:0,base:'matcha_latte',reqTop:'boba',reqShake:true,wrongTop:'berry',get hint(){return tr('ws.hint.velvet');}},
+        {id:'ruby',mode:'lab',slot:1,base:'strawberry_boba',reqTop:'citrus',reqIce:4,wrongTop:'cream',get hint(){return tr('ws.hint.ruby');}},
+        {id:'amber',mode:'lab',slot:2,base:'taro_latte',reqTop:'berry',reqShake:true,wrongTop:'citrus',get hint(){return tr('ws.hint.amber');}},
+        {id:'spark',mode:'lab',slot:1,base:'ocean_soda',reqTop:'cream',reqIce:2,wrongTop:'berry',get hint(){return tr('ws.hint.spark');}}
       ]
     },
     festival: {
-      title:'🎉 Lễ hội bạn bè',level:40,reward:'Bảng hiệu Lễ hội & Ảnh nhóm',
+      get title(){return tr('unlock.shift.40');},level:40,get reward(){return tr('goal.reward.40');},
       rounds:[
-        {id:'duo_cb',mode:'festival',slot:1,base:'dirty_matcha',snack:'croissant',wrong:'mochi',other:'ocean_soda',pair:['cat','bear'],hint:'🐱 Mèo Mochi muốn ly cà phê hòa matcha · 🐻 Gấu Bơ muốn ăn kèm bánh sừng bò giòn.'},
-        {id:'duo_fb',mode:'festival',slot:0,base:'sunset_tea',snack:'macaron',wrong:'croissant',other:'iced_coffee',pair:['fox','bunny'],hint:'🦊 Cáo Kính muốn ly đào cam dâu hai sắc · 🐰 Thỏ Bông muốn ăn kèm macaron ngọt ngào.'},
-        {id:'duo_cc',mode:'festival',slot:2,base:'taro_boba',snack:'mochi',wrong:'macaron',other:'bac_xiu',pair:['corgi','capybara'],hint:'🐶 Corgi muốn ly khoai môn trân châu dịu vị · 🦫 Capybara muốn ăn kèm bánh mochi mềm.'},
-        {id:'duo_bf',mode:'festival',slot:1,base:'mango_tea',snack:'croissant',wrong:'mochi',other:'taro_latte',pair:['fox','bear'],hint:'🦊 Cáo Kính muốn trà đào cam tươi mát lát cam · 🐻 Gấu Bơ muốn ăn kèm bánh sừng bò.'}
+        {id:'duo_cb',mode:'festival',slot:1,base:'dirty_matcha',snack:'croissant',wrong:'mochi',other:'ocean_soda',pair:['cat','bear'],get hint(){return tr('ws.hint.duo_cb');}},
+        {id:'duo_fb',mode:'festival',slot:0,base:'sunset_tea',snack:'macaron',wrong:'croissant',other:'iced_coffee',pair:['fox','bunny'],get hint(){return tr('ws.hint.duo_fb');}},
+        {id:'duo_cc',mode:'festival',slot:2,base:'taro_boba',snack:'mochi',wrong:'macaron',other:'bac_xiu',pair:['corgi','capybara'],get hint(){return tr('ws.hint.duo_cc');}},
+        {id:'duo_bf',mode:'festival',slot:1,base:'mango_tea',snack:'croissant',wrong:'mochi',other:'taro_latte',pair:['fox','bear'],get hint(){return tr('ws.hint.duo_bf');}}
       ]
     },
     week: {
-      title:'👑 Tuần lễ Barista',level:45,reward:'Bộ vật phẩm Tốt nghiệp',
+      get title(){return tr('unlock.shift.45');},level:45,get reward(){return tr('goal.reward.45');},
       rounds:[
-        {id:'grand_1',mode:'week',slot:0,base:'triple_matcha_mocha',seq:'012',ratio:[40,30,30],snack:'mochi',wrong:'macaron',hint:'Phối hợp 3 kỹ năng: Sữa đáy → Matcha → Cà phê trên cùng, kèm mochi.'},
-        {id:'grand_2',mode:'week',slot:2,base:'triple_sunset_berry',seq:'021',ratio:[35,30,35],snack:'croissant',wrong:'mochi',hint:'Phối hợp 3 kỹ năng: Sữa đáy → Đào cam giữa → Dâu trên cùng, kèm sừng bò.'},
-        {id:'grand_3',mode:'week',slot:1,base:'triple_midnight_galaxy',seq:'102',ratio:[30,40,30],snack:'macaron',wrong:'croissant',hint:'Phối hợp 3 kỹ năng: Dâu đáy → Khoai môn giữa → Soda trên cùng, kèm macaron.'},
-        {id:'grand_4',mode:'week',slot:2,base:'triple_matcha_mocha',seq:'210',ratio:[30,25,45],snack:'mochi',wrong:'croissant',hint:'Chặng cuối Tuần lễ: Cà phê đáy → Matcha giữa → Sữa trên cùng, kèm mochi.'}
+        {id:'grand_1',mode:'week',slot:0,base:'triple_matcha_mocha',seq:'012',ratio:[40,30,30],snack:'mochi',wrong:'macaron',get hint(){return tr('ws.hint.grand_1');}},
+        {id:'grand_2',mode:'week',slot:2,base:'triple_sunset_berry',seq:'021',ratio:[35,30,35],snack:'croissant',wrong:'mochi',get hint(){return tr('ws.hint.grand_2');}},
+        {id:'grand_3',mode:'week',slot:1,base:'triple_midnight_galaxy',seq:'102',ratio:[30,40,30],snack:'macaron',wrong:'croissant',get hint(){return tr('ws.hint.grand_3');}},
+        {id:'grand_4',mode:'week',slot:2,base:'triple_matcha_mocha',seq:'210',ratio:[30,25,45],snack:'mochi',wrong:'croissant',get hint(){return tr('ws.hint.grand_4');}}
       ]
     }
   };
@@ -52,7 +54,7 @@ window.BaristaWorkshop = (() => {
   const count = n => Number.isSafeInteger(n) && n>0 ? Math.min(n,99999999) : 0;
   // Player signature on the 5C recipe sheet: plain text, max 20 chars, no markup or control chars.
   const SIGN_MAX = 20;
-  const DEFAULT_SIGN = 'Chủ quán Boba Paws';
+  const defaultSign = () => tr('ws.sign.default');
   function cleanSign(v) {
     if (typeof v !== 'string') return '';
     return Array.from(v.replace(/[\u0000-\u001f\u007f<>"&]/g, '').replace(/\s+/g, ' ').trim()).slice(0, SIGN_MAX).join('').trim();
@@ -68,8 +70,8 @@ window.BaristaWorkshop = (() => {
     const {TOPPINGS}=window.BARISTA_DATA;
     const topName = id => TOPPINGS[id]?.icon+' '+TOPPINGS[id]?.name;
     const change = r.reqShake
-      ? (rightChange ? '🌀 Lắc 3 nhịp' : 'Không lắc')
-      : '🧊 ' + (rightChange ? r.reqIce : recipe.ice) + ' muỗng đá';
+      ? (rightChange ? tr('ws.shake') : tr('ws.noShake'))
+      : tr('ws.ice', { n: rightChange ? r.reqIce : recipe.ice });
     return recipe.name+' + '+topName(top)+' · '+change;
   }
   function clean(raw) {
@@ -161,23 +163,23 @@ window.BaristaWorkshop = (() => {
   // Use the normal practice score once, then verify only the theme's extra constraint.
   function finish(p,t,stars,cup) {
     const req=t && ticket(p,t.key,t.id,t.choice);
-    if(!req) return {ok:false,text:'Ca này đã đóng.'};
-    if(req.snack && cup.snack!==req.snack) return {ok:false,text:'Cần kèm đúng '+window.BARISTA_DATA.SNACKS[req.snack].short+'.'};
+    if(!req) return {ok:false,text:tr('ws.closed')};
+    if(req.snack && cup.snack!==req.snack) return {ok:false,text:tr('ws.needSnack',{item:window.BARISTA_DATA.SNACKS[req.snack].short})};
     if(req.reqTop){
       const hasTop=req.reqTop==='boba' ? (Array.isArray(cup.boba)&&cup.boba.length>0) : !!cup[req.reqTop];
-      if(!hasTop) return {ok:false,text:'Cần thêm đúng '+window.BARISTA_DATA.TOPPINGS[req.reqTop].name+'.'};
+      if(!hasTop) return {ok:false,text:tr('ws.needTop',{item:window.BARISTA_DATA.TOPPINGS[req.reqTop].name})};
     }
-    if(req.reqShake && (cup.shakes||0)<3) return {ok:false,text:'Cần lắc đều đủ 3 nhịp trước khi giao.'};
-    if(req.reqIce!==null && (cup.iceScoops||0)!==req.reqIce) return {ok:false,text:'Biến thể này cần đúng '+req.reqIce+' muỗng đá.'};
+    if(req.reqShake && (cup.shakes||0)<3) return {ok:false,text:tr('ws.needShake')};
+    if(req.reqIce!==null && (cup.iceScoops||0)!==req.reqIce) return {ok:false,text:tr('ws.needIce',{n:req.reqIce})};
     if(req.keepLayers && (cup.layers.length!==3 || req.recipe.layers.some((x,i)=>
       x.liquid!==cup.layers[i]?.liquid || !(Math.abs(x.amount-cup.layers[i].amount)<=0.050001))))
-      return {ok:false,text:'Rót đúng thứ tự, mỗi tầng lệch tối đa 5 điểm phần trăm.'};
-    if(![2,3].includes(stars)) return {ok:false,text:'Cần ít nhất 2 sao. Thử lại miễn phí nhé!'};
+      return {ok:false,text:tr('ws.needOrder')};
+    if(![2,3].includes(stars)) return {ok:false,text:tr('ws.needStars')};
     const s=series[t.key], progress=p.workshop[t.key];
     progress.done.push(t.id);
     progress.show=progress.done.length===s.rounds.length;
     if(p.workshop.metrics) p.workshop.metrics.clears++;
-    return {ok:true,text:progress.show?'🎁 Đã mở '+s.reward:'✓ Đã hoàn thành ca '+progress.done.length+'/'+s.rounds.length};
+    return {ok:true,text:progress.show?tr('ws.unlocked',{reward:s.reward}):tr('ws.cleared',{n:progress.done.length,total:s.rounds.length})};
   }
   function render(p) {
     const lv=window.BaristaXP.getLevelInfo(p.baristaXp).level;
@@ -186,44 +188,44 @@ window.BaristaWorkshop = (() => {
       const {done,show}=p.workshop[key], r=current(p,key);
       const heading='<h3>'+s.title+' · '+done.length+'/'+s.rounds.length+'</h3>';
       let body;
-      if(lv<s.level) body='🔒 Mở ở Lv.'+s.level;
-      else if(!r) body=(key==='lab'?labSheet(p):key==='festival'?festivalPhoto():'')+'<button data-workshop="'+key+'" data-display>'+ (show?'Gỡ':'Trưng')+' · '+s.reward+'</button>';
+      if(lv<s.level) body=tr('ws.lock',{n:s.level});
+      else if(!r) body=(key==='lab'?labSheet(p):key==='festival'?festivalPhoto():'')+'<button data-workshop="'+key+'" data-display>'+tr(show?'ws.hide':'ws.show',{reward:s.reward})+'</button>';
       else {
         const prompt=r.mode==='week'
-          ? '3 tầng ('+r.ratio.join('% / ')+'%, ±5 điểm %) + bánh kèm · '+(pace==='speed'?'⚡ Tốc độ 24s':'🌿 Thư giãn không tính giờ')
+          ? tr('ws.prompt.week',{ratio:r.ratio.join('% / ')})+(pace==='speed'?tr('ws.pace.speed24'):tr('ws.pace.relax'))
           : r.mode==='lab'
-          ? 'Chọn biến thể khớp 2 tiêu chí rồi pha chuẩn trên bàn thử vị'
+          ? tr('ws.prompt.lab')
           : r.mode==='festival'
-          ? 'Chọn món & bánh chiều lòng cặp khách trong Lễ hội'
+          ? tr('ws.prompt.festival')
           : r.seq
-          ? 'Muỗng phân tầng giữ màu khi rót đúng từ đáy lên · '+r.ratio.join('% / ')+'% · sai số ±5 điểm % mỗi tầng'
-          : 'Chọn cặp món rồi kèm bánh khi pha';
+          ? tr('ws.prompt.night',{ratio:r.ratio.join('% / ')})
+          : tr('ws.prompt.garden');
         const paceSwitch=r.mode==='week'
-          ? '<div class="workshop-pace"><button data-workshop-pace="chill" aria-pressed="'+(pace==='chill')+'">🌿 Thư giãn</button><button data-workshop-pace="speed" aria-pressed="'+(pace==='speed')+'">⚡ Tốc độ (24s)</button></div>'
+          ? '<div class="workshop-pace"><button data-workshop-pace="chill" aria-pressed="'+(pace==='chill')+'">'+tr('ws.pace.chill')+'</button><button data-workshop-pace="speed" aria-pressed="'+(pace==='speed')+'">'+tr('ws.pace.speed')+'</button></div>'
           : '';
-        body=paceSwitch+'<b>Ca '+(done.length+1)+' · '+r.hint+'</b><p>'+prompt+'</p>'+
+        body=paceSwitch+'<b>'+tr('ws.round',{n:done.length+1,hint:r.hint})+'</b><p>'+prompt+'</p>'+
           choices(r).options.map((label,i)=>'<button data-workshop="'+key+'" data-round="'+r.id+'" data-choice="'+i+'">'+label+'</button>').join('')+
           '<div role="status"></div><small>🎁 '+s.reward+'</small>';
       }
       return {complete:done.length===s.rounds.length,locked:lv<s.level,html:'<section class="workshop '+key+'">'+heading+body+'</section>'};
     });
-    return '<h3>Ca chủ đề · R&D (5 chủ đề · Lv.25–45)</h3><p>Chọn đúng để vào pha. Đạt từ 2 sao và đúng yêu cầu để lưu ca. Không dùng kho, không cộng xu hay XP. Nghỉ giữa các ca tùy ý.</p>'+
+    return '<h3>'+tr('ws.title')+'</h3><p>'+tr('ws.intro')+'</p>'+
       cards.sort((a,b)=>(Number(a.complete)-Number(b.complete))||(Number(a.locked)-Number(b.locked))).map(c=>c.html).join('');
   }
   // 5C festival reward: a group photo of all six regulars (existing art only).
   function festivalPhoto() {
     const custs=window.BARISTA_DATA.CUSTOMERS||[];
     return '<figure class="festival-photo"><div>'+custs.map(c=>'<img src="'+esc(c.img)+'" alt="'+esc(c.name)+'">').join('')+
-      '</div><figcaption>🎪 Lễ hội bạn bè · Boba Paws</figcaption></figure>';
+      '</div><figcaption>'+tr('ws.photo')+'</figcaption></figure>';
   }
   function labSheet(p) {
     const {RECIPES}=window.BARISTA_DATA;
     const rows=series.lab.rounds.map(r=>'<li>'+esc(labVariantLabel(r, RECIPES.find(x=>x.id===r.base)))+'</li>').join('');
-    const sign=p.workshop.labSign||DEFAULT_SIGN;
-    return '<div class="lab-sheet"><b>📜 Trang công thức biến thể</b><ol>'+rows+'</ol>'+
-      '<div class="lab-sign">Người sáng tạo: <i>'+esc(sign)+'</i></div>'+
-      '<div class="lab-sign-edit"><input data-lab-sign-input maxlength="'+SIGN_MAX+'" placeholder="'+esc(DEFAULT_SIGN)+'" value="'+esc(p.workshop.labSign||'')+'" aria-label="Tên ký trên trang công thức">'+
-      '<button data-lab-sign>✍️ Ký tên</button></div></div>';
+    const sign=p.workshop.labSign||defaultSign();
+    return '<div class="lab-sheet"><b>'+tr('ws.sheet')+'</b><ol>'+rows+'</ol>'+
+      '<div class="lab-sign">'+tr('ws.creator')+' <i>'+esc(sign)+'</i></div>'+
+      '<div class="lab-sign-edit"><input data-lab-sign-input maxlength="'+SIGN_MAX+'" placeholder="'+esc(defaultSign())+'" value="'+esc(p.workshop.labSign||'')+'" aria-label="'+esc(tr('ws.signAria'))+'">'+
+      '<button data-lab-sign>'+tr('ws.sign')+'</button></div></div>';
   }
-  return {series,clean,current,nextOpen,choices,ticket,finish,render,setLabSign,cleanSign,SIGN_MAX,DEFAULT_SIGN};
+  return {series,clean,current,nextOpen,choices,ticket,finish,render,setLabSign,cleanSign,SIGN_MAX,get DEFAULT_SIGN(){return defaultSign();}};
 })();

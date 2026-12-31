@@ -216,3 +216,22 @@ Nếu chỉ đầu tư vào ba hệ thống lớn, ưu tiên **tình bạn, cấ
 Các điểm trên là nhận định thiết kế. Để kiểm chứng, cần đo thời lượng phiên, mốc thoát, thời gian đạt S, mua hết đồ, số ca ở 5/6 bưu thiếp và tỷ lệ quay lại sau từng mốc. So sánh tỷ lệ người chơi mới quay lại ngày hôm sau và ngày thứ 7 theo từng phiên bản.
 
 Nguồn đối chiếu trong dự án gồm [dữ liệu giá và công thức](../js/recipes.js), [logic vận hành quán](../js/game.js), [sổ quán, huy hiệu và sở thích](../js/journal.js) và [quản lý hồ sơ](../js/save-manager.js).
+
+## 9. Chấm lại sau GĐ5–GĐ7 (2026-12-31)
+
+Nhận định thiết kế của tech lead dựa trên khảo sát Gemini ([research.md](agent/research.md)) và code sau GĐ7. Đây không phải số liệu người chơi. Số liệu thật lấy từ Poki Playtest và dashboard Poki sau khi phát hành.
+
+| Tiêu chí | Điểm cũ | Sau GĐ5–6 | Sau GĐ7 | Thay đổi chính |
+|---|---:|---:|---:|---|
+| Pha chế | 9 | 9 | 9 | Thêm chấm 3 trạm 💧🧊✨ và 💎 Hoàn Mỹ sau khi giao |
+| Cảm giác tiến bộ ban đầu | 9 | 9 | 9 | Mở khóa rải 1–14 ngày, Ngày 2 nhẹ hơn |
+| Đa dạng chức năng | 8 | 9 | 8,5 | Màn đầu, HUD và báo cáo ngày đã thu gọn. Vẫn còn 7 loại điểm |
+| Chơi liên tục trong một phiên | 8 | 8,5 | 9 | Dòng hẹn "🔜 Ngày mai" ở cuối mỗi ngày, hết lỗi kẹt Thử Thách |
+| Cân bằng kinh tế dài hạn | 5 | 6,5 | 6,5 | Không đổi |
+| Chiều sâu nhân vật | 5 | 7,5 | 8 | Khách nói một câu ngay khi lên Khách quen hoặc Bạn bè |
+| Giữ chân sau 1 giờ | 5 | 7,5 | 7,5 | Không đổi |
+| Động lực quay lại ngày hôm sau | 4 | 6,5 | 7 | Thẻ quà hôm nay trên màn đầu, Thử thách hằng ngày |
+| Giữ chân sau 7 ngày | 3 | 5,5 | 6 | Thử thách hằng ngày luôn có đề mới. Chưa có sự kiện mùa |
+| Tiềm năng phát triển | 9 | 8,5 | 8,5 | Bản tiếng Anh mở ra khán giả Poki quốc tế |
+
+Việc còn thiếu theo thứ tự ưu tiên: lấy số liệu Playtest, thêm khách mới (SVG), sự kiện theo mùa, giảm số loại điểm người mới phải thấy.

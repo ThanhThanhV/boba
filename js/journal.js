@@ -1,27 +1,28 @@
 // Career milestones. No system clock, network or random numbers are used here.
 window.BaristaJournal = (() => {
+  const { t } = window.I18N;
   const INVITE_COST = 70;
   const PITY_STREAK = 3;
   const events = [
-    ['☕','Hẹn nhau ở quán','Phục vụ 12 ly từ 2 sao',12,'good'],
-    ['🌟','Bàn tay vàng','Pha 8 ly đạt 3 sao',8,'excellent'],
-    ['🌿','Một ngày thư thả','Kết thúc 3 ca không ai bỏ đi',3,'clean'],
-    ['👑','Khách quý ghé thăm','Phục vụ 4 VIP từ 2 sao',4,'vip']
+    ['☕',12,'good'],
+    ['🌟',8,'excellent'],
+    ['🌿',3,'clean'],
+    ['👑',4,'vip']
   ];
   const letters = {
-    cat: 'Mùi cà phê theo tớ suốt con đường đi học. Hôm nay tớ đến sớm cả mười phút!',
-    bear: 'Tớ để dành lớp kem đến cuối cùng. Cứ như một đám mây nhỏ trên đồi trà.',
-    fox: 'Đạp xe hết con dốc rồi uống một ngụm mát lạnh. Đáng công thật đấy!',
-    bunny: 'Tớ vẽ màu ly này lên tấm thiệp sinh nhật cho em gái. Em ấy mê lắm!',
-    corgi: 'Hôm nay tớ rủ cả đội bóng tới. Nhớ để dành cho tớ chiếc ghế cạnh cửa sổ nhé!',
-    capybara: 'Tớ ngồi đọc hết một chương sách ở góc quán. Lần tới tớ mang cho cậu mượn.'
+    get cat() { return t('letter.cat'); },
+    get bear() { return t('letter.bear'); },
+    get fox() { return t('letter.fox'); },
+    get bunny() { return t('letter.bunny'); },
+    get corgi() { return t('letter.corgi'); },
+    get capybara() { return t('letter.capybara'); }
   };
-  const themes = [
-    ['classic','☕','Gỗ mật ong','Có sẵn', () => true],
-    ['bloom','🌸','Hiên hoa đào','Hoàn thành 1 ca', j => j.days >= 1],
-    ['coast','🐚','Vịnh vỏ sò','Nhận 2 bưu thiếp', j => j.cards.length >= 2],
-    ['night','🌙','Đêm sao băng','Thắng 1 sự kiện tuần', j => j.wins >= 1],
-    ['citrus','🍊','Vườn cam nắng','Phục vụ 50 ly', j => j.served >= 50]
+  const themes = () => [
+    ['classic','☕',t('theme.classic'),t('theme.classic.hint'), () => true],
+    ['bloom','🌸',t('theme.bloom'),t('theme.bloom.hint'), j => j.days >= 1],
+    ['coast','🐚',t('theme.coast'),t('theme.coast.hint'), j => j.cards.length >= 2],
+    ['night','🌙',t('theme.night'),t('theme.night.hint'), j => j.wins >= 1],
+    ['citrus','🍊',t('theme.citrus'),t('theme.citrus.hint'), j => j.served >= 50]
   ];
   const count = value => Number.isSafeInteger(value) ? Math.max(0, Math.min(999999999, value)) : 0;
   const fields = ['day','served','stars','lost','sales','tips','other','cost','good','excellent','clean','vip','bonus'];
@@ -41,6 +42,7 @@ window.BaristaJournal = (() => {
     const milestones = Object.fromEntries(milestoneKeys.map(k => [k, count(rawMs[k])]));
     return {
       playSec: count(m.playSec),
+      flawless: count(m.flawless),
       stuckAt5CardsDays: count(m.stuckAt5CardsDays),
       activeDates,
       milestones
@@ -59,7 +61,7 @@ window.BaristaJournal = (() => {
         j.history.push(Object.fromEntries(fields.map(key => [key, count(row[key])])));
       }
     }
-    if (themes.some(([id,,,,available]) => raw?.theme === id && available(j))) j.theme = raw.theme;
+    if (themes().some(([id,,,,available]) => raw?.theme === id && available(j))) j.theme = raw.theme;
     return j;
   }
 
@@ -83,16 +85,16 @@ window.BaristaJournal = (() => {
   }
 
   function canInvite(profile, custId, unlockedRecipes, customers) {
-    if (!profile || !custId || !letters[custId]) return { ok: false, reason: 'Khách không hợp lệ' };
+    if (!profile || !custId || !letters[custId]) return { ok: false, reason: t('invite.invalid') };
     const cust = (customers || []).find(c => c.id === custId);
-    if (!cust) return { ok: false, reason: 'Không tìm thấy khách' };
-    if (profile.stars < (cust.reqStars || 0)) return { ok: false, reason: `Cần ${cust.reqStars} ⭐` };
-    if (profile.journal?.cards?.includes(custId)) return { ok: false, reason: 'Đã có bưu thiếp' };
-    if (profile.pendingInviteCustId === custId) return { ok: false, reason: 'Đã mời ca sau ✓' };
-    if (profile.pendingInviteCustId) return { ok: false, reason: 'Đã mời khách khác cho ca tới' };
+    if (!cust) return { ok: false, reason: t('friend.unknown') };
+    if (profile.stars < (cust.reqStars || 0)) return { ok: false, reason: t('friend.stars', { n: cust.reqStars }) };
+    if (profile.journal?.cards?.includes(custId)) return { ok: false, reason: t('invite.owned') };
+    if (profile.pendingInviteCustId === custId) return { ok: false, reason: t('invite.sent') };
+    if (profile.pendingInviteCustId) return { ok: false, reason: t('invite.busy') };
     const favs = favoriteRecipesFor(custId, unlockedRecipes);
-    if (favs.length === 0) return { ok: false, reason: 'Cần mở nguyên liệu phù hợp' };
-    if (profile.coins < INVITE_COST) return { ok: false, reason: `Thiếu ${INVITE_COST - profile.coins} 🪙` };
+    if (favs.length === 0) return { ok: false, reason: t('invite.ingredients') };
+    if (profile.coins < INVITE_COST) return { ok: false, reason: t('friend.missing', { n: INVITE_COST - profile.coins }) };
     return { ok: true, cost: INVITE_COST, recipes: favs };
   }
 
@@ -155,18 +157,18 @@ window.BaristaJournal = (() => {
   function badges(profile) {
     const j = profile.journal;
     return [
-      ['🌸','Mở cửa','ca hoàn tất',j.days,1],
-      ['🎯','Chắc tay','ly 3 sao',j.excellent,10],
-      ['🫶','Trọn vẹn','ca không ai bỏ đi',j.clean,5],
-      ['🧋','Tay pha lành nghề','ly đã phục vụ',j.served,50],
-      ['💌','Bạn qua thư','bưu thiếp',j.cards.length,2],
-      ['🐾','Hội bạn thân','bưu thiếp',j.cards.length,6],
-      ['🏅','Về đích','sự kiện tuần',j.wins,1],
-      ['🌈','Bốn mùa','sự kiện tuần',j.wins,4],
-      ['⚡','Tia chớp','ly kỷ lục Đua',profile.bestEndless,10],
-      ['🧪','Nhà sáng chế','món Signature',profile.unlockedSignatures.length,3],
-      ['🏡','Chủ chuỗi quán','chi nhánh',profile.branch+1,3],
-      ['🏆','Bậc thầy','ly 3 sao',j.excellent,100]
+      ['🌸',t('badge.open'),t('unit.shifts'),j.days,1],
+      ['🎯',t('badge.steady'),t('unit.perfect'),j.excellent,10],
+      ['🫶',t('badge.clean'),t('unit.clean'),j.clean,5],
+      ['🧋',t('badge.pro'),t('unit.served'),j.served,50],
+      ['💌',t('badge.penpal'),t('unit.cards'),j.cards.length,2],
+      ['🐾',t('badge.friends'),t('unit.cards'),j.cards.length,6],
+      ['🏅',t('badge.champ'),t('unit.weeks'),j.wins,1],
+      ['🌈',t('badge.seasons'),t('unit.weeks'),j.wins,4],
+      ['⚡',t('badge.fast'),t('unit.rush'),profile.bestEndless,10],
+      ['🧪',t('badge.invent'),t('unit.sig'),profile.unlockedSignatures.length,3],
+      ['🏡',t('badge.chain'),t('unit.branches'),profile.branch+1,3],
+      ['🏆',t('badge.master'),t('unit.perfect'),j.excellent,100]
     ];
   }
 
@@ -174,7 +176,9 @@ window.BaristaJournal = (() => {
     const start = j.since || day;
     const index = Math.max(0, Math.floor((day-start)/7));
     const first = start + index*7;
-    const [icon,title,task,target,metric] = events[index % events.length];
+    const [icon,target,metric] = events[index % events.length];
+    const title = t('week.' + metric);
+    const task = t('week.task.' + metric);
     const rows = j.history.filter(row => row.day >= first && row.day < first+7);
     const progress = rows.reduce((sum,row) => sum+row[metric],0);
     return { icon,title,task,target,metric,first,last:first+6,index,progress,won:rows.some(row => row.bonus > 0) };
@@ -214,6 +218,6 @@ window.BaristaJournal = (() => {
     INVITE_COST, PITY_STREAK,
     clean, likes, favoriteRecipesFor, canInvite,
     recordDate, recordMilestones, updateCardStreak,
-    badges, week, measures, profit, closeDay, letters, themes
+    badges, week, measures, profit, closeDay, letters, get themes() { return themes(); }
   };
 })();

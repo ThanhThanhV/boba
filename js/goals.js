@@ -1,5 +1,6 @@
 // Pure Next-Goal Director: determines the most actionable next milestone for HUD & end-of-day UI.
 window.BaristaGoals = (() => {
+  const { t } = window.I18N;
   function pctOf(cur, target) {
     if (!target || target <= 0) return 100;
     return Math.max(0, Math.min(100, Math.round((cur / target) * 100)));
@@ -8,6 +9,10 @@ window.BaristaGoals = (() => {
   function getNextGoal(profile, data) {
     const { LIQUIDS, CUSTOMERS, EQUIPMENT, DECORS, BRANCHES, SHOP_RANKS, SIGNATURE_RECIPES, CUP_SKINS } = data;
     const book = window.BaristaJournal;
+    // Day pacing from game.js: never point at a mode that is still closed or an item not yet on sale.
+    const pace = window.BaristaPace;
+    const saleOk = (id) => !pace || pace.onSale(id);
+    const openOk = (key) => !pace || pace.isOpen(key);
 
     // 1. Next Branch
     const nextBranch = BRANCHES[profile.branch + 1];
@@ -25,11 +30,11 @@ window.BaristaGoals = (() => {
       return {
         id: 'branch',
         text: ready
-          ? `🎉 Đủ điều kiện mở ${nextBranch.short}! Bấm vào đây!`
-          : `${curRank.icon} Hạng ${curRank.id} • Lên ${nextBranch.short}: ${profile.stars}/${nextBranch.reqStars} ⭐ • ${profile.coins}/${nextBranch.price} 🪙`,
+          ? t('play.ready', { branch: nextBranch.short })
+          : t('play.branch', { icon: curRank.icon, rank: curRank.id, branch: nextBranch.short, stars: profile.stars, target: nextBranch.reqStars, coins: profile.coins, cost: nextBranch.price }),
         shortLabel: ready
-          ? `Mở chi nhánh ${nextBranch.short} ngay!`
-          : `Lên ${nextBranch.short} (${profile.stars}/${nextBranch.reqStars}⭐ · ${profile.coins}/${nextBranch.price}🪙)`,
+          ? t('goal.open', { branch: nextBranch.short })
+          : t('goal.branch', { branch: nextBranch.short, stars: profile.stars, target: nextBranch.reqStars, coins: profile.coins, cost: nextBranch.price }),
         pct,
         ready,
         action: { type: 'shop', tab: 'branches' }
@@ -41,8 +46,8 @@ window.BaristaGoals = (() => {
       const pct = pctOf(profile.stars - curRank.reqStars, nextRank.reqStars - curRank.reqStars);
       return {
         id: 'rank',
-        text: `${curRank.icon} Hạng ${curRank.id} → ${nextRank.icon} Hạng ${nextRank.id}: ${profile.stars}/${nextRank.reqStars} ⭐ (+${Math.round(nextRank.priceBonus * 100)}% giá)`,
-        shortLabel: `Lên Hạng ${nextRank.id} (${profile.stars}/${nextRank.reqStars} ⭐)`,
+        text: t('play.rank', { icon: curRank.icon, rank: curRank.id, next: nextRank.icon, id: nextRank.id, stars: profile.stars, target: nextRank.reqStars, bonus: Math.round(nextRank.priceBonus * 100) }),
+        shortLabel: t('goal.rank', { id: nextRank.id, stars: profile.stars, target: nextRank.reqStars }),
         pct,
         ready: false,
         action: { type: 'quests' }
@@ -54,13 +59,13 @@ window.BaristaGoals = (() => {
     const readySig = SIGNATURE_RECIPES.find(
       (s) => !unlockedSigs.has(s.id) && s.reqLiquids.every((l) => profile.ownedLiquids.includes(l))
     );
-    if (readySig) {
+    if (readySig && openOk('rnd')) {
       const done = unlockedSigs.size;
       const total = SIGNATURE_RECIPES.length;
       return {
         id: 'rnd',
-        text: `🧪 R&D món Signature (${done}/${total}) · Thử ghép vị mới lấy món giá cao!`,
-        shortLabel: `Nghiên cứu R&D Signature (${done}/${total})`,
+        text: t('goal.rnd', { done, total }),
+        shortLabel: t('goal.research', { done, total }),
         pct: pctOf(done, total),
         ready: profile.coins >= 80,
         action: { type: 'recipes', tab: 'rnd' }
@@ -76,11 +81,11 @@ window.BaristaGoals = (() => {
       return {
         id: 'card',
         text: invited
-          ? `💌 Đã mời ${missingCust.name} ghé ca sau (${cards.length}/${CUSTOMERS.length} bưu thiếp)`
-          : `💌 Sưu tập bưu thiếp ${missingCust.name} (${cards.length}/${CUSTOMERS.length}) · Chạm để mời!`,
+          ? t('goal.invited', { name: missingCust.name, n: cards.length, total: CUSTOMERS.length })
+          : t('goal.invite', { name: missingCust.name, n: cards.length, total: CUSTOMERS.length }),
         shortLabel: invited
-          ? `Đợi ${missingCust.name} ghé ca sau (${cards.length}/${CUSTOMERS.length} 💌)`
-          : `Sưu tập bưu thiếp ${missingCust.name} (${cards.length}/${CUSTOMERS.length} 💌)`,
+          ? t('goal.wait', { name: missingCust.name, n: cards.length, total: CUSTOMERS.length })
+          : t('goal.card', { name: missingCust.name, n: cards.length, total: CUSTOMERS.length }),
         pct: pctOf(cards.length, CUSTOMERS.length),
         ready: !invited && profile.coins >= (book?.INVITE_COST || 70),
         action: { type: 'journal', tab: 'cards' }
@@ -88,12 +93,12 @@ window.BaristaGoals = (() => {
     }
 
     // 5. Unowned Shop items (Liquids -> Equipment -> Decors -> Skins)
-    const missingLiq = Object.values(LIQUIDS).find((l) => !profile.ownedLiquids.includes(l.id));
+    const missingLiq = Object.values(LIQUIDS).find((l) => !profile.ownedLiquids.includes(l.id) && saleOk(l.id));
     if (missingLiq) {
       return {
         id: 'liquid',
-        text: `${missingLiq.icon} Mở vị ${missingLiq.name}: ${profile.coins}/${missingLiq.price} 🪙`,
-        shortLabel: `Mở khóa vị ${missingLiq.name} (${missingLiq.price} 🪙)`,
+        text: t('goal.flavor', { icon: missingLiq.icon, name: missingLiq.name, coins: profile.coins, cost: missingLiq.price }),
+        shortLabel: t('goal.unlock', { name: missingLiq.name, cost: missingLiq.price }),
         pct: pctOf(profile.coins, missingLiq.price),
         ready: profile.coins >= missingLiq.price,
         action: { type: 'shop', tab: 'ingredients' }
@@ -102,12 +107,12 @@ window.BaristaGoals = (() => {
 
     for (const eq of EQUIPMENT) {
       const lv = profile.equip?.[eq.id] || 0;
-      if (lv < eq.prices.length) {
+      if (lv < eq.prices.length && (lv > 0 || eq.id !== 'helper' || saleOk('helper'))) {
         const price = eq.prices[lv];
         return {
           id: 'equip',
-          text: `${eq.icon} Nâng ${eq.name} Lv.${lv + 1}: ${profile.coins}/${price} 🪙`,
-          shortLabel: `Nâng ${eq.name} Lv.${lv + 1} (${price} 🪙)`,
+          text: t('goal.gear', { icon: eq.icon, name: eq.name, lv: lv + 1, coins: profile.coins, cost: price }),
+          shortLabel: t('goal.upgrade', { name: eq.name, lv: lv + 1, cost: price }),
           pct: pctOf(profile.coins, price),
           ready: profile.coins >= price,
           action: { type: 'shop', tab: 'equipment' }
@@ -119,20 +124,20 @@ window.BaristaGoals = (() => {
     if (missingDecor) {
       return {
         id: 'decor',
-        text: `${missingDecor.icon} Mua trang trí ${missingDecor.name}: ${profile.coins}/${missingDecor.price} 🪙`,
-        shortLabel: `Mua trang trí ${missingDecor.name} (${missingDecor.price} 🪙)`,
+        text: t('goal.decor', { icon: missingDecor.icon, name: missingDecor.name, coins: profile.coins, cost: missingDecor.price }),
+        shortLabel: t('goal.buyDecor', { name: missingDecor.name, cost: missingDecor.price }),
         pct: pctOf(profile.coins, missingDecor.price),
         ready: profile.coins >= missingDecor.price,
         action: { type: 'shop', tab: 'decors' }
       };
     }
 
-    const missingSkin = CUP_SKINS.find((s) => !(profile.ownedSkins || []).includes(s.id));
+    const missingSkin = saleOk('skins') && CUP_SKINS.find((s) => !(profile.ownedSkins || []).includes(s.id));
     if (missingSkin) {
       return {
         id: 'skin',
-        text: `${missingSkin.icon} Sưu tập ${missingSkin.name}: ${profile.coins}/${missingSkin.price} 🪙`,
-        shortLabel: `Mua ${missingSkin.name} (${missingSkin.price} 🪙)`,
+        text: t('goal.skin', { icon: missingSkin.icon, name: missingSkin.name, coins: profile.coins, cost: missingSkin.price }),
+        shortLabel: t('goal.buySkin', { name: missingSkin.name, cost: missingSkin.price }),
         pct: pctOf(profile.coins, missingSkin.price),
         ready: profile.coins >= missingSkin.price,
         action: { type: 'shop', tab: 'decors' }
@@ -147,8 +152,8 @@ window.BaristaGoals = (() => {
       if (dailyMetaMod.hasPendingClaims(profile.dailyMeta, isoToday)) {
         return {
           id: 'daily_meta',
-          text: '🎟️ Có quà Điểm danh / Nhiệm vụ hôm nay chờ nhận! Chạm để mở',
-          shortLabel: 'Nhận quà Điểm danh & Tem hôm nay (🎟️)',
+          text: t('goal.daily'),
+          shortLabel: t('goal.claim'),
           pct: 100,
           ready: true,
           action: { type: 'quests', tab: 'daily' }
@@ -168,8 +173,8 @@ window.BaristaGoals = (() => {
             const mPrice = eq.masterPrices[lv - eq.prices.length];
             return {
               id: 'master_equip',
-              text: `🏅 Bậc Thầy ${eq.name} Lv.${lv + 1}: ${profile.coins}/${mPrice} 🪙`,
-              shortLabel: `Nâng Bậc Thầy ${eq.name} Lv.${lv + 1} (${mPrice} 🪙)`,
+              text: t('goal.master', { name: eq.name, lv: lv + 1, coins: profile.coins, cost: mPrice }),
+              shortLabel: t('goal.masterGear', { name: eq.name, lv: lv + 1, cost: mPrice }),
               pct: pctOf(profile.coins, mPrice),
               ready: profile.coins >= mPrice,
               action: { type: 'shop', tab: 'equipment' }
@@ -179,8 +184,8 @@ window.BaristaGoals = (() => {
       } else if (lvInfo.level < xpMod.MASTER_UNLOCK_LEVEL) {
         return {
           id: 'barista_lv',
-          text: `${lvInfo.icon} Barista Lv.${lvInfo.level} → Lv.${xpMod.MASTER_UNLOCK_LEVEL} để mở Nâng Cấp Bậc Thầy!`,
-          shortLabel: `Lên Barista Lv.${xpMod.MASTER_UNLOCK_LEVEL} (hiện Lv.${lvInfo.level})`,
+          text: t('goal.masterLevel', { icon: lvInfo.icon, lv: lvInfo.level, target: xpMod.MASTER_UNLOCK_LEVEL }),
+          shortLabel: t('goal.level', { target: xpMod.MASTER_UNLOCK_LEVEL, lv: lvInfo.level }),
           pct: pctOf(lvInfo.level, xpMod.MASTER_UNLOCK_LEVEL),
           ready: false,
           action: { type: 'quests', tab: 'shift' }
@@ -192,17 +197,21 @@ window.BaristaGoals = (() => {
     const phase5Now = stageFiveNow(profile, data);
     if (phase5Now) return phase5Now;
 
+    // 6.45 From Lv.45 the graduation is the closest finish line: show it before long collections.
+    const gradGoal = levelGoal(profile, 45);
+    if (gradGoal) return gradGoal;
+
     // 6.5 30 Challenge Stages
     const chMod = window.BaristaChallenges;
-    if (chMod && profile.challenges) {
+    if (chMod && profile.challenges && openOk('challenges')) {
       const totalChStars = chMod.totalStars(profile.challenges);
       const maxChStars = chMod.STAGES.length * 3;
       if (totalChStars < maxChStars) {
         const nextStage = chMod.STAGES.find((s) => (profile.challenges.stars?.[String(s.id)] || 0) < 3) || chMod.STAGES[0];
         return {
           id: 'challenges',
-          text: `🏆 Thử Thách ${nextStage.title} (${totalChStars}/${maxChStars} ⭐) · Chạm để chơi!`,
-          shortLabel: `Chinh phục ${nextStage.title} (${totalChStars}/${maxChStars} ⭐)`,
+          text: t('goal.challenge', { title: nextStage.title, n: totalChStars, total: maxChStars }),
+          shortLabel: t('goal.clear', { title: nextStage.title, n: totalChStars, total: maxChStars }),
           pct: pctOf(totalChStars, maxChStars),
           ready: true,
           action: { type: 'challenges' }
@@ -212,14 +221,14 @@ window.BaristaGoals = (() => {
 
     // 6.8 Decor Studio Collection (36 items)
     const studioMod = window.BaristaDecorStudio;
-    if (studioMod && profile.decorStudio) {
+    if (studioMod && profile.decorStudio && saleOk('studio')) {
       const ownedCount = (profile.decorStudio.owned || []).length;
       const totalStudio = studioMod.ITEMS.length;
       if (ownedCount < totalStudio) {
         return {
           id: 'studio',
-          text: `🎨 Studio Trang Trí: ${ownedCount}/${totalStudio} món (4/6 cùng bộ +8% XP)`,
-          shortLabel: `Sưu tập Studio Trang Trí (${ownedCount}/${totalStudio})`,
+          text: t('goal.studio', { n: ownedCount, total: totalStudio }),
+          shortLabel: t('goal.collect', { n: ownedCount, total: totalStudio }),
           pct: pctOf(ownedCount, totalStudio),
           ready: false,
           action: { type: 'shop', tab: 'decors' }
@@ -233,12 +242,12 @@ window.BaristaGoals = (() => {
         .filter(([,,, n, t]) => n < t)
         .sort((a, b) => (b[3] / b[4]) - (a[3] / a[4]));
       if (unfinished.length > 0) {
-        const [icon, name, unit, n, t] = unfinished[0];
+        const [icon, name, unit, n, target] = unfinished[0];
         return {
           id: 'badge',
-          text: `${icon} Huy hiệu ${name}: ${n}/${t} ${unit}`,
-          shortLabel: `Huy hiệu ${name} (${n}/${t} ${unit})`,
-          pct: pctOf(n, t),
+          text: t('goal.badge', { icon, name, n, target, unit }),
+          shortLabel: t('goal.earn', { name, n, target, unit }),
+          pct: pctOf(n, target),
           ready: false,
           action: { type: 'journal', tab: 'badges' }
         };
@@ -251,7 +260,7 @@ window.BaristaGoals = (() => {
       const next = CUSTOMERS.filter(c => hearts(c) < target)
         .sort((a,b) => hearts(b) - hearts(a))[0];
       if (next) {
-        const reward = target === 25 ? 'Mở món riêng' : 'Đạt Tri kỷ';
+        const reward = target === 25 ? t('goal.special') : t('goal.soulmate');
         const label = `${reward} · ${next.name} (${hearts(next)}/${target} ❤️)`;
         return {
           id: 'friendship', text: label, shortLabel: label,
@@ -260,33 +269,53 @@ window.BaristaGoals = (() => {
         };
       }
     }
-    if (xpMod) {
-      const info = xpMod.getLevelInfo(profile.baristaXp || 0);
-      if (info.level < xpMod.MAX_LEVEL) {
-        const next = xpMod.nextMilestone ? xpMod.nextMilestone(info.level).level : xpMod.MAX_LEVEL;
-        const reward = xpMod.nextMilestoneReward(info.level);
-        return {
-          id: 'barista_lv', text: `Barista Lv.${info.level} → ${reward}`,
-          shortLabel: reward, pct: pctOf(info.level, next), ready: false,
-          // Lv.45+: the graduation card in the journey tab shows every 5E step.
-          action: info.level >= 45 ? { type: 'journal', tab: 'journey' } : { type: 'quests', tab: 'shift' }
-        };
-      }
-    }
+    const lvGoal = levelGoal(profile, 0);
+    if (lvGoal) return lvGoal;
 
     // After Lv.50: keep guiding towards the unfinished long-term projects before declaring 100%.
     const projGoal = projectGoal(profile, false);
     if (projGoal) return projGoal;
 
+    // A soulmate story still being followed (even when pinned) is not "100% complete".
+    const taleGoal = activeTaleGoal(profile, data);
+    if (taleGoal) return taleGoal;
+
     // 8. 100% Complete
     return {
       id: 'complete',
-      text: `👑 Hạng S (${BRANCHES[profile.branch]?.short || 'Quán'}) • Kỷ lục Đua: ${profile.bestEndless} 🏆`,
-      shortLabel: `Phá kỷ lục Đua Điểm (${profile.bestEndless} ly 🏆)`,
+      text: t('play.best', { branch: BRANCHES[profile.branch]?.short || t('goal.cafe'), n: profile.bestEndless }),
+      shortLabel: t('goal.rush', { n: profile.bestEndless }),
       pct: 100,
       ready: false,
       action: { type: 'journal', tab: 'stats' }
     };
+  }
+
+  // Next Barista level reward while below Lv.50 (only from minLevel up).
+  function levelGoal(profile, minLevel) {
+    const xpMod = window.BaristaXP;
+    if (!xpMod) return null;
+    const info = xpMod.getLevelInfo(profile.baristaXp || 0);
+    if (info.level >= xpMod.MAX_LEVEL || info.level < minLevel) return null;
+    const next = xpMod.nextMilestone ? xpMod.nextMilestone(info.level).level : xpMod.MAX_LEVEL;
+    const reward = xpMod.nextMilestoneReward(info.level);
+    return {
+      id: 'barista_lv', text: `Barista Lv.${info.level} → ${reward}`,
+      shortLabel: reward, pct: pctOf(info.level, next), ready: false,
+      // Lv.45+: the graduation card in the journey tab shows every 5E step.
+      action: info.level >= 45 ? { type: 'journal', tab: 'journey' } : { type: 'quests', tab: 'shift' }
+    };
+  }
+
+  function activeTaleGoal(profile, data) {
+    const tales = window.BaristaTales;
+    const t5 = profile.tales;
+    if (!tales || !t5?.active || !Object.hasOwn(tales.catalog, t5.active)) return null;
+    const ch = t5.records?.[t5.active]?.chapter || 0;
+    const name = (data.CUSTOMERS || []).find((c) => c.id === t5.active)?.name || t5.active;
+    const label = t('goal.taleActive', { name, ch: Math.min(3, ch + 1) });
+    return { id: 'tale_active', text: label, shortLabel: label, pct: Math.round((ch / 3) * 100), ready: false,
+      action: { type: 'tale', custId: t5.active } };
   }
 
   // Stage 5B/5C/5D actions that are available immediately. Returns null when nothing is playable now.
@@ -294,18 +323,21 @@ window.BaristaGoals = (() => {
     const tales = window.BaristaTales, ws = window.BaristaWorkshop;
     const custName = (id) => (data.CUSTOMERS || []).find((c) => c.id === id)?.name || id;
     if (tales && profile.tales?.records) {
-      const t = profile.tales;
+      const state = profile.tales;
       // A private soulmate order is waiting (skip when the pin already shows it).
-      if (t.active && !t.pinned && tales.ticket(profile, t.active)) {
-        const label = `💌 Đơn riêng của ${custName(t.active)} đã sẵn sàng!`;
+      if (state.active && !state.pinned && tales.ticket(profile, state.active)) {
+        const label = t('goal.private', { name: custName(state.active) });
         return { id: 'tale_ready', text: label, shortLabel: label, pct: 100, ready: true,
-          action: { type: 'tale', custId: t.active } };
+          action: { type: 'tale', custId: state.active } };
       }
-      if (!t.active) {
+      if (!state.active) {
         const id = Object.keys(tales.catalog).find((k) => tales.available(profile, k));
         if (id) {
-          const ch = t.records[id]?.chapter || 0;
-          const label = `📖 ${ch ? 'Chương ' + (ch + 1) : 'Mở truyện'} Tri kỷ · ${custName(id)}: “${tales.catalog[id].title}”`;
+          const ch = state.records[id]?.chapter || 0;
+          const label = t('goal.story', {
+            chapter: ch ? t('goal.chapter', { n: ch + 1 }) : t('goal.read'),
+            name: custName(id), title: t('goal.story.' + id)
+          });
           return { id: 'tale_start', text: label, shortLabel: label, pct: Math.round((ch / 3) * 100), ready: true,
             action: { type: 'tale', custId: id } };
         }
@@ -314,7 +346,7 @@ window.BaristaGoals = (() => {
     if (ws && profile.workshop && typeof ws.nextOpen === 'function') {
       const next = ws.nextOpen(profile);
       if (next) {
-        const label = `${next.series.title} · Ca ${next.done + 1}/${next.total} → ${next.series.reward}`;
+        const label = t('goal.workshop', { title: t('unlock.shift.' + next.series.level), n: next.done + 1, total: next.total, reward: t('goal.reward.' + next.series.level) });
         return { id: 'workshop', text: label, shortLabel: label, pct: pctOf(next.done, next.total), ready: true,
           action: { type: 'journal', tab: 'workshop' } };
       }
@@ -333,7 +365,7 @@ window.BaristaGoals = (() => {
       if (!step) continue;
       const chk = pm.canBuildNext(profile, proj.id);
       if (chk.ok) {
-        const label = `🏗️ Xây ${proj.icon} ${proj.name} · Bước ${st.stage + 1}/3`;
+        const label = t('goal.project', { icon: proj.icon, name: t('goal.project.' + proj.id), step: st.stage + 1 });
         return { id: 'project', text: label, shortLabel: label, pct: 100, ready: true,
           action: { type: 'journal', tab: 'projects' } };
       }
@@ -341,7 +373,10 @@ window.BaristaGoals = (() => {
       const gated = !step.check(profile) || (pm.waitLeft && pm.waitLeft(profile, proj.id) > 0);
       const pct = gated ? 0 : pctOf(profile.coins || 0, step.cost);
       if (!best || pct > best.pct) {
-        const label = `🏗️ ${proj.icon} Bước ${st.stage + 1}/3: ${chk.reason}`;
+        const reason = chk.wait ? t('goal.prepare', { n: chk.wait })
+          : chk.cost ? t('friend.missing', { n: window.I18N.fmt(chk.cost - (profile.coins || 0)) })
+          : t('goal.project.' + proj.id + '.' + st.stage);
+        const label = t('goal.step', { icon: proj.icon, step: st.stage + 1, reason });
         best = { id: 'project', text: label, shortLabel: label, pct, ready: false,
           action: { type: 'journal', tab: 'projects' } };
       }

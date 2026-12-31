@@ -1,121 +1,91 @@
-/**
- * GameSDK — Unified Publishing SDK Wrapper (Poki / CrazyGames / Local Dev)
- *
- * Khi nộp lên Poki:
- *   1. Thêm <script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script> vào index.html
- *   2. Lớp này tự phát hiện window.PokiSDK và gọi chuẩn các hàm của Poki.
- *
- * Khi nộp lên CrazyGames:
- *   1. Thêm <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script> vào index.html
- *   2. Lớp này tự phát hiện window.CrazyGames và gọi chuẩn các hàm của CrazyGames.
- */
 window.GameSDK = (() => {
   let platform = 'local';
-  let lastCommercialTs = 0;
+  let game = null;
+  let requestAd = null;
+  let adBlocked = false;
+  let loaded = false;
+  let isPlaying = false;
+  let lastCommercialTs = -Infinity;
 
   async function init() {
-    if (window.PokiSDK) {
-      platform = 'poki';
-      try {
-        await window.PokiSDK.init();
-      } catch (e) {
-        console.warn('[SDK] Poki init fallback', e);
+    try {
+      // A failed CDN load must never enable simulated rewards in the release.
+      if (window.PokiSDK || window.document?.querySelector('script[src$="/poki-sdk.js"]')) {
+        platform = 'poki';
+        game = window.PokiSDK;
+        if (!game) throw Error('Poki SDK unavailable');
+        requestAd = rewarded => rewarded ? game.rewardedBreak() : game.commercialBreak();
+        await game.init();
       }
-    } else if (window.CrazyGames && window.CrazyGames.SDK) {
-      platform = 'crazygames';
-      try {
-        await window.CrazyGames.SDK.init();
-      } catch (e) {
-        console.warn('[SDK] CrazyGames init fallback', e);
+      // BEGIN alternate platform
+      else if (window.CrazyGames?.SDK) {
+        platform = 'crazygames';
+        const sdk = window.CrazyGames.SDK;
+        await sdk.init();
+        game = sdk.game;
+        requestAd = rewarded => new Promise(resolve => {
+          sdk.ad.requestAd(rewarded ? 'rewarded' : 'midgame', {
+            adFinished: () => resolve(true),
+            adError: () => resolve(false)
+          });
+        });
       }
+      // END alternate platform
+    } catch (e) {
+      adBlocked = true;
+      console.warn('[SDK] init fallback', e);
     }
     return platform;
   }
 
+  function gameLoadingFinished() {
+    if (loaded) return;
+    loaded = true;
+    if (platform === 'poki') game?.gameLoadingFinished();
+  }
+
   function gameplayStart() {
-    if (platform === 'poki' && window.PokiSDK) {
-      window.PokiSDK.gameplayStart();
-    } else if (platform === 'crazygames' && window.CrazyGames?.SDK?.game) {
-      window.CrazyGames.SDK.game.gameplayStart();
-    }
+    if (isPlaying) return;
+    isPlaying = true;
+    game?.gameplayStart();
   }
 
   function gameplayStop() {
-    if (platform === 'poki' && window.PokiSDK) {
-      window.PokiSDK.gameplayStop();
-    } else if (platform === 'crazygames' && window.CrazyGames?.SDK?.game) {
-      window.CrazyGames.SDK.game.gameplayStop();
-    }
+    if (!isPlaying) return;
+    isPlaying = false;
+    game?.gameplayStop();
   }
 
-  function happyTime() {
-    if (platform === 'crazygames' && window.CrazyGames?.SDK?.game) {
-      window.CrazyGames.SDK.game.happytime();
+  async function showAd(rewarded, onLoadingStart, onLoadingEnd) {
+    if (adBlocked) return false;
+    if (!rewarded && platform !== 'poki') {
+      const now = Date.now();
+      if (now - lastCommercialTs < 180000) return false;
+      lastCommercialTs = now;
     }
-  }
-
-  async function showCommercialBreak() {
-    const now = Date.now();
-    // Respect Poki/CrazyGames guideline: at most 1 midgame ad per 3 minutes
-    if (now - lastCommercialTs < 180000) return;
-    lastCommercialTs = now;
-
-    if (window.BaristaAudio) window.BaristaAudio.setMasterMuted(true);
+    const wasPlaying = isPlaying;
+    gameplayStop();
     try {
-      if (platform === 'poki' && window.PokiSDK) {
-        gameplayStop();
-        await window.PokiSDK.commercialBreak();
-        gameplayStart();
-      } else if (platform === 'crazygames' && window.CrazyGames?.SDK?.ad) {
-        gameplayStop();
-        await new Promise((resolve) => {
-          window.CrazyGames.SDK.ad.requestAd('midgame', {
-            adFinished: resolve,
-            adError: resolve
-          });
-        });
-        gameplayStart();
-      }
-    } finally {
-      if (window.BaristaAudio) window.BaristaAudio.setMasterMuted(false);
-    }
-  }
-
-  async function showRewardedAd(onLoadingStart, onLoadingEnd) {
-    if (window.BaristaAudio) window.BaristaAudio.setMasterMuted(true);
-    try {
-      if (platform === 'poki' && window.PokiSDK) {
-        gameplayStop();
-        const rewarded = await window.PokiSDK.rewardedBreak();
-        gameplayStart();
-        return !!rewarded;
-      }
-      if (platform === 'crazygames' && window.CrazyGames?.SDK?.ad) {
-        gameplayStop();
-        return await new Promise((resolve) => {
-          window.CrazyGames.SDK.ad.requestAd('rewarded', {
-            adFinished: () => { gameplayStart(); resolve(true); },
-            adError: () => { gameplayStart(); resolve(false); }
-          });
-        });
-      }
-      // Local dev mock so you can test the rewarded flow smoothly
-      if (onLoadingStart) onLoadingStart();
-      await new Promise((r) => setTimeout(r, 950));
-      if (onLoadingEnd) onLoadingEnd();
+      if (requestAd) return !!(await requestAd(rewarded));
+      if (!rewarded) return false;
+      onLoadingStart?.();
+      await new Promise(resolve => setTimeout(resolve, 950));
+      onLoadingEnd?.();
       return true;
     } finally {
-      if (window.BaristaAudio) window.BaristaAudio.setMasterMuted(false);
+      if (wasPlaying) gameplayStart();
     }
   }
 
   return {
     init,
+    gameLoadingFinished,
     gameplayStart,
     gameplayStop,
-    happyTime,
-    showCommercialBreak,
-    showRewardedAd,
+    happyTime() { game?.happytime?.(); },
+    showCommercialBreak: () => showAd(false),
+    showRewardedAd: (start, end) => showAd(true, start, end),
+    get adBlocked() { return adBlocked; },
     getPlatform: () => platform
   };
 })();

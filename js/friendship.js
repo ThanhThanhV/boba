@@ -1,56 +1,63 @@
 // Pure Friendship 5-tier system: Stranger -> Regular -> Friend -> Close Friend -> Soulmate.
 window.BaristaFriendship = (() => {
+  const { t } = window.I18N;
   const GIFT_COST = 80;
   const GIFT_HEARTS = 2;
 
   const TIERS = [
-    { level: 0, minHearts: 0,  name: 'Người lạ',   icon: '👋', perk: 'Gặp gỡ tại quán' },
-    { level: 1, minHearts: 3,  name: 'Khách quen', icon: '❤️', perk: '+10 🪙 tiền boa mỗi lần ghé' },
-    { level: 2, minHearts: 10, name: 'Bạn bè',     icon: '🤝', perk: 'Mở câu chuyện & Tặng quà (+2 ❤️)' },
-    { level: 3, minHearts: 25, name: 'Bạn thân',   icon: '🌟', perk: 'Mở Công thức Độc Quyền của khách!' },
-    { level: 4, minHearts: 50, name: 'Tri kỷ',     icon: '👑', perk: 'Linh vật độc quyền (+3% boa toàn quán)' }
+    { level: 0, minHearts: 0,  get name() { return t('friend.tier.0'); },   icon: '👋', get perk() { return t('friend.perk.0'); } },
+    { level: 1, minHearts: 3,  get name() { return t('friend.tier.1'); }, icon: '❤️', get perk() { return t('friend.perk.1'); } },
+    { level: 2, minHearts: 10, get name() { return t('friend.tier.2'); },     icon: '🤝', get perk() { return t('friend.perk.2'); } },
+    { level: 3, minHearts: 25, get name() { return t('friend.tier.3'); },   icon: '🌟', get perk() { return t('friend.perk.3'); } },
+    { level: 4, minHearts: 50, get name() { return t('friend.tier.4'); },     icon: '👑', get perk() { return t('friend.perk.4'); } }
   ];
 
   const STORIES = {
     cat: {
-      2: 'Mochi hay ngồi bàn góc cửa sổ nghe nhạc lofi và chấm điểm độ thơm của cà phê rang mỗi sáng.',
-      3: 'Mochi tiết lộ công thức gia truyền: Cà phê muối béo mịn — bí quyết tỉnh táo cả buổi chiều!',
-      4: 'Chiếc chuông mèo may mắn Mochi tặng đang treo ngay quầy pha, khách nào bước vào cũng mỉm cười.'
+      get 1() { return t('story.cat.1'); },
+      get 2() { return t('story.cat.2'); },
+      get 3() { return t('story.cat.3'); },
+      get 4() { return t('story.cat.4'); }
     },
     bear: {
-      2: 'Gấu Bơ có cuốn sổ nhỏ chuyên vẽ lại những lớp kem tươi tròn nhất cậu từng thấy.',
-      3: 'Gấu Bơ chia sẻ món tủ: Matcha Mây Kem Đôi — gấp đôi độ béo mịn từ sữa và trà xanh!',
-      4: 'Bức tượng gấu ôm ly matcha của Bơ trở thành biểu tượng ấm áp nhất tiệm.'
+      get 1() { return t('story.bear.1'); },
+      get 2() { return t('story.bear.2'); },
+      get 3() { return t('story.bear.3'); },
+      get 4() { return t('story.bear.4'); }
     },
     fox: {
-      2: 'Cáo Kính là lập trình viên làm việc từ xa, luôn ghé quán sau mỗi chặng đạp xe leo dốc.',
-      3: 'Cáo Kính nghiên cứu ra Soda Cam Chanh Đá Tuyết — mát lạnh bùng vị ngay ngụm đầu tiên!',
-      4: 'Cặp kính tròn trang trí do Cáo Kính tặng mang lại nét tinh tế cho cả quầy bar.'
+      get 1() { return t('story.fox.1'); },
+      get 2() { return t('story.fox.2'); },
+      get 3() { return t('story.fox.3'); },
+      get 4() { return t('story.fox.4'); }
     },
     bunny: {
-      2: 'Thỏ Bông là họa sĩ minh họa, mê phối màu hồng-tím từ những ly trà sữa phân tầng.',
-      3: 'Thỏ Bông sáng tác riêng món Dâu Taro Ngọt Ngào — hai sắc màu mộng mơ trong một ly!',
-      4: 'Khung tranh màu nước của Thỏ Bông khiến ai ghé quán cũng muốn chụp ảnh check-in.'
+      get 1() { return t('story.bunny.1'); },
+      get 2() { return t('story.bunny.2'); },
+      get 3() { return t('story.bunny.3'); },
+      get 4() { return t('story.bunny.4'); }
     },
     corgi: {
-      2: 'Corgi Phô Mai là đội trưởng đội bóng phố, luôn rủ cả nhóm ghé quán sau giờ tập.',
-      3: 'Corgi đặt riêng món Bạc Xỉu Hoàng Kim — đậm đà năng lượng cho nhà vô địch!',
-      4: 'Chiếc cúp mini vàng Corgi tặng đặt cạnh máy pha tỏa sáng rực rỡ cả quầy.'
+      get 1() { return t('story.corgi.1'); },
+      get 2() { return t('story.corgi.2'); },
+      get 3() { return t('story.corgi.3'); },
+      get 4() { return t('story.corgi.4'); }
     },
     capybara: {
-      2: 'Capybara có thể ngồi đọc hết một cuốn tiểu thuyết giữa giờ cao điểm mà vẫn bình thản lạ kỳ.',
-      3: 'Capybara bật mí Trà Xanh Yuzu Thư Giãn — hương cam mát dịu xóa tan mọi mệt mỏi.',
-      4: 'Quả quýt vàng đặt trên quầy như lời chúc bình an và thong thả cho từng ca làm.'
+      get 1() { return t('story.capybara.1'); },
+      get 2() { return t('story.capybara.2'); },
+      get 3() { return t('story.capybara.3'); },
+      get 4() { return t('story.capybara.4'); }
     }
   };
 
   const SOULMATE_MASCOTS = {
-    cat:      { id: 'cat',      icon: '🔔', name: 'Chuông Mèo May Mắn' },
-    bear:     { id: 'bear',     icon: '🧸', name: 'Tượng Gấu Matcha' },
-    fox:      { id: 'fox',      icon: '👓', name: 'Kính Tròn Cáo' },
-    bunny:    { id: 'bunny',    icon: '🖼️', name: 'Tranh Màu Nước' },
-    corgi:    { id: 'corgi',    icon: '🏆', name: 'Cúp Vàng Corgi' },
-    capybara: { id: 'capybara', icon: '🍊', name: 'Quýt Vàng Bình An' }
+    cat:      { id: 'cat',      icon: '🔔', get name() { return t('mascot.cat'); } },
+    bear:     { id: 'bear',     icon: '🧸', get name() { return t('mascot.bear'); } },
+    fox:      { id: 'fox',      icon: '👓', get name() { return t('mascot.fox'); } },
+    bunny:    { id: 'bunny',    icon: '🖼️', get name() { return t('mascot.bunny'); } },
+    corgi:    { id: 'corgi',    icon: '🏆', get name() { return t('mascot.corgi'); } },
+    capybara: { id: 'capybara', icon: '🍊', get name() { return t('mascot.capybara'); } }
   };
 
   function getTier(hearts) {
@@ -74,6 +81,19 @@ window.BaristaFriendship = (() => {
     return s[tier.level] || s[2] || '';
   }
 
+  // Tier-ups between two heart snapshots (start and end of a shift), highest new tier per guest.
+  function tierMoments(before, after, customers, limit = 2) {
+    const out = [];
+    (customers || []).forEach((c) => {
+      const from = getTier(before?.[c.id] || 0).level;
+      const to = getTier(after?.[c.id] || 0);
+      if (to.level > from && STORIES[c.id]?.[to.level]) {
+        out.push({ id: c.id, name: c.name, tier: to, line: STORIES[c.id][to.level] });
+      }
+    });
+    return out.sort((a, b) => b.tier.level - a.tier.level).slice(0, limit);
+  }
+
   function findAvailableSnack(profile) {
     const snacks = profile?.snackStock;
     if (!snacks || typeof snacks !== 'object') return null;
@@ -84,21 +104,21 @@ window.BaristaFriendship = (() => {
   }
 
   function canGift(profile, custId, customers) {
-    if (!profile || !custId) return { ok: false, reason: 'Không hợp lệ' };
+    if (!profile || !custId) return { ok: false, reason: t('friend.invalid') };
     const cust = (customers || []).find((c) => c.id === custId);
-    if (!cust) return { ok: false, reason: 'Không tìm thấy khách' };
-    if (profile.stars < (cust.reqStars || 0)) return { ok: false, reason: `Cần ${cust.reqStars} ⭐` };
+    if (!cust) return { ok: false, reason: t('friend.unknown') };
+    if (profile.stars < (cust.reqStars || 0)) return { ok: false, reason: t('friend.stars', { n: cust.reqStars }) };
     const hearts = profile.hearts?.[custId] || 0;
-    if (hearts < 10) return { ok: false, reason: 'Mở ở 10 ❤️ (Bạn bè)' };
-    if (hearts >= 99) return { ok: false, reason: 'Đã tối đa ❤️' };
+    if (hearts < 10) return { ok: false, reason: t('friend.lock') };
+    if (hearts >= 99) return { ok: false, reason: t('friend.full') };
     const sameDay = profile.giftedCustDay === profile.day;
     const giftedToday = sameDay && Array.isArray(profile.giftedCustIds) ? profile.giftedCustIds : [];
-    if (giftedToday.includes(custId)) return { ok: false, reason: 'Đã tặng hôm nay ✓' };
+    if (giftedToday.includes(custId)) return { ok: false, reason: t('friend.given') };
     const canUseCoins = (profile.coins || 0) >= GIFT_COST;
     const snackId = findAvailableSnack(profile);
     const canUseSnack = !!snackId;
     if (!canUseCoins && !canUseSnack) {
-      return { ok: false, canUseCoins: false, canUseSnack: false, snackId: null, reason: `Thiếu ${GIFT_COST - (profile.coins || 0)} 🪙` };
+      return { ok: false, canUseCoins: false, canUseSnack: false, snackId: null, reason: t('friend.missing', { n: GIFT_COST - (profile.coins || 0) }) };
     }
     return { ok: true, cost: GIFT_COST, heartsGain: GIFT_HEARTS, canUseCoins, canUseSnack, snackId };
   }
@@ -129,7 +149,7 @@ window.BaristaFriendship = (() => {
   }
 
   return {
-    GIFT_COST, GIFT_HEARTS, TIERS, STORIES, SOULMATE_MASCOTS,
+    tierMoments, GIFT_COST, GIFT_HEARTS, TIERS, STORIES, SOULMATE_MASCOTS,
     getTier, getNextTier, getStory, canGift,
     getUnlockedCharacterRecipes, getSoulmateMascots, getSoulmateCount, getSoulmateTipBonus
   };

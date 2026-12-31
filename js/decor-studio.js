@@ -1,23 +1,25 @@
 // Pure Decor Studio: 6 Theme Sets x 6 Independent Mix-and-Match Slots (36 items).
 // Soft currency (Coins) for 4 structural slots, Meta currency (Tickets) for 2 highlight slots.
 window.BaristaDecorStudio = (() => {
+  const { t } = window.I18N;
+  const localized = entry => ({ ...entry, get name() { return t('studio.' + entry.id); } });
   const SLOTS = [
-    { id: 'wall',    name: 'Tường',    icon: '🎨' },
-    { id: 'window',  name: 'Cửa sổ',   icon: '🪟' },
-    { id: 'lights',  name: 'Đèn treo', icon: '💡' },
-    { id: 'counter', name: 'Quầy gỗ',  icon: '🪵' },
-    { id: 'shelf',   name: 'Kệ đồ',    icon: '🏺' },
-    { id: 'mascot',  name: 'Linh vật', icon: '🧸' }
-  ];
+    { id: 'wall',    icon: '🎨' },
+    { id: 'window',  icon: '🪟' },
+    { id: 'lights',  icon: '💡' },
+    { id: 'counter', icon: '🪵' },
+    { id: 'shelf',   icon: '🏺' },
+    { id: 'mascot',  icon: '🧸' }
+  ].map(localized);
 
   const SETS = [
-    { id: 'sakura', name: 'Sakura Mùa Xuân', icon: '🌸', accent: '#f7a8c4', wallBg: '#fff0f5', counterBg: '#d99384', tileBg: '#fde4ee', mascotEmoji: '🌸' },
-    { id: 'ocean',  name: 'Ocean Vịnh Xanh', icon: '🌊', accent: '#7cd4f5', wallBg: '#ecf9ff', counterBg: '#6c9ec4', tileBg: '#def4ff', mascotEmoji: '🐚' },
-    { id: 'forest', name: 'Forest Rừng Mơ',  icon: '🌲', accent: '#81c784', wallBg: '#eff8ee', counterBg: '#7a9e6d', tileBg: '#e2f2df', mascotEmoji: '🍄' },
-    { id: 'galaxy', name: 'Galaxy Ngân Hà',  icon: '🌌', accent: '#b388ff', wallBg: '#f3edff', counterBg: '#6d5b9e', tileBg: '#e7dcff', mascotEmoji: '🪐' },
-    { id: 'candy',  name: 'Candy Kẹo Ngọt',  icon: '🍬', accent: '#ffb74d', wallBg: '#fff6e8', counterBg: '#e8906b', tileBg: '#ffecd1', mascotEmoji: '🍭' },
-    { id: 'luxury', name: 'Luxury Hoàng Gia',icon: '👑', accent: '#ffd54f', wallBg: '#fffbe6', counterBg: '#9e7438', tileBg: '#faf0cc', mascotEmoji: '👑' }
-  ];
+    { id: 'sakura', icon: '🌸', accent: '#f7a8c4', wallBg: '#fff0f5', counterBg: '#d99384', tileBg: '#fde4ee', mascotEmoji: '🌸' },
+    { id: 'ocean',  icon: '🌊', accent: '#7cd4f5', wallBg: '#ecf9ff', counterBg: '#6c9ec4', tileBg: '#def4ff', mascotEmoji: '🐚' },
+    { id: 'forest', icon: '🌲', accent: '#81c784', wallBg: '#eff8ee', counterBg: '#7a9e6d', tileBg: '#e2f2df', mascotEmoji: '🍄' },
+    { id: 'galaxy', icon: '🌌', accent: '#b388ff', wallBg: '#f3edff', counterBg: '#6d5b9e', tileBg: '#e7dcff', mascotEmoji: '🪐' },
+    { id: 'candy',  icon: '🍬', accent: '#ffb74d', wallBg: '#fff6e8', counterBg: '#e8906b', tileBg: '#ffecd1', mascotEmoji: '🍭' },
+    { id: 'luxury', icon: '👑', accent: '#ffd54f', wallBg: '#fffbe6', counterBg: '#9e7438', tileBg: '#faf0cc', mascotEmoji: '👑' }
+  ].map(localized);
 
   const SLOT_COSTS = {
     wall:    [450,  650,  850,  1200, 1600, 2400],
@@ -37,7 +39,7 @@ window.BaristaDecorStudio = (() => {
         id: `${set.id}_${slot.id}`,
         setId: set.id,
         slotId: slot.id,
-        name: `${slot.name} ${set.name.split(' ')[0]}`,
+        get name() { return t('studio.item', { slot: slot.name, set: set.name.split(' ')[0] }); },
         icon: set.icon,
         currency: isTicket ? 'tickets' : 'coins',
         price

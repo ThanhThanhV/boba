@@ -1,6 +1,7 @@
 // Pure Real-Day Meta System: Barista Tickets (🎟️), 7-Day Check-in (no streak penalty),
 // YYYY-MM-DD Real-Day Quests, and Coin -> Ticket exchange sink.
 window.BaristaDailyMeta = (() => {
+  const { t } = window.I18N;
   const EXCHANGE_PRICES = [600, 1200]; // Max 2 exchanges per real day
   const VALID_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -15,13 +16,13 @@ window.BaristaDailyMeta = (() => {
   ];
 
   const QUEST_POOL = [
-    { id: 'real_3star',   title: 'Pha 8 ly đạt 3⭐ hôm nay',            target: 8,  rewardTickets: 1, rewardXp: 40 },
-    { id: 'real_shifts',  title: 'Hoàn thành 2 ca bán hàng hôm nay',    target: 2,  rewardTickets: 1, rewardXp: 45 },
-    { id: 'real_clean',   title: 'Hoàn thành 1 ca không khách bỏ đi',   target: 1,  rewardTickets: 1, rewardXp: 35 },
-    { id: 'real_vip',     title: 'Phục vụ 2 khách VIP đạt 2⭐ trở lên', target: 2,  rewardTickets: 2, rewardXp: 50 },
-    { id: 'real_perfect', title: 'Rót chuẩn PERFECT 10 lần hôm nay',    target: 10, rewardTickets: 1, rewardXp: 35 },
-    { id: 'real_special', title: 'Phục vụ 3 đơn Mix / Tùy chỉnh / Sig', target: 3,  rewardTickets: 2, rewardXp: 50 }
-  ];
+    { id: 'real_3star',   target: 8,  rewardTickets: 1, rewardXp: 40 },
+    { id: 'real_shifts',  target: 2,  rewardTickets: 1, rewardXp: 45 },
+    { id: 'real_clean',   target: 1,  rewardTickets: 1, rewardXp: 35 },
+    { id: 'real_vip',     target: 2,  rewardTickets: 2, rewardXp: 50 },
+    { id: 'real_perfect', target: 10, rewardTickets: 1, rewardXp: 35 },
+    { id: 'real_special', target: 3,  rewardTickets: 2, rewardXp: 50 }
+  ].map(q => ({ ...q, get title() { return t('daily.' + q.id); } }));
 
   const clamp = (v, min, max) => {
     const n = Number(v);
@@ -39,7 +40,7 @@ window.BaristaDailyMeta = (() => {
 
   function generateQuestsForDate(isoDate) {
     let seed = hashDate(VALID_DATE.test(isoDate) ? isoDate : '2026-01-01');
-    const pool = QUEST_POOL.map((q) => ({ ...q }));
+    const pool = QUEST_POOL.slice();
     for (let i = pool.length - 1; i > 0; i--) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       const j = seed % (i + 1);
@@ -47,13 +48,40 @@ window.BaristaDailyMeta = (() => {
     }
     return pool.slice(0, 3).map((q) => ({
       id: q.id,
-      title: q.title,
+      get title() { return t('daily.' + this.id); },
       target: q.target,
       progress: 0,
       rewardTickets: q.rewardTickets,
       rewardXp: q.rewardXp,
       claimed: false
     }));
+  }
+
+  const DAILY_CHALLENGE_REWARD = { tickets: 1, xp: 40, minStars: 2 };
+  function cleanDailyChallenge(raw) {
+    const d = raw && typeof raw === 'object' ? raw : {};
+    const date = typeof d.date === 'string' && VALID_DATE.test(d.date) ? d.date : '';
+    return { date, best: date ? clamp(d.best, 0, 3) : 0, claimed: !!date && !!d.claimed };
+  }
+  // Records a daily-challenge run. Pays tickets once per date, from the first run with 2+ stars.
+  function settleDaily(meta, isoDate, stars) {
+    if (!meta || !VALID_DATE.test(isoDate)) return { tickets: 0, xp: 0, best: 0, first: false };
+    if (!meta.dailyChallenge || meta.dailyChallenge.date !== isoDate) {
+      meta.dailyChallenge = { date: isoDate, best: 0, claimed: false };
+    }
+    const dc = meta.dailyChallenge;
+    const s = clamp(stars, 0, 3);
+    dc.best = Math.max(dc.best, s);
+    if (s >= DAILY_CHALLENGE_REWARD.minStars && !dc.claimed) {
+      dc.claimed = true;
+      meta.tickets += DAILY_CHALLENGE_REWARD.tickets;
+      return { tickets: DAILY_CHALLENGE_REWARD.tickets, xp: DAILY_CHALLENGE_REWARD.xp, best: dc.best, first: true };
+    }
+    return { tickets: 0, xp: 0, best: dc.best, first: false };
+  }
+  function dailyBest(meta, isoDate) {
+    const dc = meta?.dailyChallenge;
+    return dc && dc.date === isoDate ? { best: dc.best, claimed: dc.claimed } : { best: 0, claimed: false };
   }
 
   function clean(raw) {
@@ -68,7 +96,7 @@ window.BaristaDailyMeta = (() => {
             const tpl = QUEST_POOL.find((p) => p.id === q.id);
             return {
               id: tpl.id,
-              title: tpl.title,
+              get title() { return t('daily.' + this.id); },
               target: tpl.target,
               progress: clamp(q.progress, 0, tpl.target),
               rewardTickets: tpl.rewardTickets,
@@ -86,7 +114,8 @@ window.BaristaDailyMeta = (() => {
       questDate,
       quests,
       exchangeDate: typeof r.exchangeDate === 'string' && VALID_DATE.test(r.exchangeDate) ? r.exchangeDate : '',
-      exchangeCount: clamp(r.exchangeCount, 0, EXCHANGE_PRICES.length)
+      exchangeCount: clamp(r.exchangeCount, 0, EXCHANGE_PRICES.length),
+      dailyChallenge: cleanDailyChallenge(r.dailyChallenge)
     };
   }
 
@@ -163,8 +192,8 @@ window.BaristaDailyMeta = (() => {
   }
 
   return {
-    EXCHANGE_PRICES, CHECKIN_REWARDS, QUEST_POOL,
-    clean, syncDate, canCheckin, claimCheckin,
+    EXCHANGE_PRICES, CHECKIN_REWARDS, QUEST_POOL, DAILY_CHALLENGE_REWARD,
+    clean, syncDate, canCheckin, claimCheckin, settleDaily, dailyBest,
     addProgress, claimQuest, getExchangeOffer, hasPendingClaims
   };
 })();

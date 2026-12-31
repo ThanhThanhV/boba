@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 
-const env = { window: {} };
+const env = require('./vi-context.cjs')();
 for (const file of ['daily-meta', 'decor-studio']) {
   vm.runInNewContext(fs.readFileSync('js/' + file + '.js', 'utf8'), env);
 }
@@ -75,4 +75,28 @@ test('Decor Studio has 36 items, sanitizes unowned slots & activates Set Bonus a
   assert.equal(s.equipped.mascot, 'ocean_mascot');
   const bonus = DS.getActiveSetBonus(s);
   assert.ok(bonus && bonus.set.id === 'sakura' && bonus.count === 4 && bonus.xpBonus === 0.08);
+});
+
+const plain = (o) => JSON.parse(JSON.stringify(o));
+test('Daily special pays once per date from 2 stars and keeps the best result', () => {
+  const m = DM.clean();
+  assert.deepEqual(plain(m.dailyChallenge), { date: '', best: 0, claimed: false });
+  const t0 = m.tickets;
+  assert.equal(DM.settleDaily(m, '2027-01-05', 1).tickets, 0);
+  const win = DM.settleDaily(m, '2027-01-05', 2);
+  assert.equal(win.first, true);
+  assert.equal(win.tickets, DM.DAILY_CHALLENGE_REWARD.tickets);
+  assert.equal(win.xp, DM.DAILY_CHALLENGE_REWARD.xp);
+  assert.equal(m.tickets, t0 + 1);
+  const replay = DM.settleDaily(m, '2027-01-05', 3);
+  assert.equal(replay.tickets + replay.xp, 0);
+  assert.equal(replay.best, 3);
+  assert.equal(m.tickets, t0 + 1);
+  assert.deepEqual(plain(DM.dailyBest(m, '2027-01-05')), { best: 3, claimed: true });
+  assert.deepEqual(plain(DM.dailyBest(m, '2027-01-06')), { best: 0, claimed: false });
+  assert.equal(DM.settleDaily(m, '2027-01-06', 2).first, true, 'a new date pays again');
+  const restored = DM.clean(JSON.parse(JSON.stringify(m)));
+  assert.deepEqual(plain(restored.dailyChallenge), { date: '2027-01-06', best: 2, claimed: true });
+  assert.deepEqual(plain(DM.clean({ tickets: 3 }).dailyChallenge), { date: '', best: 0, claimed: false }, 'old saves load');
+  assert.equal(DM.settleDaily(m, 'bad-date', 3).tickets, 0);
 });

@@ -4,18 +4,20 @@
 
 ## 1. Mở dần tính năng
 
+> **Cập nhật GĐ7 (pk-pace):** hồ sơ mới dùng lịch "mỗi ngày một thứ mới" ở [giai-doan-7-poki.md](giai-doan-7-poki.md) §3. Bảng dưới là lịch GĐ6, nay chỉ còn dùng cho save đã qua Ngày 1 trước khi cập nhật (`tutorials.pace = 'legacy'`).
+
 | Ngày | Mở thêm |
 |---|---|
-| 1 | Chỉ Mở quán, Cách chơi, Cài đặt. Màn đầu có dòng "🔒 Sắp mở" liệt kê các chế độ và ngày mở |
-| 2 | 🏪 Cửa hàng, 🧋 Luyện pha, 📔 Sổ quán |
+| 1 | Chỉ Mở quán, Cách chơi, Cài đặt. Màn đầu có dòng "🔜 Ngày mai: …" liệt kê thứ sẽ mở |
+| 2 | 🏪 Cửa hàng, 🧪 R&D, 🧋 Luyện pha, 📔 Sổ quán |
 | 3 | ⚡ Đua Điểm |
 | 4 | 🏆 Thử Thách 30 Màn |
 
-- Báo cáo cuối ngày có khung "✨ Mở khóa mới". Nút vừa mở phát sáng cho tới lần bấm đầu tiên (cờ `tutorials.u_*`, lưu trong save).
+- Báo cáo cuối ngày có khung "🔜 Ngày mai". Nút vừa mở phát sáng cho tới lần bấm đầu tiên (cờ `tutorials.u_*`, lưu trong save).
 - Save đã qua mốc ngày, hoặc đã từng chơi Đua/Thử Thách, thấy đủ như trước.
 - Nút ⚡ của HUD vẫn hiện trong Luyện pha, Đua và Thử Thách vì nó là nút thoát.
 
-## 2. Nhịp khách đặc biệt
+## 2. Nhịp khách đặc biệt (lịch legacy)
 
 | Ngày | Thứ mới |
 |---|---|
@@ -33,13 +35,15 @@ VIP mua bằng gói quảng bá vẫn đến từ ngày 2. Doanh thu/phút trong
 - Lần đầu gặp món 💌 có dòng giải thích (trừ ly đầu tiên của sự nghiệp).
 - Nút "Bật bàn tay chỉ dẫn" trong Cách chơi giữ bàn tay đến hết ca và cho tắt lại.
 - Thứ tự bước: rót từng tầng → rót bù cho ly đạt 95% → đá → lắc → topping → giao ly. Trước đây một tầng đạt dung sai ±11% đã được tính là xong nên hướng dẫn nhảy sang GIAO LY khi nút còn khóa. Nhãn "THẢ TAY NGAY" ở tầng trên cùng chờ tới khi ly đủ 95%.
-- Thiếu nguyên liệu: bong bóng nêu tên thứ còn thiếu, bàn tay chỉ vào nút "😔 Hết hàng", nút "Pha lại" tạm ẩn. Với Khách Ẩn Ý thì không nêu tên nguyên liệu, nút gợi ý (-5 🪙) bị khóa.
+- Nếu lượng nước trong ly và trong kho không đủ để pha tới 95%, bong bóng nêu tên nguyên liệu thiếu, bàn tay chỉ vào nút "😔 Hết hàng" và nút "Pha lại" tạm ẩn.
+- Nếu chỉ thiếu topping, bong bóng báo "Hết Kem tươi — vẫn giao được (mất điểm topping) hoặc bấm 😔 Hết hàng" với tên topping tương ứng. Nút "Pha lại" vẫn hiện. Bàn tay bỏ qua topping đã hết và tiếp tục hướng dẫn pha, giao ly.
+- Trong cả hai trường hợp, Khách Ẩn Ý vẫn giấu tên nguyên liệu và khóa nút gợi ý (-5 🪙).
 - Từ ngày 6, bong bóng các bước cơ bản tự ẩn. Cảnh báo, gợi ý Ẩn Ý, dòng "Mới!" và nhắc rót bù vẫn hiện.
 
 ## 4. Kinh tế đầu game
 
 - Ngày 1–2 miễn tiền thuê ("🎉 Miễn phí khai trương"). Topping được tặng ngày 1 không bị hủy cuối ngày.
-- Màn nhập kho có nút "⚡ Nhập theo gợi ý" dùng thuật toán dự báo có sẵn. Từ ngày 3 nút giữ lại trong ví một khoản bằng tiền thuê của ngày đó, nhưng luôn đủ để nhập một bình cà phê. Gói quảng bá ẩn khi ví chưa đủ gói rẻ nhất (45 🪙).
+- Màn nhập kho có nút "⚡ Nhập theo gợi ý" dùng thuật toán dự báo có sẵn. Từ ngày 3 nút giữ lại trong ví một khoản bằng tiền thuê của ngày đó, nhưng luôn đủ để nhập một bình cà phê. Gói quảng bá ẩn khi ví chưa đủ gói rẻ nhất (45 🪙). Với hồ sơ mới, quảng bá mở từ Ngày 8 và bánh ngọt từ Ngày 7 (GĐ7).
 - Khay topping chỉ báo "HẾT" đỏ khi đơn hiện tại cần món đó, còn lại hiện "0" xám.
 
 ## 5. Sửa giao diện theo báo cáo Gemini

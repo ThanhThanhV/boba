@@ -8,6 +8,7 @@
  * - Debounced cloud writes to avoid API rate limits
  */
 window.SaveManager = (() => {
+  const { t } = window.I18N;
   const SCHEMA_VERSION = 9;
   const STORAGE_KEY = 'boba_paws_barista_save_v3';
   const LEGACY_KEYS = ['boba_paws_barista_save_v1'];
@@ -51,7 +52,7 @@ window.SaveManager = (() => {
       giftedCustIds: [],
       machineDurability: 100,
       tutorials: { restock: false, outOfStock: false, rushDay: false, layer: false, shake: false, topping: false, custom: false, favorite: false,
-        u_shop: false, u_practice: false, u_journal: false, u_endless: false, u_challenges: false },
+        u_shop: false, u_rnd: false, u_practice: false, u_journal: false, u_endless: false, u_challenges: false, pace: 'v2' },
       equip: { nozzle: 0, espresso_lvl: 0, speaker: 0, fridge: 0, helper: 0 },
       decors: [],
       ownedSkins: ['classic'],
@@ -217,8 +218,11 @@ window.SaveManager = (() => {
         custom: typeof rawTutorials.custom === 'boolean' ? rawTutorials.custom : clampInt(raw.day, 1, 9999, 1) > 2,
         favorite: typeof rawTutorials.favorite === 'boolean' ? rawTutorials.favorite : clampInt(raw.day, 1, 9999, 1) > 2,
         // "Just unlocked" glow on newly opened modes; older saves past the opening day count as seen.
-        ...Object.fromEntries(Object.entries({ shop: 2, practice: 2, journal: 2, endless: 3, challenges: 4 }).map(([k, d]) =>
-          ['u_' + k, typeof rawTutorials['u_' + k] === 'boolean' ? rawTutorials['u_' + k] : clampInt(raw.day, 1, 9999, 1) > d]))
+        ...Object.fromEntries(Object.entries({ shop: 2, rnd: 2, practice: 2, journal: 2, endless: 3, challenges: 4 }).map(([k, d]) =>
+          ['u_' + k, typeof rawTutorials['u_' + k] === 'boolean' ? rawTutorials['u_' + k] : clampInt(raw.day, 1, 9999, 1) > d])),
+        // Day-by-day unlock schedule: saves already past Day 1 when it shipped keep the older, faster one.
+        pace: rawTutorials.pace === 'v2' || rawTutorials.pace === 'legacy'
+          ? rawTutorials.pace : (clampInt(raw.day, 1, 9999, 1) > 1 ? 'legacy' : 'v2')
       },
       equip: {
         nozzle: clampInt(rawEq.nozzle, 0, 5, 0),
@@ -252,6 +256,8 @@ window.SaveManager = (() => {
       challenges: window.BaristaChallenges ? window.BaristaChallenges.clean(raw.challenges) : def.challenges,
       bestEndless: clampInt(raw.bestEndless, 0, 99999, 0),
       settings: {
+        // Omitted on legacy saves so the browser language still determines the default.
+        ...(['vi', 'en'].includes(rawSettings.lang) ? { lang: rawSettings.lang } : {}),
         sound: typeof rawSettings.sound === 'boolean' ? rawSettings.sound : true,
         music: typeof rawSettings.music === 'boolean' ? rawSettings.music : true,
         reducedMotion: typeof rawSettings.reducedMotion === 'boolean' ? rawSettings.reducedMotion : 'auto'
@@ -270,30 +276,30 @@ window.SaveManager = (() => {
   }
 
   function unpackEnvelope(rawStr, requireChecksum = false) {
-    if (!rawStr || typeof rawStr !== 'string') return { ok: false, error: 'Dữ liệu trống.' };
+    if (!rawStr || typeof rawStr !== 'string') return { ok: false, error: t('save.fail.empty') };
     let parsed;
     try {
       parsed = JSON.parse(rawStr);
     } catch (_) {
-      return { ok: false, error: 'Định dạng JSON không hợp lệ.' };
+      return { ok: false, error: t('save.fail.json') };
     }
 
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
         parsed.v > SCHEMA_VERSION || parsed.schemaVersion > SCHEMA_VERSION) {
-      return { ok: false, error: 'Bản lưu không hợp lệ hoặc cần phiên bản game mới hơn.' };
+      return { ok: false, error: t('save.fail.invalid') };
     }
     // Envelope format { v, h, d }
     if (parsed && typeof parsed === 'object' && parsed.d && typeof parsed.h === 'string') {
       const checkHash = fnv1aHex(JSON.stringify(parsed.d));
       if (checkHash !== parsed.h || typeof parsed.d !== 'object' || Array.isArray(parsed.d) || parsed.d.schemaVersion > SCHEMA_VERSION) {
-        return { ok: false, error: 'Mã lưu bị thay đổi hoặc lỗi checksum!' };
+        return { ok: false, error: t('save.fail.checksum') };
       }
       return { ok: true, state: migrateAndSanitize(parsed.d) };
     }
 
     // Plain legacy JSON object (allowed for local migration, rejected if strict export import)
     if (requireChecksum || 'd' in parsed || 'h' in parsed || !('day' in parsed || 'coins' in parsed || 'upgrades' in parsed)) {
-      return { ok: false, error: 'Mã lưu thiếu chữ ký xác thực.' };
+      return { ok: false, error: t('save.fail.signature') };
     }
     return { ok: true, state: migrateAndSanitize(parsed) };
   }
@@ -456,33 +462,47 @@ window.SaveManager = (() => {
     return EXPORT_PREFIX + toBase64(packed);
   }
 
-  function importCode(code, validate) {
+  // Decodes and validates a BP3 code without writing anything.
+  function decodeCode(code, validate) {
     if (!code || typeof code !== 'string') {
-      return { ok: false, error: 'Vui lòng dán mã sao lưu vào ô trống.' };
+      return { ok: false, error: t('save.fail.paste') };
     }
     const trimmed = code.trim();
     if (!trimmed.startsWith(EXPORT_PREFIX)) {
-      return { ok: false, error: 'Mã sao lưu không đúng định dạng (phải bắt đầu bằng BP3.).' };
+      return { ok: false, error: t('save.fail.prefix') };
     }
     let decoded;
     try {
       decoded = fromBase64(trimmed.slice(EXPORT_PREFIX.length));
     } catch (_) {
-      return { ok: false, error: 'Mã sao lưu bị thiếu ký tự hoặc hỏng Base64.' };
+      return { ok: false, error: t('save.fail.base64') };
     }
     const res = unpackEnvelope(decoded, true);
     if (!res.ok) return res;
-
     if (validate && !validate(res.state)) {
-      return { ok: false, error: 'Dữ liệu ca không hợp lệ. Đã giữ nguyên bản lưu hiện tại.' };
+      return { ok: false, error: t('save.fail.shift') };
     }
+    return res;
+  }
+
+  // What a code would restore (day, coins, stars, XP), for a confirm step before replacing the save.
+  function previewCode(code, validate) {
+    const res = decodeCode(code, validate);
+    if (!res.ok) return res;
+    const s = res.state;
+    return { ok: true, summary: { day: s.day, coins: s.coins, stars: s.stars, baristaXp: s.baristaXp || 0 } };
+  }
+
+  function importCode(code, validate) {
+    const res = decodeCode(code, validate);
+    if (!res.ok) return res;
     try {
       const previous = localStorage.getItem(STORAGE_KEY);
       if (previous) localStorage.setItem(STORAGE_KEY + '_before_import', previous);
       localBlocked = false;
     } catch (_) {
       if (storageMode !== 'memory' && !localError) {
-        return { ok: false, error: 'Không đủ chỗ sao lưu trước khi nhập. Đã giữ nguyên dữ liệu.' };
+        return { ok: false, error: t('save.fail.space') };
       }
     }
     save(res.state, true);
@@ -513,6 +533,7 @@ window.SaveManager = (() => {
     flushCloud,
     exportCode,
     importCode,
+    previewCode,
     reset,
     getStatus,
     createDefaultState,

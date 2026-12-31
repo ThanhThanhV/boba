@@ -5,11 +5,12 @@ let seed = 42;
 const env = {
   console, TextEncoder, TextDecoder, atob, btoa, Math: Object.create(Math),
   setTimeout, clearTimeout, performance, assert: require('node:assert/strict'),
-  document: {querySelector: () => null,  getElementById: () => ({ getContext: () => ({}) }) }
+  URLSearchParams, location: { search: '?lang=vi' },
+  document: require('./game-document.cjs')()
 };
 env.window = env;
 env.Math.random = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-for (const file of ['recipes','liquid-physics','journal','friendship','barista-xp','daily-meta','decor-studio','challenges','goals','journey','workshop','tales','save-manager','game']) {
+for (const file of ['i18n','recipes','liquid-physics','journal','friendship','barista-xp','daily-meta','decor-studio','challenges','goals','journey','workshop','tales','save-manager','game']) {
   let src = fs.readFileSync('js/'+file+'.js','utf8');
   if (file === 'game') {
     const marker = "document.addEventListener('contextmenu'";

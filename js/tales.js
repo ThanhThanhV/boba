@@ -1,69 +1,30 @@
 // A story progresses only through new, settled career days and its own private orders.
 window.BaristaTales = (() => {
+  // Story copy follows the live language; saves keep only ids, chapter numbers and choices.
+  const tr=key=>window.I18N.t(key);
+  const story=(id,symbol,colors,tasks)=>({
+    get title(){return tr('goal.story.'+id);},symbol,colors,
+    get styles(){return [0,1].map(i=>tr('tale.'+id+'.style.'+i));},
+    tasks,
+    get chapters(){return [0,1,2].map(n=>[tr('tale.'+id+'.ch'+n+'.title'),tr('tale.'+id+'.ch'+n+'.text')]);},
+    get letter(){return tr('tale.'+id+'.letter');}
+  });
   const catalog = {
-    cat: {
-      title:'Quán nhỏ bên ô cửa',symbol:'🔔',colors:['#84483c','#315784'],styles:['Gỗ quế','Đêm xanh'],
-      tasks:['excellent','good','served'],
-      chapters:[
-        ['Một góc vừa đủ','Nếu được mở quán, tớ chỉ cần một ô cửa và chiếc chuông này. Cậu chọn màu bảng hiệu đi, còn tớ sẽ đếm những ly ba sao đầu tiên.'],
-        ['Bí mật của bà','Bà bảo cà phê muối ngon nhất khi lớp kem chưa tan. Cậu pha thử để tớ mang hương vị ấy về góc quán mới nhé.'],
-        ['Vị khách đầu tiên','Cửa vừa mở, chuông đã reo. Mình viết tên ai vào dòng đầu tiên trong sổ khách đây?']
-      ],
-      letter:'Bà nhận ra tiếng chuông ngay khi nghe đoạn ghi âm. Tớ treo tấm ảnh này bên ô cửa rồi!'
-    },
-    fox: {
-      title:'Đường đua hoàng hôn',symbol:'🚲',colors:['#b44d38','#655398'],styles:['Cam lửa','Tím chiều'],
-      tasks:['served','good','excellent'],
-      chapters:[
-        ['Cột mốc cuối dốc','Cậu chọn màu cho dải cờ cuối đường nhé. Tớ sẽ rủ những người đạp xe ghé quán nghỉ chân.'],
-        ['Nắng trong chai','Lúc vượt dốc, tớ chỉ nghĩ tới tiếng soda sủi. Cậu lắc giúp tớ một ly có màu mặt trời lặn được không?'],
-        ['Đạp xe song đôi','Tớ cất đồng hồ bấm giờ rồi. Mình rủ một người đi thật chậm để ngắm hết màu trời nhé.']
-      ],
-      letter:'Tới đích muộn mười phút mà vừa kịp nhìn thấy ngôi sao đầu tiên. Lần sau mình lại đi đường vòng nhé!'
-    },
-    bunny: {
-      title:'Sinh nhật màu nước',symbol:'🎨',colors:['#b34973','#674a8e'],styles:['Hồng dâu','Tím khoai'],
-      tasks:['good','excellent','served'],
-      chapters:[
-        ['Bức thiệp chưa tô','Tớ vẽ xong chiếc bánh rồi, chỉ thiếu màu nến. Cậu chọn một màu để tớ vẽ thiệp mời cho mọi người nhé.'],
-        ['Hai tầng màu ngọt','Có cách nào pha màu của thiệp thành một ly thật không? Tớ muốn thấy dâu và khoai môn nằm cạnh nhau.'],
-        ['Điều ước bí mật','Em gái tớ vừa nhắm mắt. Mời thêm một bạn tới thổi nến cùng em, nhớ bước thật khẽ đấy!']
-      ],
-      letter:'Điều ước của em là cả nhóm lại ngồi với nhau vào sinh nhật tới. Tớ đã vẽ sẵn tấm thiệp năm sau rồi.'
-    },
-    capybara: {
-      title:'Hiên đọc sách',symbol:'📚',colors:['#277170','#935934'],styles:['Rêu non','Nâu sách cũ'],
-      tasks:['excellent','served','good'],
-      chapters:[
-        ['Dấu trang bỏ quên','Tớ nhặt được một chiếc lá giữa trang sách. Chọn giúp tớ màu bìa cho cuốn sổ ghi những câu hay ở quán nhé.'],
-        ['Hương quýt đầu trang','Tớ luôn đọc chương cuối thật chậm. Cậu pha cho tớ ly trà yuzu đủ mát để ngồi thêm một lát nhé.'],
-        ['Đọc chung một cuốn','Chiếc ghế bên cạnh còn trống. Mình rủ một bạn nghe đoạn cuối rồi tặng bạn ấy một ly nhé.']
-      ],
-      letter:'Tớ kẹp ảnh chúng mình ở trang cuối. Mỗi lần mở sách ra là lại nghe tiếng đá khẽ chạm thành ly.'
-    },
-    bear: {
-      title:'Tiệc trà trên đồi', symbol:'🍵', colors:['#387c62','#b76e46'], styles:['Đồi trà','Mây mật ong'],
-      tasks:['good','served','excellent'],
-      chapters:[
-        ['Phác thảo trên khăn giấy','Tớ vẽ hai kiểu bàn trà. Cậu thích đồi xanh hay những đám mây màu mật ong? Pha giúp tớ tám ly để thử thực đơn nhé.'],
-        ['Đám mây trong ly','Tớ giữ một trang trắng trong sổ để vẽ lớp kem cậu pha. Nhớ chừa chỗ cho những hạt trân châu nữa nhé!'],
-        ['Chiếc ghế thứ ba','Trên đồi vẫn còn một chỗ cạnh chúng mình. Cậu mời thêm một người bạn và pha món họ thích nhé.']
-      ],
-      letter:'Tớ đã vẽ đủ ba chiếc ghế. Trên mép khăn có một vệt matcha nhỏ, tớ muốn giữ nó mãi.'
-    },
-    corgi: {
-      title:'Ngày hội sân bóng', symbol:'⚽', colors:['#bf592e','#3562a3'], styles:['Đội Cam','Đội Biển'],
-      tasks:['served','excellent','good'],
-      chapters:[
-        ['Màu áo mới','Đội bóng nhờ tớ chọn cờ. Chọn giúp tớ nhé, rồi mình tập phục vụ cả đội sau giờ tan sân.'],
-        ['Giờ nghỉ giữa hiệp','Hiệp đầu không ai ghi bàn. Cho tớ một ly Bạc Xỉu Hoàng Kim để lấy lại tinh thần nào!'],
-        ['Hàng ghế cổ động','Tiếng reo cuối cùng đến từ một người bạn ở góc sân. Mời bạn ấy tới quán nâng ly cùng tớ nhé.']
-      ],
-      letter:'Hôm ấy mình hòa, nhưng cả hai đội đều ngồi chung một bàn. Đó là tấm hình tớ thích nhất mùa này.'
-    }
+    cat: story('cat','🔔',['#84483c','#315784'],['excellent','good','served']),
+    fox: story('fox','🚲',['#b44d38','#655398'],['served','good','excellent']),
+    bunny: story('bunny','🎨',['#b34973','#674a8e'],['good','excellent','served']),
+    capybara: story('capybara','📚',['#277170','#935934'],['excellent','served','good']),
+    bear: story('bear','🍵',['#387c62','#b76e46'],['good','served','excellent']),
+    corgi: story('corgi','⚽',['#bf592e','#3562a3'],['served','excellent','good'])
   };
   const levels=[1,25,32];
-  const tasks={good:['Ly từ 2 sao',8],served:['Ly đã phục vụ',16],excellent:['Ly 3 sao',8]};
+  // [name, target]; the name is a live getter so destructuring follows the language.
+  const task=(key,target)=>{
+    const row=[undefined,target];
+    Object.defineProperty(row,0,{get:()=>tr('tale.task.'+key),enumerable:true});
+    return row;
+  };
+  const tasks={good:task('good',8),served:task('served',16),excellent:task('excellent',8)};
   const valid=id=>typeof id==='string' && Object.hasOwn(catalog,id);
   const count=(n,max)=>Number.isSafeInteger(n)?Math.min(max,Math.max(0,n)):0;
   const eligible=(p,id)=>valid(id) && (p.hearts?.[id]||0)>=50;

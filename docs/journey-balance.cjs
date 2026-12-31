@@ -7,12 +7,13 @@ let seed;
 const noop = () => {};
 const env = {
   console, performance, assert, Math:Object.create(Math), resetSeed:n=>{seed=n;},
-  document:{querySelector:()=>null,getElementById:()=>({getContext:noop,style:{},dataset:{},classList:{remove:noop}})},
+  URLSearchParams, location: { search: '?lang=vi' },
+  document: require('./game-document.cjs')(),
   BaristaAudio:new Proxy({},{get:()=>noop}),GameSDK:{gameplayStop:noop}
 };
 env.window = env;
 env.Math.random = () => (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
-for (const file of ['recipes','liquid-physics','journal','friendship','barista-xp','daily-meta',
+for (const file of ['i18n','recipes','liquid-physics','journal','friendship','barista-xp','daily-meta',
                     'decor-studio','challenges','goals','journey','workshop','tales','save-manager','game']) {
   let src = fs.readFileSync('js/'+file+'.js','utf8');
   if (file==='game') {
@@ -21,7 +22,7 @@ for (const file of ['recipes','liquid-physics','journal','friendship','barista-x
       assert.ok(start>=0 && end>start,from);
       src=src.slice(0,start)+'  }\n'+src.slice(end);
     }
-    stripUI('    // STEP 1: Lift','  function openDayReviewsModal');
+    stripUI('    // STEP 1: Lift','  function goalLabel');
     stripUI("document.getElementById('btnDayJournal').textContent",'  const DESIGN_W');
     const scoring='const stars = totalScore >= 85 ? 3 : totalScore >= 60 ? 2 : 1;';
     const boot="document.addEventListener('contextmenu'";

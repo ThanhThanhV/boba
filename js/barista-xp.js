@@ -1,16 +1,17 @@
 // Pure Barista Level 1-50 XP progression, titles, pour FX unlocks, and Master Upgrade gate.
 window.BaristaXP = (() => {
+  const { t } = window.I18N;
   const MAX_LEVEL = 50;
   const MASTER_UNLOCK_LEVEL = 12;
 
   const TITLES = [
-    { minLv: 1,  title: 'Tập Sự Pha Chế',       icon: '🌱' },
-    { minLv: 6,  title: 'Barista Quầy Sáng',    icon: '☕' },
-    { minLv: 12, title: 'Chuyên Gia Phân Tầng', icon: '✨' },
-    { minLv: 20, title: 'Nghệ Nhân Trà Sữa',    icon: '🧋' },
-    { minLv: 32, title: 'Bậc Thầy Pha Chế',     icon: '🏅' },
-    { minLv: 45, title: 'Huyền Thoại Boba',     icon: '👑' }
-  ];
+    { minLv: 1, icon: '🌱' },
+    { minLv: 6, icon: '☕' },
+    { minLv: 12, icon: '✨' },
+    { minLv: 20, icon: '🧋' },
+    { minLv: 32, icon: '🏅' },
+    { minLv: 45, icon: '👑' }
+  ].map(rank => ({ ...rank, get title() { return t('unlock.rank.' + rank.minLv); } }));
 
   function xpForLevel(lv) {
     if (lv >= MAX_LEVEL) return 0;
@@ -57,22 +58,8 @@ window.BaristaXP = (() => {
   }
 
   // Single source of truth for level milestones (Next Goal label and progress bar both use it).
-  const MILESTONES = [
-    { level: 6, text: 'Lv.6: Mở hiệu ứng tia rót Ánh Vàng ✨' },
-    { level: MASTER_UNLOCK_LEVEL, text: `Lv.${MASTER_UNLOCK_LEVEL}: Mở Nâng Cấp Bậc Thầy (Lv.4–5 thiết bị)!` },
-    { level: 15, text: 'Lv.15: Mở hiệu ứng tia rót Sao Đêm 🌟' },
-    { level: 20, text: 'Lv.20: Danh hiệu Nghệ Nhân Trà Sữa 🧋' },
-    { level: 25, text: 'Lv.25 · Tiệc trà Sân Vườn trong Sổ quán 🌿' },
-    { level: 30, text: 'Lv.30 · Tia rót Cầu Vồng và Đêm ba tầng 🌙' },
-    { level: 32, text: 'Lv.32: Danh hiệu Bậc Thầy Pha Chế 🏅' },
-    { level: 35, text: 'Lv.35 · Ca chủ đề Bàn thử vị 🧪' },
-    { level: 40, text: 'Lv.40 · Ca chủ đề Lễ hội bạn bè 🎉' },
-    { level: 45, text: 'Lv.45: Huyền Thoại Boba 👑 · Tuần lễ Barista' },
-    { level: 46, text: 'Lv.46 · Sổ Tổng Kết Hành Trình 📖' },
-    { level: 47, text: 'Lv.47 · Chọn Món Đại Diện Quán 🧋' },
-    { level: 48, text: 'Lv.48 · Chọn Khách Đồng Hành Danh Dự 🐾' },
-    { level: 50, text: 'Lv.50 · Lễ Tốt Nghiệp & Cúp Huyền Thoại 🏆' }
-  ];
+  const MILESTONES = [6, MASTER_UNLOCK_LEVEL, 15, 20, 25, 30, 32, 35, 40, 45, 46, 47, 48, 50]
+    .map(level => ({ level, get text() { return t('rank.milestone.' + level); } }));
 
   function nextMilestone(level) {
     return MILESTONES.find((m) => m.level > level) || null;
@@ -80,7 +67,7 @@ window.BaristaXP = (() => {
 
   function nextMilestoneReward(level) {
     const m = nextMilestone(level);
-    return m ? m.text : '👑 Đã chạm đỉnh Barista Lv.50!';
+    return m ? m.text : t('rank.milestone.max');
   }
 
   return {

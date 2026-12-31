@@ -2,6 +2,11 @@
 // browser profile and a temporary game copy are used. No player data is opened.
 // VIEWPORT=390,844 (default) | 320,568 | 360,800 | 412,915 phones, 1366,768 desktop. PROBE_RETENTION=1 for the
 // retention-boundary pass. The run fails if the emulated viewport does not match VIEWPORT exactly.
+// The standalone Chrome pass is run separately from node --test docs/*-test.cjs.
+if (process.env.NODE_TEST_CONTEXT) {
+  require('node:test').skip('Chrome integration (run node docs/browser-test.cjs separately)', () => {});
+  return;
+}
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -16,8 +21,10 @@ fs.writeFileSync(game, source.replaceAll('requestAnimationFrame(tick);', '').rep
   .replace(/\}\)\(\);\s*$/, browserTests.toString() + '\n})();'));
 const page = path.join(dir, 'index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', `<body>
-  <pre id="result">WAIT</pre><script>
+  <pre hidden id="result">WAIT</pre><script>
   window.probeRetention = ${process.env.PROBE_RETENTION === '1'};
+  window.toastOnly = ${process.env.RT_TOAST_ONLY === '1'};
+  window.oosOnly = ${process.env.RT_OOS_ONLY === '1'};
   window.expectedViewport = ${JSON.stringify(process.env.VIEWPORT || '390,844')};
   window.onerror = (m,f,l) => document.getElementById('result').textContent='ERROR '+m+' '+l;
   </script>`));
@@ -62,8 +69,10 @@ async function runInChrome() {
       { name: 'hover', value: phone ? 'none' : 'hover' }, { name: 'pointer', value: phone ? 'coarse' : 'fine' }] });
     // Same fast-forwarded clock as the old --virtual-time-budget=95000 run.
     await send('Emulation.setVirtualTimePolicy', { policy: 'pause' });
-    await send('Page.navigate', { url: require('node:url').pathToFileURL(page).href });
-    await send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: 95000 });
+    const url = require('node:url').pathToFileURL(page);
+    url.searchParams.set('lang', process.env.LANG === 'en' ? 'en' : 'vi');
+    await send('Page.navigate', { url: url.href });
+    await send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: process.env.LANG === 'en' ? 220000 : 95000 });
     const read = async () => (await send('Runtime.evaluate', {
       expression: `(() => { const r = document.getElementById('result'); return r ? r.textContent : 'WAIT'; })()`, returnByValue: true
     })).result.value;
@@ -105,9 +114,49 @@ async function browserTests() {
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const saved = () => JSON.parse(localStorage.getItem('boba_paws_barista_save_v3')).d;
   const checks = [];
+  // Restoring a code is two taps: preview, then confirm (rt-bp3).
+  const importSave = () => { click('btnImportSave'); click('btnImportSave'); };
+  // Most suites test game rules, not the day-by-day schedule, so they run on the older (legacy) pace.
+  // testOnboarding and testPace switch to the new-player schedule with window.paceV2.
+  const resetBase = SaveManager.reset.bind(SaveManager);
+  SaveManager.reset = (...args) => {
+    const fresh = resetBase(...args);
+    fresh.tutorials.pace = window.paceV2 ? 'v2' : 'legacy';
+    return fresh;
+  };
+  profile.tutorials.pace = 'legacy';
   function check(ok, name) {
     if (!ok) throw Error(name);
     checks.push(name);
+  }
+  function checkFlawless(mode) {
+    const report = el('cupReport');
+    const chips = [...report.querySelectorAll('.score-chips span')];
+    check(shown('cupReport') && report.textContent.includes('💎 Hoàn Mỹ!')
+      && chips.map(c => c.textContent).join('|') === '💧 50/50|🧊 25/25|✨ 25/25'
+      && chips.every(c => !c.classList.contains('partial')), mode + ' flawless chips');
+    const ticket = el('orderTicket');
+    check(ticket.scrollWidth <= ticket.clientWidth && ticket.scrollHeight <= ticket.clientHeight,
+      mode + ' score fits ticket');
+  }
+  function reachable(id) {
+    const button = el(id);
+    const r = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!button.contains(hit)) throw Error(id + ' covered by ' + hit?.outerHTML.slice(0,80) + JSON.stringify(r));
+    return r.width && r.height && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+  }
+  function checkReport() {
+    const box = el('dayModal').querySelector('.modal-box');
+    box.getAnimations().forEach(a => a.finish());
+    check(!el('dayDetails').open && el('daySummary').children.length === 3 &&
+      !el('dayBreakdown').checkVisibility({ contentVisibilityAuto: true }), 'compact report');
+    const row = profile.journal.history.at(-1);
+    const amounts = [...el('daySummary').children].map(line => line.lastElementChild.textContent);
+    check(amounts[2] === (journal.profit(row) > 0 ? '+' : '') + fmt(journal.profit(row)) + ' 🪙', 'summary matches journal');
+    check(!box.scrollTop && !box.querySelector('.day-body').scrollTop && reachable('btnStartNextDay'), 'visible next day');
+    el('dayDetails').querySelector('summary').click();
+    check(el('dayBreakdown').getClientRects().length && reachable('btnStartNextDay'), 'expand report');
   }
   async function reload() {
     window.dispatchEvent(new Event('pagehide'));
@@ -115,9 +164,111 @@ async function browserTests() {
     profile = await SaveManager.init();
     click('btnStartPlay');
   }
+  function keyPrevented(code, type = 'keydown') {
+    const event = new KeyboardEvent(type, {code, bubbles:true, cancelable:true});
+    document.activeElement.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  function testToast() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    const toast = el('feedbackFloat');
+    const above = id => Number(getComputedStyle(toast).zIndex) > Number(getComputedStyle(el(id)).zIndex)
+      && getComputedStyle(toast).pointerEvents === 'none';
+    profile.baristaXp = 999999;
+    graduation.sync(profile);
+    celebrateGraduationIfDue();
+    check(saved().graduation.celebrated && toast.textContent.includes('TỐT NGHIỆP'), 'graduation saved immediately');
+    check(above('startScreen'), 'graduation above start screen');
+
+    click('btnStartPlay');
+    openQuestsModal('daily');
+    const cells = state => document.querySelectorAll('.checkin-day.' + state);
+    check(cells('today').length === 1 && cells('today')[0].textContent.startsWith('N1'), 'first check-in available');
+    click('btnDailyCheckin');
+    check(above('questsModal') && toast.textContent.includes('Điểm danh'), 'check-in above modal');
+    check(cells('done').length === 1 && !cells('today').length, 'claimed day does not highlight tomorrow');
+    profile.dailyMeta.checkinStep = 6;
+    profile.dailyMeta.lastCheckinDate = '';
+    openQuestsModal('daily');
+    check(cells('done').length === 6 && cells('today')[0].textContent.startsWith('N7'), 'last check-in available');
+    click('btnDailyCheckin');
+    check(cells('done').length === 7 && !cells('today').length, 'completed check-in cycle');
+    closeAllModals();
+    popFeedback('OK');
+    check(!above('questsModal'), 'normal toast layer restored');
+
+    profile.challenges = challenges.clean({ stars: { 3: 1, 4: 1 } });
+    startChallenge(4);
+    const hint = el('orderChecklist').querySelector('.hint-reveal-btn');
+    check(hint.disabled && hint.textContent === 'Không dùng trong Thử Thách', 'challenge hint locked');
+    check(gone('orderPrice') && !/🪙|boa/i.test(el('orderTicket').textContent + el('pourGuide').textContent), 'mystery challenge hides coins');
+    startChallenge(5);
+    check(order.isVip && el('orderTitle').textContent.includes('VIP') && !/×1\.8|🪙|boa/i.test(el('orderTicket').textContent), 'VIP challenge hides earnings');
+    showStartScreen();
+    click('btnStartPlay');
+    check(shown('orderPrice') && el('orderPrice').textContent.includes('🪙'), 'career price restored');
+  }
+  async function testResultExit() {
+    const onlyModal = id => document.querySelectorAll('.modal-overlay.open').length === 1
+      && el(id).classList.contains('open');
+    showStartScreen();
+    profile = SaveManager.reset();
+    profile.day = 4;
+    click('btnStartPlay');
+    cup.layers = [{ liquid: order.layers[0].liquid, amount: 0.25 }];
+    showStartScreen();
+    const career = saved().career;
+    click('btnStartChallenges');
+    el('challengesList').querySelector('[data-challenge-stage="1"]').click();
+    const challengeTime = order.patience;
+    tick(lastTs + 5000);
+    check(order.patience === challengeTime - 1, 'challenge caps stalled frame');
+    for (let i = 0; i < challengeState.queue.length; i++) {
+      cup.layers = structuredClone(order.layers);
+      cup.iceScoops = order.ice;
+      order.toppings.forEach(t => addTopping(t));
+      if (order.needsShake) cup.shakes = 3;
+      serveDrink();
+      checkFlawless('challenge');
+      check(saved().journal.metrics.flawless === i + 1, 'challenge flawless saved');
+      if (i === challengeState.queue.length - 1) {
+        click('btnSettings');
+        check(onlyModal('settingsModal'), 'settings open before stage ends');
+      }
+      await delay(500);
+    }
+    check(onlyModal('challengeResultModal'), 'stage result replaces settings');
+    check(el('btnExitChallengeResult').textContent === '🏠 Thoát Thử Thách', 'challenge exit label');
+    click('btnBackChallenges');
+    check(onlyModal('challengesModal'), 'stage list replaces result');
+    check(keyPrevented('Escape'), 'Esc closes stage list');
+    check(onlyModal('challengeResultModal'), 'closing list restores stage result');
+    check(!keyPrevented('Escape') && onlyModal('challengeResultModal'), 'Esc keeps stage result');
+    click('btnExitChallengeResult');
+    check(onStartScreen && !document.querySelector('.modal-overlay.open'), 'exit result to title');
+    check(JSON.stringify(saved().career) === JSON.stringify(career), 'exit preserves career save');
+    click('btnStartPlay');
+    check(dayState.day === career.day && dayState.index === career.index
+      && JSON.stringify(cup.layers) === JSON.stringify(career.cup.layers), 'resume unfinished career drink');
+
+    showStartScreen();
+    click('btnStartEndless');
+    const raceTime = order.patience;
+    tick(lastTs + 5000);
+    check(order.patience === raceTime - 1, 'race caps stalled frame');
+    handleEndlessStrike('test');
+    handleEndlessStrike('test');
+    click('btnSettings');
+    check(onlyModal('settingsModal'), 'settings open before last strike');
+    handleEndlessStrike('test');
+    check(onlyModal('endlessModal'), 'endless result replaces settings');
+    check(!keyPrevented('Escape') && onlyModal('endlessModal'), 'Esc keeps race result');
+  }
   async function testWorkshop() {
     showStartScreen();
     profile=SaveManager.reset();
+    profile.tutorials.u_journal = true;
     profile.baristaXp=76199;
     click('btnStartPlay');
     const book=el('journalContent');
@@ -240,6 +391,8 @@ async function browserTests() {
     check(privateOrder.speedSec===24 && order.patience===24,'week speed mode starts 24s timer');
     check(getComputedStyle(document.querySelector('.goal-progress-wrap')).display!=='none' && el('goalText').textContent.includes('24s'),'week speed countdown bar visible');
     tick(lastTs + 25000);
+    check(order.patience === 23 && !order.serving, 'week speed caps stalled frame');
+    for (let i = 0; i < 23; i++) tick(lastTs + 1000);
     check(el('practiceResult').classList.contains('open') && el('practiceScore').textContent.includes('Hết giờ'),'week speed timeout opens free retry modal');
     click('btnFinishPractice');
     book.querySelector('[data-workshop-pace="chill"]').click();
@@ -461,6 +614,7 @@ async function browserTests() {
     function reset(){
       showStartScreen();
       profile=SaveManager.reset();
+      profile.tutorials.u_journal = true;
       profile.baristaXp=76199;
       profile.coins=2000;
       profile.stars=200;
@@ -591,39 +745,113 @@ async function browserTests() {
     click('btnStartSettings');
     click('btnResetSave');click('btnResetSave');
     check(!Object.keys(saved().tales.records).length,'story reset');
-    click('btnSettings');el('saveCodeBox').value=bp;click('btnImportSave');
+    click('btnSettings');el('saveCodeBox').value=bp;importSave();
     check(profile.tales.records.bear.chapter===2 && getTotalFill()===.35,'BP3 story recovery');
   }
 
   // New-player onboarding: progressive unlocks, opening-week rent, special-customer pacing, step guide,
   // first-encounter notes, unlock glow, save migration and the one-tap restock.
   async function testOnboarding() {
+    window.paceV2 = true;
     showStartScreen();
     profile = SaveManager.reset();
     showStartScreen();
     check(['btnStartEndless', 'btnStartChallenges', 'btnPractice', 'btnStartJournal'].every(id => el(id).hidden)
-      && !el('startLocked').hidden && el('startLocked').textContent.includes('Đua Điểm (Ngày 3)'), 'day 1 title hides locked modes');
+      && !el('startLocked').hidden && el('startLocked').textContent.includes('Ngày mai') && el('startLocked').textContent.includes('Cửa hàng')
+      && el('startLocked').textContent.includes('Sữa Dâu') && !el('startLocked').textContent.includes('Đua Điểm'), 'day 1 title hides locked modes');
+    const teaser = el('startLocked');
+    check(teaser.clientHeight <= parseFloat(getComputedStyle(teaser).lineHeight) + 13, 'one line preview');
+    check(reachable('btnStartPlay') && !el('startScreen').scrollTop && el('btnModes').hidden, 'play above fold');
     profile.day = 2; showStartScreen();
-    check(!el('btnPractice').hidden && !el('btnStartJournal').hidden && el('btnStartEndless').hidden, 'day 2 opens practice and journal');
-    profile.day = 4; showStartScreen();
-    check(!el('btnStartEndless').hidden && !el('btnStartChallenges').hidden && el('startLocked').hidden, 'day 4 opens everything');
+    check(el('startLocked').textContent.includes('Luyện pha') && !el('startLocked').textContent.includes('Đua Điểm'), 'only tomorrow on title');
+    check(el('btnPractice').hidden && !el('btnStartJournal').hidden && el('btnStartEndless').hidden, 'day 2 opens the journal');
+    profile.day = 6; showStartScreen();
+    runGoalAction({type:'recipes', tab:'rnd'});
+    check(el('recipesModal').classList.contains('open') && el('recipesList').querySelector('.rnd-box'), 'R&D opens on day 6');
+    closeAllModals();
+    profile.day = 3; showStartScreen();
+    click('btnModes');
+    check(el('modesModal').classList.contains('open') && el('btnPractice').getClientRects().length &&
+      el('btnStartChallenges').hidden, 'mode sheet respects gates');
+    click('btnPractice');
+    el('practiceList').firstChild.click();
+    check(gameMode === 'practice' && !el('btnEndless').hidden && !el('modesModal').classList.contains('open'), 'practice opens after unlock');
+    click('btnEndless');
+    check(onStartScreen && !profile.tutorials.u_endless, 'exiting practice preserves race glow');
+    profile.day = 6; showStartScreen();
+    check(!el('btnStartEndless').hidden && el('btnStartEndless').classList.contains('just-unlocked')
+      && el('btnStartChallenges').hidden, 'day 6 opens the race with a glow');
+    profile.day = 9; showStartScreen();
+    check(!el('btnStartEndless').hidden && !el('btnStartChallenges').hidden, 'day 9 opens every mode');
     profile.day = 1; profile.bestEndless = 5; showStartScreen();
     check(!el('btnStartEndless').hidden, 'a mode already played stays open');
-    profile.bestEndless = 0;
+    check(!el('btnPractice').hidden, 'previously used practice stays open');
+    profile = SaveManager.migrateAndSanitize({
+      day: 1, equip: {nozzle: 1}, unlockedSignatures: [SIGNATURE_RECIPES[0].id], tutorials: {u_journal: true}
+    });
+    check(['shop', 'rnd', 'journal'].every(isFeatureOpen), 'old purchases, discoveries and journal access stay open');
+    profile = SaveManager.reset();
+    showStartScreen();
 
     check(getDailyRent(1) === 0 && getDailyRent(2) === 0 && getDailyRent(3) === getCurrentBranch().rent, 'opening week rent');
 
-    const sample = (day, n = 60) => Array.from({ length: n }, () => buildDayQueue(day, 'sunny', 'none', false).queue).flat();
-    const d2 = sample(2), d3 = sample(3), d4 = sample(4), d5 = sample(5);
-    check(!d2.some(o => o.isVip || o.isMystery || o.isCritic || o.isCustomMix), 'day 2 has no VIP, riddle, critic or mix');
-    check(d3.some(o => o.isVip) && !d3.some(o => o.isMystery || o.isCritic), 'day 3 brings VIPs only');
-    check(d4.some(o => o.isMystery) && !d4.some(o => o.isCritic), 'day 4 brings riddles');
-    check(d5.some(o => o.isCritic), 'day 5 brings critics');
+    const sample = (day, n = 60) => { profile.day = day; return Array.from({ length: n }, () => buildDayQueue(day, 'sunny', 'none', false).queue).flat(); };
+    const d4 = sample(4), d5 = sample(5), d8 = sample(8), d10 = sample(10), d13 = sample(13);
+    profile.day = 1;
+    check(!d4.some(o => o.isVip || o.isMystery || o.isCritic || o.isCustomMix), 'day 4 has no VIP, riddle, critic or mix');
+    check(d5.some(o => o.isVip) && !d5.some(o => o.isMystery || o.isCritic || o.isCustomMix), 'day 5 brings VIPs only');
+    check(d8.some(o => o.isCustomMix) && !d8.some(o => o.isMystery || o.isCritic), 'day 8 brings mixes');
+    check(d10.some(o => o.isMystery) && !d10.some(o => o.isCritic), 'day 10 brings riddles');
+    check(d13.some(o => o.isCritic), 'day 13 brings critics');
     check(buildDayQueue(2, 'sunny', 'ads', false).queue.some(o => o.isVip), 'a bought VIP still arrives on day 2');
 
     // Step guide on the first order (iced coffee: one layer + ice)
+    el('btnStartPlay').focus();
+    check(!keyPrevented('Space') && !keyPrevented('Space', 'keyup') && !keyPrevented('ArrowDown'), 'title button keeps native keys');
     click('btnStartPlay');
     check(el('btnShop').hidden && el('btnEndless').hidden, 'day 1 HUD hides shop and race');
+    document.activeElement.blur();
+    check(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].every(code => keyPrevented(code)), 'game keys prevent page scroll');
+    el('btnSettings').focus();
+    check(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].every(code => keyPrevented(code) && keyPrevented(code, 'keyup')),
+      'focused game button blocks arrow keys on press and release');
+    const patience = order.patience;
+    click('btnSettings');
+    tick(lastTs + 5000);
+    check(!shown('tutPointer') && order.patience === patience, 'settings hide hand and pause timer');
+    el('settingsModal').querySelector('[data-close-modal]').focus();
+    check(!keyPrevented('Space') && !keyPrevented('Space', 'keyup') && !keyPrevented('ArrowDown'), 'modal button keeps native keys');
+    el('saveCodeBox').focus();
+    check(!keyPrevented('Escape') && !keyPrevented('Space') && !keyPrevented('ArrowLeft')
+      && shown('settingsModal'), 'save field keeps native keys');
+    el('saveCodeBox').blur();
+    check(keyPrevented('Escape') && !shown('settingsModal'), 'Esc closes settings');
+    tick(lastTs + 5000);
+    check(shown('tutPointer') && order.patience === patience - .7, 'hand returns and first drink caps decay');
+    const blocked = (attempt, name, modal = null, day = 2) => {
+      el('feedbackFloat').textContent = '';
+      attempt();
+      check(gameMode === 'career' && (document.querySelector('.modal-overlay.open')?.id ?? null) === modal
+        && el('feedbackFloat').textContent === `🔒 ${name} mở từ Ngày ${day}`, 'day 1 blocks ' + name + ' from ' + (modal || 'HUD'));
+    };
+    blocked(() => click('btnShop'), 'Cửa hàng');
+    blocked(() => click('btnPractice'), 'Luyện pha', null, 3);
+    blocked(() => runGoalAction({type:'shop'}), 'Cửa hàng');
+    blocked(() => runGoalAction({type:'journal'}), 'Sổ quán');
+    blocked(() => runGoalAction({type:'recipes'}), 'R&D', null, 6);
+    runGoalAction({type:'challenges'});
+    check(!document.querySelector('.modal-overlay.open') && el('feedbackFloat').textContent.includes('Ngày 9'),
+      'challenge goal respects unlock day');
+    click('btnRecipes');
+    blocked(() => el('recipesList').querySelector('.practice-small').click(), 'Luyện pha', 'recipesModal', 3);
+    blocked(() => document.querySelector('[data-book-tab="rnd"]').click(), 'R&D', 'recipesModal', 6);
+    check(currentBookTab === 'recipes' && !el('recipesList').querySelector('.rnd-box'), 'locked R&D keeps recipe list');
+    document.querySelector('[data-book-tab="customers"]').click();
+    blocked(() => el('recipesList').querySelector('.journal-link').click(), 'Sổ quán', 'recipesModal');
+    closeAllModals();
+    click('btnQuests');
+    blocked(() => click('btnQuestJournal'), 'Sổ quán', 'questsModal');
+    closeAllModals();
     const guide = () => el('pourGuide').textContent;
     cup.layers = [{ liquid: 'coffee', amount: 0.92 }];
     updateChecklistAndHints(); updateServeButton();
@@ -636,19 +864,17 @@ async function browserTests() {
     updateChecklistAndHints();
     check(guide().includes('GIAO LY'), 'complete cup points to serve');
 
-    // Out of stock: point at the refusal button; a riddle never names the missing ingredients
-    resetCurrentCup();
-    const stock = structuredClone(profile.liquidBatches.coffee);
-    profile.liquidBatches.coffee = [];
-    updateServeButton(); updateChecklistAndHints();
-    check(guide().includes('Hết hàng') && guide().includes('Cà phê') && el('tutActionTag').textContent.includes('HẾT HÀNG')
-      && el('btnTrash').offsetParent === null, 'missing stock names it and points to Hết hàng');
-    order.isMystery = true; order.mysteryRevealed = false;
-    updateServeButton(); updateChecklistAndHints();
-    check(!guide().includes('Cà phê') && el('orderChecklist').querySelector('.hint-reveal-btn').disabled,
-      'riddle hides missing names and locks the paid hint');
-    order.isMystery = false;
-    profile.liquidBatches.coffee = stock;
+    const ice = document.querySelector('#toppingsRow .top-btn[data-top="ice"]');
+    const scoops = cup.iceScoops;
+    const needsShake = order.needsShake;
+    order.needsShake = true;
+    updateShakeButton();
+    ice.focus();
+    check(document.activeElement === ice && keyPrevented('Space') && keyPrevented('Space', 'keyup'),
+      'focused topping blocks native Space on press and release');
+    check(cup.shakes === 1 && cup.iceScoops === scoops, 'Space shakes once without adding more ice');
+    order.needsShake = needsShake;
+    ice.blur();
 
     // Second order (two layers): after a short first layer the guide asks for the second liquid, not serve
     dayState.index = 1;
@@ -689,7 +915,7 @@ async function browserTests() {
     check(!fresh.layer && !fresh.u_shop && !fresh.u_endless, 'day 2 save keeps onboarding');
 
     // One-tap restock; marketing hidden until the cheapest pack is affordable
-    profile.needsRestock = true; profile.coins = 44;
+    profile.needsRestock = true; profile.coins = 44; profile.liquidBatches = {};
     openRestockModal(2);
     check(!!el('btnQuickRestock') && !el('restockList').querySelector('.mkt-card'), 'quick restock, no marketing at 44 coins');
     const before = profile.coins;
@@ -697,6 +923,9 @@ async function browserTests() {
     check(profile.coins < before && pendingRestockCost === before - profile.coins, 'quick restock spends from the wallet');
     profile.coins = 500;
     openRestockModal(2);
+    check(!el('restockList').querySelector('.mkt-card') && el('restockList').textContent.includes('Quảng bá mở từ Ngày 8')
+      && el('restockList').textContent.includes('Bánh ngọt mở bán từ Ngày 7'), 'day 2 restock waits for promotions and pastries');
+    openRestockModal(8);
     check(el('restockList').querySelectorAll('.mkt-card').length === MARKETING_PACKS.length, 'marketing shown when affordable');
     profile.liquidBatches = {}; profile.toppingStock = { boba: 0, cream: 0, berry: 0, citrus: 0 }; profile.coins = 60;
     pendingRestockCost = 0;
@@ -705,11 +934,189 @@ async function browserTests() {
     check(profile.coins >= getDailyRent(3), 'quick restock keeps the day 3 rent');
     closeAllModals();
     showStartScreen();
+    await testPace();
+    window.paceV2 = false;
+  }
+
+  // New-player schedule: items go on sale by day (or earlier with stars); old saves keep the old pace.
+  async function testPace() {
+    profile = SaveManager.reset();
+    profile.day = 2; profile.coins = 5000;
+    openShopModal('ingredients');
+    const rows = [...el('shopList').querySelectorAll('.shop-item')];
+    check(rows.length === 4 && rows.filter(r => r.classList.contains('pace-locked')).length === 3
+      && rows[1].textContent.includes('Ngày 4') && rows[1].textContent.includes('12 ⭐'), 'day 2 sells strawberry only');
+    profile.stars = 12; openShopModal('ingredients');
+    check(el('shopList').querySelectorAll('.pace-locked').length === 2, 'stars bring a flavor forward');
+    openShopModal('equipment');
+    check(el('shopList').querySelector('.pace-locked')?.textContent.includes('Ngày 10'), 'helper cat waits for day 10');
+    openShopModal('decors');
+    check(el('shopList').querySelectorAll('.pace-locked').length === CUP_SKINS.length, 'studio and paid cups wait');
+    closeAllModals();
+    check(!['skin', 'studio', 'challenges'].includes(window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).id),
+      'goal never points at a locked item');
+    profile.day = 3; showStartScreen();
+    check(!el('startLocked').textContent.includes('Trà Đào Cam'), 'a flavor already on sale by stars is not announced');
+    profile.day = 4; profile.stars = 0; showStartScreen();
+    check(el('startLocked').textContent.includes('Khách VIP') && el('startLocked').textContent.includes('Ngày cao điểm'),
+      'tomorrow lists VIPs and the rush day');
+    // finishDay moves profile.day on before the report: "tomorrow" must still be judged from today
+    profile.day = 2; profile.stars = 0;
+    check(tomorrowLabel(1).includes('Cửa hàng') && tomorrowLabel(1).includes('Sữa Dâu'), 'day report lists tomorrow as of today');
+    profile.day = 6;
+    check(tomorrowLabel(5).includes('Đua Điểm') && tomorrowLabel(5).includes('R&D'), 'day 5 report announces the race and R&D');
+    const legacy = SaveManager.migrateAndSanitize({ day: 3 });
+    check(legacy.tutorials.pace === 'legacy', 'saves past day 1 keep the old pace');
+    profile = legacy; profile.coins = 5000;
+    openShopModal('ingredients');
+    check(!el('shopList').querySelector('.pace-locked'), 'old pace keeps every flavor on sale');
+    closeAllModals();
+
+    // rt-welcome: today's gift on the title from Day 2, claimed once with the same path as the quests tab
+    profile = SaveManager.reset();
+    showStartScreen();
+    check(el('startToday').hidden, 'no daily card on day 1');
+    profile.day = 2; showStartScreen();
+    check(shown('startToday') && !!el('btnStartCheckin') && reachable('btnStartPlay') && !el('startScreen').scrollTop,
+      'daily card on day 2 keeps play above the fold');
+    const coinsBefore = profile.coins;
+    el('btnStartCheckin').click();
+    check(profile.coins === coinsBefore + 40 && !el('btnStartCheckin') && el('startToday').textContent.includes('Ngày mai')
+      && saved().dailyMeta.checkinStep === 1, 'title gift claimed once and saved');
+    openQuestsModal('daily');
+    check(el('btnDailyCheckin').disabled, 'quests tab agrees the gift is claimed');
+    closeAllModals();
+    showStartScreen();
+    el('btnStartDailyQuests').click();
+    check(el('questsModal').classList.contains('open'), 'daily line opens today quests');
+    closeAllModals();
+
+    // rt-friend: a regular who reached a new tier this shift speaks up in the day report
+    const keepDay = dayState;
+    profile.hearts = { cat: 2, bear: 9, fox: 4 };
+    dayState = { day: profile.day };
+    shiftHearts = { day: profile.day, hearts: { ...profile.hearts } };
+    profile.hearts = { cat: 3, bear: 10, fox: 5 };
+    renderFriendMoments();
+    const moments = [...el('dayFriends').querySelectorAll('.friend-moment')];
+    check(!el('dayFriends').hidden && moments.length === 2 && moments[0].textContent.includes('Gấu Bơ giờ là Bạn bè')
+      && moments[1].textContent.includes('Mèo Mochi giờ là Khách quen') && moments[1].textContent.includes('“'),
+      'tier-ups speak up in the day report');
+    shiftHearts = { day: profile.day, hearts: { ...profile.hearts } };
+    renderFriendMoments();
+    check(el('dayFriends').hidden && !el('dayFriends').children.length, 'no tier-up, no card');
+    dayState = keepDay;
+
+    // rt-bp3: the first tap only previews the code, the second replaces the save
+    profile = SaveManager.reset();
+    profile.day = 7; profile.coins = 321; saveProfile(true);
+    const otherCode = SaveManager.exportCode({ ...profile, day: 12, coins: 999 });
+    showStartScreen();
+    click('btnStartSettings');
+    el('saveCodeBox').value = otherCode;
+    click('btnImportSave');
+    check(saved().day === 7 && el('saveMsg').textContent.includes('Ngày 7') && el('saveMsg').textContent.includes('Ngày 12')
+      && el('btnImportSave').textContent.includes('lần nữa'), 'first tap previews without replacing');
+    el('saveCodeBox').value = otherCode + ' ';
+    el('saveCodeBox').dispatchEvent(new Event('input'));
+    check(el('btnImportSave').textContent === t('save.import'), 'editing the code disarms the confirm');
+    el('saveCodeBox').value = 'BP3.bad';
+    click('btnImportSave'); click('btnImportSave');
+    check(saved().day === 7 && el('saveMsg').textContent.startsWith('❌'), 'a bad code never replaces the save');
+    el('saveCodeBox').value = otherCode;
+    click('btnImportSave');
+    click('btnToggleLang'); click('btnToggleLang');
+    check(el('btnImportSave').textContent === t('save.import'), 'switching language disarms the confirm');
+    el('saveCodeBox').value = otherCode;
+    importSave();
+    check(profile.day === 12 && saved().day === 12, 'second tap restores the code');
+    closeAllModals();
+
+    // rt-daily: the daily special opens with challenges, pays once per date and keeps the paused shift
+    profile = SaveManager.reset();
+    profile.day = 8; showStartScreen();
+    check(!el('btnStartDailyChallenge'), 'no daily special before challenges open');
+    profile = SaveManager.reset();
+    profile.day = 9; profile.needsRestock = false;
+    click('btnStartPlay');
+    cup.layers = [{ liquid: order.layers[0].liquid, amount: 0.2 }];
+    saveProfile(true);
+    const paused = JSON.stringify(saved().career.cup.layers);
+    openQuestsModal('daily');
+    const playDaily = async () => {
+      check(gameMode === 'challenge' && challengeState.stage.daily && el('dayText').textContent.includes('Hôm nay'), 'daily special starts');
+      for (let i = 0; i < challengeState.queue.length; i++) {
+        cup.layers = structuredClone(order.layers);
+        cup.iceScoops = order.ice;
+        order.toppings.forEach(tp => addTopping(tp));
+        if (order.needsShake) cup.shakes = 3;
+        serveDrink();
+        await delay(500);
+      }
+    };
+    const tickets0 = profile.dailyMeta.tickets, xp0 = profile.baristaXp;
+    el('btnDailyChallenge').click();
+    await playDaily();
+    check(el('challengeResultModal').classList.contains('open') && el('btnNextChallenge').style.display === 'none'
+      && profile.dailyMeta.tickets === tickets0 + 1 && profile.baristaXp >= xp0 + 40
+      && saved().dailyMeta.dailyChallenge.claimed === true && !Object.keys(profile.challenges.stars).length,
+      'daily special pays a ticket and XP, not stage stars');
+    el('btnRetryChallenge').click();
+    await delay(50);
+    await playDaily();
+    check(profile.dailyMeta.tickets === tickets0 + 1 && el('challengeResultBody').textContent.includes('Đã nhận quà hôm nay'),
+      'replaying the daily special pays nothing more');
+    click('btnExitChallengeResult');
+    check(gameMode === 'career' && JSON.stringify(cup.layers) === paused, 'daily special returns to the paused drink');
+    showStartScreen();
+    check(el('btnStartDailyChallenge')?.textContent.includes('✓'), 'title shows the daily special as done');
+    profile = SaveManager.reset();
+    showStartScreen();
+  }
+
+  function testOutOfStock() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    showStartScreen();
+    click('btnStartPlay');
+    const guide = () => el('pourGuide').textContent;
+    profile.liquidBatches.coffee = [];
+    updateServeButton(); updateChecklistAndHints();
+    check(guide().includes('Hết hàng') && guide().includes('Cà phê') && el('tutActionTag').textContent.includes('HẾT HÀNG')
+      && el('btnTrash').offsetParent === null, 'missing stock names it and points to Hết hàng');
+    order.isMystery = true; order.mysteryRevealed = false;
+    updateServeButton(); updateChecklistAndHints();
+    check(!guide().includes('Cà phê') && el('orderChecklist').querySelector('.hint-reveal-btn').disabled,
+      'riddle hides missing names and locks the paid hint');
+
+    order.toppings = ['cream'];
+    profile.toppingStock.cream = 0;
+    profile.liquidBatches.coffee = [{amount: .94, daysLeft: 1}];
+    updateServeButton(); updateChecklistAndHints();
+    check(!shown('btnTrash') && !guide().includes('vẫn giao được'), '94% and no cream still requires refusal');
+    profile.liquidBatches.coffee = [{amount: .95, daysLeft: 1}];
+    updateServeButton(); updateChecklistAndHints();
+    check(guide().includes('vẫn giao được') && !guide().includes(TOPPINGS.cream.name)
+      && el('orderChecklist').querySelector('.hint-reveal-btn').disabled, 'riddle hides missing cream');
+    order.isMystery = false;
+    updateChecklistAndHints();
+    check(guide().includes('Hết Kem tươi — vẫn giao được (mất điểm topping) hoặc bấm 😔 Hết hàng')
+      && shown('btnTrash') && shown('btnOutOfStock') && el('tutActionTag').textContent.includes('NHẤN GIỮ'),
+      'missing cream allows pouring, restarting or refusing');
+    cup.layers = [{liquid: 'coffee', amount: .95}];
+    profile.liquidBatches.coffee = [];
+    for (let i = 0; i < order.ice; i++) addTopping('ice');
+    updateServeButton(); updateChecklistAndHints();
+    check(el('tutActionTag').textContent.includes('GIAO LY'), 'hand skips unavailable cream');
+    click('btnServe');
+    const review = dayState.reviews.at(-1);
+    check(review?.stars >= 2 && review.toppingScore < 25, 'served without cream for at least two stars');
   }
 
   async function testJourney() {
     showStartScreen();
     profile=SaveManager.reset();
+    Object.assign(profile.tutorials, {u_journal:true, u_practice:true});
     click('btnStartPlay');
     const pin=el('journeyPin');
     const tab=()=>document.querySelector('[data-journal="journey"]').click();
@@ -737,6 +1144,12 @@ async function browserTests() {
     choose('perfect');
     click('btnCloseJournal');
     check(saved().journey.active==='perfect' && pin.textContent.includes('0/12'),'pinned in career');
+    check(el('btnEndless').hidden && !el('goalText').getClientRects().length && !el('btnSwapGoal').hidden, 'pin replaces goal');
+    click('btnSwapGoal');
+    updateTopResources();
+    check(pin.hidden && el('goalText').getClientRects().length, 'goal toggle survives refresh');
+    click('btnSwapGoal');
+    check(!pin.hidden && !el('goalText').getClientRects().length, 'back to pin');
     cup.layers=structuredClone(order.layers);
     pouringLiquid='coffee';
     stopPouring();
@@ -837,7 +1250,7 @@ async function browserTests() {
     check(!saved().journey.stamps && !profile.journey.active && pin.hidden,'reset journey');
     click('btnSettings');
     el('saveCodeBox').value=backup;
-    click('btnImportSave');
+    importSave();
     check(profile.journey.stamps===5 && profile.journey.rewardDay===2 && profile.baristaXp===baseXP+65,'BP3 restores settlement without replay');
   }
 
@@ -847,6 +1260,7 @@ async function browserTests() {
     const select = id => document.querySelector('[data-theme="'+id+'"]').click();
     showStartScreen();
     profile = SaveManager.reset();
+    profile.tutorials.u_journal = true;
     click('btnStartJournal');
     check(active('journalModal') && el('journalContent').textContent.includes('Hẹn nhau'), 'week one');
     tab('stats');
@@ -1023,8 +1437,17 @@ async function browserTests() {
           g.pct === Math.round(level / baristaXp.nextMilestone(level).level * 100),
           'XP milestone ' + level);
       }
+      // rt-goals: from Lv.45 graduation comes before the long challenge and studio collections
+      const chBackup = JSON.stringify(profile.challenges);
+      profile.challenges = challenges.clean();
+      profile.baristaXp = Array.from({length:46}, (_,i)=>baristaXp.xpForLevel(i+1)).reduce((a,b)=>a+b,0);
+      check(next().id === 'barista_lv' && next().action.tab === 'journey', 'Lv.47 points at graduation before challenges');
+      profile.challenges = JSON.parse(chBackup);
       profile.baristaXp = 76199;
       check(next().id === 'complete','only complete after level 50 with stage 5 finished');
+      profile.tales.active = 'cat'; profile.tales.pinned = true;
+      check(next().id === 'tale_active' && next().action.custId === 'cat', 'a followed story is not 100% complete');
+      profile.tales.active = null; profile.tales.pinned = false;
       profile.projects = JSON.parse(projBackup);
       for (const it of Object.values(profile.projects.items)) it.stage = 0;
       check(next().id === 'project' && next().action.tab === 'projects', 'after level 50 the goal keeps guiding to 5D projects');
@@ -1231,6 +1654,7 @@ async function browserTests() {
     cup.layers=[{liquid:'coffee',amount:consumeLiquid('coffee',.35)}];
     saveProfile();
     const old=saved();
+    old.tutorials.u_journal = true;
     delete old.journal;
     delete old.journey;
     delete old.tales;
@@ -1240,7 +1664,7 @@ async function browserTests() {
     const legacy=JSON.stringify({v:9,h:(hash>>>0).toString(16).padStart(8,'0'),d:old});
     click('btnSettings');
     el('saveCodeBox').value='BP3.'+btoa(String.fromCharCode(...new TextEncoder().encode(legacy)));
-    click('btnImportSave');
+    importSave();
     check(getTotalFill()===.35 && getLiquidStock('coffee')===3.65 && !profile.journal.days,'v9 paused cup');
     check(JSON.stringify(saved().career.queue)===JSON.stringify(old.career.queue),'v9 customer queue');
     order.customer=CUSTOMERS.find(c=>c.id==='cat');
@@ -1248,10 +1672,14 @@ async function browserTests() {
     for(let i=0;i<order.ice;i++) addTopping('ice');
     const base=order.price+Math.round(15*getTipMultiplier());
     const wallet=profile.coins;
+    check(profile.journal.metrics.flawless === 0, 'legacy flawless default');
     click('btnServe');
     serveDrink();
     check(saved().coins===wallet+base+4 && saved().journal.cards.join(',')==='cat','favorite once');
+    await delay(550);
+    checkFlawless('career');
     await reload();
+    check(profile.journal.metrics.flawless === 1, 'career flawless persisted once');
     check(dayState.index===1 && dayState.reviews[0].favoriteBonus===4 && profile.journal.cards.length===1,'favorite restored');
     click('btnRecipes');
     document.querySelector('[data-book-tab="customers"]').click();
@@ -1265,6 +1693,7 @@ async function browserTests() {
       await reload();
     }
     check(profile.journal.days===1 && profile.journal.history[0].lost===3,'day summary once');
+    checkReport();
     const first=profile.journal.history[0];
     check(el('dayBreakdown').textContent.includes(journal.profit(first)+' 🪙'),'history matches day profit');
     click('btnDayJournal');
@@ -1320,13 +1749,14 @@ async function browserTests() {
     check(saved().journal.days===0 && saved().journal.theme==='classic','reset clears journal');
     click('btnSettings');
     el('saveCodeBox').value=code;
-    click('btnImportSave');
+    importSave();
     check(profile.needsRestock && saved().journal.theme==='night' && saved().journal.wins===1 &&
         saved().coins===balance && saved().journal.history.length===3,'BP3 restores full journal');
   }
 
   async function phaseTwo() {
     const storageKey = 'boba_paws_barista_save_v3';
+    profile.tutorials.u_practice = true;
     showStartScreen();
     const initial = localStorage.getItem(storageKey);
     click('btnPractice');
@@ -1415,12 +1845,16 @@ async function browserTests() {
     const previousCoins = profile.coins;
     const previousStars = profile.stars;
     const previousStock = JSON.stringify(profile.liquidBatches);
+    const flawlessBefore = profile.journal.metrics.flawless;
     order = makeSingleOrder(RECIPES[0],CUSTOMERS[0],false,false,1,-1,{basic:true});
     cup.layers=[{liquid:'milk',amount:1}];
     click('btnServe');
     check(profile.coins===previousCoins && profile.stars===previousStars,'race failed no award');
     await delay(1700);
     check(endlessState.lives===2 && el('cupReport').textContent.includes('Tầng 1'), 'race loss and feedback');
+    check(el('cupReport').querySelector('.score-chips .partial')?.textContent === '💧 0/50'
+      && !el('cupReport').textContent.includes('💎') && profile.journal.metrics.flawless === flawlessBefore,
+      'race deduction and no flawless credit');
     await delay(1200);
     endlessState.score=4;
     order = makeSingleOrder(RECIPES[0],CUSTOMERS[0],false,false,1,-1,{basic:true});
@@ -1435,6 +1869,8 @@ async function browserTests() {
     check(saved().bestEndless===5 && JSON.stringify(profile.liquidBatches)===previousStock, 'record and free stock');
     await delay(550);
     check(!el('cupReport').hidden && el('cupReport').textContent.includes('100/100'), 'inline score');
+    checkFlawless('race');
+    check(saved().journal.metrics.flawless === flawlessBefore + 1, 'race flawless once');
     click('btnEndless');
     check(JSON.stringify(saved().career)===activeDay && dayState.day===5,'return from race');
     const prior = order.patience;
@@ -1479,6 +1915,280 @@ async function browserTests() {
   }
 
   try {
+    if (location.search === '?lang=en') {
+      check(document.documentElement.lang === 'en', 'English boot');
+      const report = [];
+      function scan(root, screen) {
+        const vietnamese = /[àáâãèéêìíòóôõùúýăđĩũơưạ-ỹ]/iu;
+        const leftover = new Set(), overflow = new Set();
+        // Modal entry starts at zero opacity. Finish it before measuring text.
+        if (root.classList.contains('modal-overlay')) {
+          check(root.classList.contains('open'), screen + ' modal open');
+          root.querySelector('.modal-box').getAnimations().forEach(animation => animation.finish());
+        }
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode, elem = node.parentElement;
+          const value = node.textContent.trim();
+          if (!value || !elem.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          const rect = elem.getBoundingClientRect();
+          if (!root.classList.contains('modal-overlay') && (rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth)) continue;
+          // Catalog names intentionally retain their Vietnamese spelling.
+          const copy = value.replace(/café|décor|Cà Phê Đá|Bạc Xỉu|Trà Đào|Cà Phê Muối/gi, '');
+          if (vietnamese.test(copy)) leftover.add(value);
+          // SVG text never clips, so scroll metrics do not apply; boards are measured separately.
+          if (!(elem instanceof SVGElement) && elem.clientWidth && elem.scrollWidth > elem.clientWidth + 1) overflow.add(elem.id || value);
+        }
+        report.push({ screen, vietnamese: [...leftover], overflow: [...overflow] });
+      }
+      check(reachable('btnStartPlay'), 'English play above fold');
+      scan(el('startScreen'), 'start');
+      check(!report[0].vietnamese.length && !report[0].overflow.length, JSON.stringify(report[0]));
+      check(el('btnSettings').title === 'Settings & saves' &&
+        el('gardenTray').getAttribute('aria-label') === 'Garden Café treats', 'English attributes');
+      click('btnStartSettings');
+      el('saveCodeBox').value = 'BP3-test';
+      importSave();
+      check(el('saveMsg').textContent.includes('BP3.'), 'English backup error');
+      scan(el('settingsModal'), 'settings and backup');
+      click('btnToggleLang');
+      check(saved().settings.lang === 'vi' && el('btnStartPlay').textContent.includes('MỞ QUÁN'), 'switch to vi');
+      click('btnToggleLang');
+      check(saved().settings.lang === 'en' && el('saveCodeBox').value === 'BP3-test', 'switch back without losing input');
+      el('settingsModal').querySelector('[data-close-modal]').click();
+      click('btnStartPlay');
+      check(dayState.day === 1 && !!order, 'day 1 started');
+      await delay(500);
+      scan(el('gameFrame'), 'day 1');
+      const activeCup = cup, activeOrder = order;
+      click('btnSettings');
+      click('btnToggleLang');
+      check(el('btnSettings').title === 'Cài đặt & Lưu tiến trình' &&
+        el('btnServe').textContent.includes('GIAO LY') && el('pourGuide').textContent.includes('Nhấn giữ') &&
+        el('orderQuote').textContent === order.recipe.quote, 'Vietnamese HUD after switch');
+      click('btnToggleLang');
+      check(cup === activeCup && order === activeOrder && el('btnServe').textContent.includes('SERVE'),
+        'language switch preserves the current drink');
+      el('settingsModal').querySelector('[data-close-modal]').click();
+      const close = id => el(id).querySelector('[data-close-modal]').click();
+      for (let day = 1; day <= 5; day++) {
+        if (day > 1) {
+          click('btnStartNextDay');
+          await delay(1100);
+          check(el('restockModal').classList.contains('open'), 'morning ' + day);
+          scan(el('restockModal'), 'stock ' + day);
+          click('btnForecast');
+          scan(el('forecastModal'), 'forecast ' + day);
+          click('btnCancelPlan');
+          if (day === 2) {
+            click('btnRestockOpenShop');
+            for (const tab of document.querySelectorAll('[data-shop-tab]')) {
+              tab.click();
+              scan(el('shopModal'), tab.dataset.shopTab);
+              if (tab.dataset.shopTab === 'ingredients') {
+                const buy = el('shopList').querySelector('.shop-buy:enabled');
+                check(!!buy, 'first flavor affordable');
+                buy.click();
+                check(el('feedbackFloat').textContent.includes('Bought'), 'purchase confirmation');
+                const locked = el('shopList').querySelector('.shop-buy:disabled');
+                if (locked) check(locked.title.startsWith('Need '), 'coin shortfall');
+                scan(el('shopModal'), 'purchased');
+              }
+            }
+            close('shopModal');
+          }
+          el('btnQuickRestock')?.click();
+          scan(el('restockModal'), 'stocked ' + day);
+          click('btnConfirmOpenDay');
+        }
+        check(dayState.day === day && dayState.active, 'open day ' + day);
+        openQuestsModal('shift');
+        scan(el('questsModal'), 'shift ' + day);
+        close('questsModal');
+        if (day === 3) {
+          click('btnRecipes');
+          for (const tab of document.querySelectorAll('[data-book-tab]')) {
+            tab.click();
+            scan(el('recipesModal'), tab.dataset.bookTab);
+            if (tab.dataset.bookTab === 'rnd') {
+              document.querySelectorAll('.rnd-liq-btn')[0].click();
+              document.querySelectorAll('.rnd-liq-btn')[1].click();
+              document.querySelector('.rnd-box .btn-main').click();
+              check(!!document.querySelector('.rnd-result'), 'experiment completed');
+              scan(el('recipesModal'), 'experiment');
+            }
+          }
+          close('recipesModal');
+        }
+        for (let i = 0; i < dayState.queue.length; i++) {
+          await delay(500);
+          check(dayState.index === i && !order.serving, 'next guest ' + i);
+          const label = 'day ' + day + ' guest ' + (i + 1);
+          scan(el('gameFrame'), label);
+          cup.layers = order.layers.map(l => ({ ...l }));
+          updateChecklistAndHints();
+          scan(el('gameFrame'), label + ' poured');
+          for (let j = 0; j < order.ice; j++) addTopping('ice');
+          if (order.needsShake) scan(el('gameFrame'), label + ' shake');
+          for (const id of order.toppings) addTopping(id);
+          if (order.snack) addSnackToCup(order.snack);
+          if (order.needsShake) for (let j = 0; j < 3; j++) shakeCup();
+          updateChecklistAndHints();
+          scan(el('gameFrame'), label + ' ready');
+          click('btnServe');
+          await delay(650);
+          check(!el('cupReport').hidden, label + ' scored');
+          scan(el('gameFrame'), label + ' score');
+          await delay(2300);
+        }
+        check(el('dayModal').classList.contains('open'), 'report ' + day);
+        scan(el('dayModal'), 'report ' + day);
+        checkReport();
+        scan(el('dayModal'), 'details ' + day);
+        click('btnDayReviews');
+        scan(el('dayReviewsModal'), 'reviews ' + day);
+        close('dayReviewsModal');
+      }
+      closeAllModals();
+      click('btnModes');
+      scan(el('modesModal'), 'modes');
+      closeAllModals();
+      openQuestsModal('daily');
+      scan(el('questsModal'), 'daily quests');
+      click('btnDailyCheckin');
+      scan(el('questsModal'), 'checked in');
+      for (const tab of ['week', 'badges', 'cards', 'stats', 'themes']) {
+        openJournal(tab);
+        if (tab === 'stats') el('journalContent').querySelectorAll('details').forEach(d => d.open = true);
+        scan(el('journalModal'), 'journal ' + tab);
+      }
+      profile.stars = 999;
+      profile.journal.cards = CUSTOMERS.map(c => c.id);
+      openJournal('cards');
+      scan(el('journalModal'), 'all postcards');
+      for (const hearts of [10, 25, 50]) {
+        for (const c of CUSTOMERS) profile.hearts[c.id] = hearts;
+        openRecipesModal('customers');
+        scan(el('recipesModal'), 'regulars ' + hearts);
+      }
+      openShopModal('decors');
+      for (const slot of decorStudio.SLOTS) {
+        el('shopList').querySelector('[data-studio-slot="' + slot.id + '"]').click();
+        scan(el('shopModal'), 'studio ' + slot.id);
+      }
+      openChallengesModal();
+      scan(el('challengesModal'), 'stages');
+      startChallenge(1);
+      click('btnSettings');
+      click('btnToggleLang');
+      check(el('dayText').textContent.includes('Màn 1'), 'Vietnamese stage after switch');
+      click('btnToggleLang');
+      close('settingsModal');
+      check(el('dayText').textContent.includes('Stage 1'), 'English stage after switch');
+      scan(el('gameFrame'), 'challenge');
+      challengeState.results = challengeState.queue.map(() => ({ stars: 3 }));
+      finishChallenge();
+      scan(el('challengeResultModal'), 'stage result');
+      startEndlessMode();
+      scan(el('gameFrame'), 'rush');
+      finishEndlessMode();
+      scan(el('endlessModal'), 'rush result');
+      // Late game: Journey, Soulmate Stories, themed shifts, projects and graduation.
+      closeAllModals();
+      const book = el('journalContent');
+      const xpAt = lv => { let sum = 0; for (let i = 1; i < lv; i++) sum += baristaXp.xpForLevel(i); return sum; };
+      for (const c of CUSTOMERS) profile.hearts[c.id] = 50;
+      Object.assign(profile, { coins: 50000, stars: 999 });
+      profile.dailyMeta.tickets = 5;
+      profile.journal.excellent = 25;
+      profile.baristaXp = xpAt(5);
+      for (const tab of ['journey', 'projects']) {
+        openJournal(tab);
+        scan(el('journalModal'), 'locked ' + tab);
+      }
+      profile.baristaXp = xpAt(30);
+      openJournal('workshop');
+      scan(el('journalModal'), 'workshop Lv.30');
+      profile.baristaXp = xpAt(47);
+      openJournal('journey');
+      scan(el('journalModal'), 'graduation Lv.47');
+      profile.baristaXp = 76199;
+      profile.journey.stamps = 9;
+      openJournal('journey');
+      book.querySelector('[data-trip]:enabled').click();
+      scan(el('journalModal'), 'journey and diploma');
+      openJournal('stats');
+      el('journalContent').querySelectorAll('details').forEach(d => d.open = true);
+      scan(el('journalModal'), 'late stats');
+      profile.tales = tales.clean({ active: 'bear', equipped: 'cat', records: {
+        bear: { chapter: 1, style: 0, shifts: 3, progress: 16 },
+        cat: { chapter: 3, style: 1, guest: 'fox' },
+        corgi: { chapter: 2, style: 1 },
+        fox: { chapter: 0, style: 0, shifts: 1, progress: 2 } } });
+      openJournal('tales');
+      scan(el('journalModal'), 'story shelf');
+      for (const id of CUSTOMERS.map(c => c.id)) {
+        openTale(id);
+        scan(el('journalModal'), 'story ' + id);
+      }
+      profile.workshop = workshop.clean({ lab: { done: workshop.series.lab.rounds.map(r => r.id) },
+        festival: { done: workshop.series.festival.rounds.map(r => r.id) }, pace: 'speed' });
+      openJournal('workshop');
+      scan(el('journalModal'), 'themed shifts');
+      const wrong = book.querySelector('[data-workshop="garden"][data-choice]:not([data-choice="' +
+        workshop.choices(workshop.current(profile, 'garden')).answer + '"])');
+      wrong.click();
+      scan(el('journalModal'), 'themed shift wrong pick');
+      book.querySelector('[data-lab-sign-input]').value = 'Na';
+      book.querySelector('[data-lab-sign]').click();
+      check(!/[àáâãèéêìíòóôõùúýăđĩũơưạ-ỹ]/iu.test(el('feedbackFloat').textContent), 'English signature toast');
+      openJournal('projects');
+      scan(el('journalModal'), 'projects');
+      book.querySelector('[data-proj-build="terrace"]').click();
+      scan(el('journalModal'), 'project confirm');
+      book.querySelector('[data-proj-build="terrace"]').click();
+      check(profile.projects.items.terrace.stage === 1 &&
+        !/[àáâãèéêìíòóôõùúýăđĩũơưạ-ỹ]/iu.test(el('feedbackFloat').textContent), 'English project toast');
+      book.querySelector('[data-proj-preview="terrace"][data-preview-stage="2"]').click();
+      scan(el('journalModal'), 'project preview');
+      closeAllModals();
+      profile.needsRestock = false;
+      startDay(profile.day);
+      await delay(500);
+      scan(el('gameFrame'), 'late shift');
+      const boardText = [...el('gradSignboard').querySelectorAll('text')].map(x => Math.round(x.getComputedTextLength()));
+      check(getComputedStyle(el('gradSignboard')).display !== 'none' && boardText.every(w => w <= 92),
+        'Lv.50 board text fits ' + boardText.join('/'));
+      Object.assign(dayState, { servedCount: 6, earnedSales: 120, starsSum: 18,
+        reviews: Array.from({ length: 6 }, () => ({ stars: 3, walkout: false })) });
+      finishDay();
+      check(el('dayModal').classList.contains('open') && !el('dayTale').hidden &&
+        !el('dayWorkshop').hidden, 'late report links');
+      scan(el('dayModal'), 'late report');
+      openTale('bear');
+      book.querySelector('[data-op="brew"]').click();
+      check(gameMode === 'practice', 'story order started');
+      await delay(500);
+      scan(el('gameFrame'), 'story order');
+      click('btnFinishPractice');
+      openJournal('workshop');
+      book.querySelector('[data-workshop="garden"][data-choice="' +
+        workshop.choices(workshop.current(profile, 'garden')).answer + '"]').click();
+      check(gameMode === 'practice', 'themed shift started');
+      await delay(500);
+      scan(el('gameFrame'), 'themed shift order');
+      click('btnFinishPractice');
+      const issues = report.filter(r => r.vietnamese.length || r.overflow.length);
+      check(!issues.length, JSON.stringify(issues));
+      el('result').textContent = 'PASS English scan ' + report.length + ' screens';
+      return;
+    }
+    if (window.oosOnly || window.toastOnly) {
+      if (window.oosOnly) testOutOfStock();
+      else testToast();
+      el('result').textContent = 'PASS '+checks.length+' '+checks.join(', ');
+      return;
+    }
     click('btnStartPlay');
     if (sessionStorage.phase) {
       checks.push(...JSON.parse(sessionStorage.phase));
@@ -1496,7 +2206,7 @@ async function browserTests() {
       const invalid = SaveManager.exportCode({ ...profile, career: { day: 1, queue: [] } });
       click('btnSettings');
       el('saveCodeBox').value = invalid;
-      click('btnImportSave');
+      importSave();
       check(saved().coins === balance && dayState.index === 2 && el('saveMsg').textContent.includes('❌'), 'reject invalid resume');
       closeAllModals();
       profile.coins = 0;
@@ -1520,7 +2230,7 @@ async function browserTests() {
       check(saved().career.index === 1, '95 percent accepted');
       await phaseTwo();
       await phaseThree();
-      if (!window.probeRetention) { await testJourney(); await testTales(); await testWorkshop(); await testOnboarding(); }
+      if (!window.probeRetention) { await testJourney(); await testTales(); await testWorkshop(); await testOnboarding(); await testResultExit(); testToast(); testOutOfStock(); }
       if (el('result').textContent === 'WAIT') el('result').textContent = 'PASS '+checks.length+' '+checks.join(', ');
       return;
     }
@@ -1554,7 +2264,7 @@ async function browserTests() {
     dispenser.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1}));
     window.dispatchEvent(new PointerEvent('pointerup',{pointerId:2}));
     check(pouringLiquid === 'coffee', 'second pointer ignored');
-    click('btnShop');
+    click('btnRecipes');
     check(pouringLiquid === null, 'modal stops pouring');
     closeAllModals();
     startPouring('coffee');
@@ -1640,7 +2350,7 @@ async function browserTests() {
     const code = SaveManager.exportCode(profile);
     click('btnSettings');
     el('saveCodeBox').value = code;
-    click('btnImportSave');
+    importSave();
     check(dayState.day === 2 && profile.coins === 451, 'import');
     click('btnShop');
     const ad = el('btnSponsorAd');

@@ -18,6 +18,7 @@ function manager(store = {}, data) {
     CrazyGames: data && { SDK: { data } }
   };
   env.window = env;
+  require('./vi-context.cjs')(env);
   for (const file of ['recipes','journal','journey','workshop','projects','graduation','tales','friendship','barista-xp','daily-meta','decor-studio','challenges']) {
     vm.runInNewContext(fs.readFileSync('js/'+file+'.js','utf8'), env);
   }
@@ -154,7 +155,7 @@ test('barista56 round trip of progression, currency and first-clear flags on all
   Object.assign(p.decorStudio.equipped,{wall:'sakura_wall',mascot:'ocean_mascot'});
   Object.assign(p.dailyMeta,{tickets:54,lastCheckinDate:'2026-12-31',checkinStep:6,
     exchangeDate:'2026-12-31',exchangeCount:2,questDate:'2026-12-31'});
-  const env={window:{}};
+  const env = require('./vi-context.cjs')();
   vm.runInNewContext(fs.readFileSync('js/daily-meta.js','utf8'),env);
   env.window.BaristaDailyMeta.syncDate(p.dailyMeta,'2026-12-31');
   const q=p.dailyMeta.quests[0];
@@ -186,7 +187,7 @@ test('pre-XP v9 profile receives retroactive XP once and retains hearts and card
 });
 
 test('barista56 basic milestone remains intact when Master and Studio finish in either order', async()=>{
-  const env={window:{}};
+  const env = require('./vi-context.cjs')();
   for(const file of ['recipes','journal','decor-studio']){
     vm.runInNewContext(fs.readFileSync('js/'+file+'.js','utf8'),env);
   }
@@ -447,4 +448,34 @@ test('reducedMotion setting: auto by default, keeps true/false, repairs anything
   for (const [input, out] of [[true,true],[false,false],['auto','auto'],['yes','auto'],[1,'auto'],[undefined,'auto']]) {
     assert.equal(db.migrateAndSanitize({...base, settings:{sound:true, music:true, reducedMotion:input}}).settings.reducedMotion, out, String(input));
   }
+});
+
+test('rt-bp3 previewCode summarises a code without writing anything', () => {
+  const store = {};
+  const sm = manager(store);
+  const s = sm.createDefaultState();
+  s.day = 9; s.coins = 444; s.stars = 31; s.baristaXp = 1200;
+  const code = sm.exportCode(s);
+  const before = JSON.stringify(store);
+  const pre = sm.previewCode(code);
+  assert.equal(pre.ok, true);
+  assert.equal(JSON.stringify(pre.summary), JSON.stringify({ day: 9, coins: 444, stars: 31, baristaXp: 1200 }));
+  assert.equal(JSON.stringify(store), before, 'preview writes nothing');
+  assert.equal(sm.previewCode('BP3.nope').ok, false);
+  assert.equal(sm.previewCode(code, () => false).ok, false, 'validation still applies');
+});
+
+test('pk-pace: saves past day 1 keep the legacy pace, new saves keep v2 across reloads', () => {
+  const sm = manager();
+  assert.equal(sm.createDefaultState().tutorials.pace, 'v2');
+  assert.equal(sm.migrateAndSanitize({ day: 3, ownedLiquids: ['coffee', 'milk', 'matcha', 'taro'], unlockedSignatures: [] }).tutorials.pace, 'legacy');
+  assert.equal(sm.migrateAndSanitize({ day: 1 }).tutorials.pace, 'v2');
+  const fresh = sm.createDefaultState();
+  fresh.day = 5;
+  const reloaded = sm.migrateAndSanitize(JSON.parse(JSON.stringify(fresh)));
+  assert.equal(reloaded.tutorials.pace, 'v2', 'a v2 save stays v2 after day 1');
+  assert.ok(reloaded.tutorials.u_rnd === false);
+  const old = sm.migrateAndSanitize({ day: 3, ownedLiquids: ['coffee', 'milk', 'matcha', 'taro'] });
+  assert.ok(old.ownedLiquids.includes('taro'), 'owned flavors are kept');
+  assert.equal(old.tutorials.u_rnd, true, 'old saves past day 2 see R&D as already open');
 });

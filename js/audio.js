@@ -153,13 +153,15 @@ window.BaristaAudio = (() => {
   }
 
   function setMasterMuted(muted) {
+    if (masterMuted === !!muted) return;
     masterMuted = !!muted;
     if (masterMuted) {
       stopPour();
       if (musicMasterGain && ctx) musicMasterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.04);
+      ctx?.suspend();
     } else {
+      ctx?.resume();
       if (musicEnabled && musicTimer && musicMasterGain && ctx) {
-        if (ctx.state === 'suspended') ctx.resume();
         musicMasterGain.gain.setTargetAtTime(0.72, ctx.currentTime, 0.08);
       }
     }

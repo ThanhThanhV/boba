@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-const env={window:{}};
+const env = require('./vi-context.cjs')();
 for(const file of ['recipes','barista-xp','workshop'])
   vm.runInNewContext(fs.readFileSync('js/'+file+'.js','utf8'),env);
 const {BaristaXP:XP,BaristaWorkshop:W,BARISTA_DATA:data}=env.window;

@@ -3,10 +3,11 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 let seed = 42;
 const env = { console, Math: Object.create(Math), performance,
-  document: {querySelector: () => null, getElementById: () => ({getContext: () => ({})})} };
+  URLSearchParams, location: { search: '?lang=vi' },
+  document: require('./game-document.cjs')() };
 env.Math.random = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 env.window = env;
-for (const file of ['recipes','liquid-physics','journal','barista-xp','journey','workshop','tales','save-manager','game']) {
+for (const file of ['i18n','recipes','liquid-physics','journal','barista-xp','journey','workshop','tales','save-manager','game']) {
   let src = fs.readFileSync('js/'+file+'.js','utf8');
   if (file === 'game') {
     src = src.split("document.addEventListener('contextmenu'")[0] + '(' + compare.toString() + ')();})();';

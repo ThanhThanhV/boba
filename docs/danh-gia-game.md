@@ -56,6 +56,8 @@ Ngoài ra, init gọi save ngay cả khi đọc cloud thất bại. Nếu máy m
 
 **Đề xuất** Hủy lịch cũ trước mọi ghi tức thời, nhập mã và reset. Tuần tự hóa ghi đang chạy, phân biệt lỗi đọc với kho trống, giữ bản tốt gần nhất, hiển thị trạng thái đồng bộ thực. Cho xem trước ngày, xu, sao trước khi nhập mã thay thế. Thử reset, nhập mã, lỗi đọc, hết dung lượng và hai lần lưu sát nhau.
 
+**Đã làm (GĐ1 + GĐ7 `rt-bp3`, 2026-12-31):** hủy lịch, tuần tự hóa ghi, phân biệt lỗi đọc (GĐ1). Nút Khôi phục mã giờ chạm lần 1 để xem trước "Ngày · xu · Lv" của hồ sơ hiện tại và hồ sơ trong mã, chạm lần 2 mới thay (`SaveManager.previewCode`, không ghi gì).
+
 ### C. Nhiệm vụ không khả thi
 
 **Ảnh hưởng cao, công sửa nhỏ.** js/game.js dòng 92–158, 1535–1562, 1618–1629, 2711–2712. Nhiệm vụ rút ngẫu nhiên sau khi tạo đơn nhưng chỉ biết số khách. Ngày 3 luôn có khách ẩn ý và nhà phê bình, hạn chế số đơn có thể mix. Đơn chỉ đổi đá cũng không được tính theo điều kiện hiện tại.
