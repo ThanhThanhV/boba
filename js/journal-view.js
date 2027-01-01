@@ -9,7 +9,7 @@ window.JournalView = (() => {
   function week(profile, active) {
     const j = profile.journal;
     const e = book.week(j,profile.day);
-    const next = book.week(j,e.last+1);
+    const next = book.week({ ...j, since: j.since || e.first }, e.last+1);
     const pending = active && e.metric !== 'clean' ? book.measures(active)[e.metric] : 0;
     const steps = Array.from({length:7},(_,i) => {
       const day = e.first+i;

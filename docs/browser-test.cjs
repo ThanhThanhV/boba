@@ -47,6 +47,7 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', `<body>
   window.stepsOnly = ${process.env.P19_STEPS_ONLY === '1'};
   window.restockOnly = ${process.env.P20_RESTOCK_ONLY === '1'};
   window.titleOnly = ${process.env.P20_TITLE_ONLY === '1'};
+  window.copyOnly = ${process.env.P21_COPY_ONLY === '1'};
   window.gearOnly = ${process.env.P20_GEAR_ONLY === '1'};
   window.scoreOnly = ${process.env.P17_SCORE_ONLY === '1'};
   window.cliffOnly = ${process.env.P17_CLIFF_ONLY === '1'};
@@ -266,7 +267,29 @@ async function browserTests() {
     CoachGuide.positionCoach(); // The native toggle event runs after this synchronous check.
     check(el('dayBreakdown').getClientRects().length && reachable('btnStartNextDay'), 'expand report');
   }
-  function testDailyHot() {
+  function testCopyPolish() {
+    profile = SaveManager.reset();
+    const steps = [...el('helpModal').querySelectorAll('.howto-step')];
+    check(steps.map(step => step.querySelector('.howto-num').textContent).join() === '1,2,3,4,5,'
+      && steps[5].classList.contains('kbd-only'), 'keyboard shortcuts follow steps 1–5');
+    for (const lang of ['vi', 'en']) {
+      check(['help.expiry', 'stock.summary'].every(key => window.I18N.tables[lang][key].includes('✨')),
+        'topping icon in help and stock ' + lang);
+    }
+    openChallengesModal();
+    const rows = [...el('challengesList').querySelectorAll('.challenge-row')];
+    check(rows.some(row => row.classList.contains('locked')) && rows.every(row =>
+      (row.textContent.match(/🔒/g) || []).length === Number(row.classList.contains('locked'))),
+      'one lock per locked stage');
+    check(rows.every(row => {
+      const [desc, reward] = row.querySelectorAll('.shop-info .d');
+      return reward?.textContent.includes(t('challenge.first'))
+        && reward.getBoundingClientRect().top >= desc.getBoundingClientRect().bottom;
+    }), 'stage rewards below descriptions');
+    closeAllModals();
+  }
+
+  function testHotTitle() {
     profile = SaveManager.reset();
     profile.tutorials.pace = 'v2';
     profile.day = 2;
@@ -277,6 +300,17 @@ async function browserTests() {
       line.textContent.includes('+30%') && reachable('btnStartPlay'), 'day 2 hot drink on title');
     const gift = el('startToday').querySelector('.start-today-row');
     const label = gift.querySelector('span');
+    check([label, line, el('btnStartDailyQuests')].every(item => getComputedStyle(item).textAlign === 'left'),
+      'today card rows align left');
+    check(getComputedStyle(el('startLocked')).textWrapStyle === 'balance', 'balanced tomorrow preview');
+    const preview = el('startLocked');
+    renderTomorrow(preview, tomorrowLabel(3));
+    const items = tomorrowItems(3);
+    check(items.some(item => item.includes('Trang trí')) && preview.children.length === items.length &&
+      items.every((item, i) => preview.children[i].textContent.includes(item) &&
+        preview.children[i].getClientRects().length === 1) && preview.scrollWidth <= preview.clientWidth,
+      'tomorrow preview keeps each icon and name together');
+    renderTomorrow(preview, tomorrowLabel(profile.day));
     const claim = el('btnStartCheckin').getBoundingClientRect();
     check(claim.width > 0 && claim.width < gift.getBoundingClientRect().width * 0.45,
       'title gift button takes less than 45% of the row');
@@ -291,6 +325,11 @@ async function browserTests() {
       if (!lines.some(line => line.top <= mid && mid <= line.bottom)) lines.push(rect);
     }
     check(lines.length >= 1 && lines.length <= 2, 'title gift text lines: ' + lines.length);
+    return hot;
+  }
+
+  function testDailyHot() {
+    const hot = testHotTitle();
     hideStartScreen();
     startDay(2);
     const match = dayState.queue.find(o => o.isDailyHot);
@@ -636,6 +675,10 @@ async function browserTests() {
     profile.career = null;
     startDay(2);
     check(['desktopLeft', 'desktopRight'].every(id => shown(id) === desktop), 'panel visibility');
+    for (const id of ['recipesModal', 'challengesModal', 'questsModal', 'settingsModal']) {
+      check(getComputedStyle(el(id).querySelector('.modal-box')).maxWidth === (desktop ? '376px' : '350px'),
+        id + ' responsive width');
+    }
     if (!desktop) {
       check(Math.abs(frame().width - w) < 1.5 && document.documentElement.scrollWidth <= w, 'phone frame');
       return;
@@ -653,7 +696,26 @@ async function browserTests() {
     const q = dayState.quests[0];
     updateQuestProgress(q.id, q.target);
     check(el('desktopQuests').querySelector('progress').value === q.target &&
-      !q.claimed && !el('desktopRight').querySelector('button'), 'read-only quest progress');
+      !q.claimed && !el('desktopQuests').querySelector('button'), 'read-only quest progress');
+    const count = el('desktopQuests').querySelector('p span');
+    check(count.getClientRects().length === 1 && count.offsetTop === count.parentNode.offsetTop &&
+      getComputedStyle(count).whiteSpace === 'nowrap', 'quest count stays beside title');
+    const trays = [...el('toppingsRow').querySelectorAll('.top-btn')];
+    check(trays[0].dataset.kbd === 'Q' && [3, 4].every(i =>
+      trays[i].textContent.includes('🔒') && !trays[i].hasAttribute('data-kbd')), 'locked trays hide R and T');
+    check(el('desktopGoal').matches('button') && el('desktopGoal').onclick === el('goalStrip').onclick,
+      'desktop goal shares HUD action');
+    click('desktopGoal');
+    const modal = document.querySelector('.modal-overlay.open');
+    check(modal?.id === 'questsModal' && modal.querySelector('[data-quest-tab="daily"].active'),
+      'desktop goal opens daily gift');
+    for (const panel of document.querySelectorAll('.desktop-panel')) {
+      const style = getComputedStyle(panel);
+      check(Number(style.opacity) < .5 && style.pointerEvents === 'none', panel.id + ' inactive behind modal');
+    }
+    modal.querySelector('[data-close-modal]').click();
+    check(getComputedStyle(el('desktopGoal')).pointerEvents === 'auto' &&
+      getComputedStyle(el('desktopRight')).opacity === '1', 'panels restored after close');
     const title = el('desktopLeft').querySelector('h2');
     const before = title.textContent;
     click('btnToggleLang');
@@ -678,6 +740,18 @@ async function browserTests() {
     check(gone('desktopLayers') && el('desktopDrink').textContent === t('order.guess'), 'mystery hidden');
     revealMysteryHint();
     check(shown('desktopLayers') && el('desktopDrink').textContent === order.recipe.name, 'mystery revealed');
+    click('btnToggleLang');
+    profile.career = null;
+    startDay(4);
+    openRecipesModal('recipes');
+    const recipes = [...el('recipesList').querySelectorAll('.recipe-item')].slice(0, 5);
+    check(recipes.length === 5 && recipes.every(row => row.querySelector('.practice-small') &&
+      ['.t', '.d'].every(selector => {
+        const line = row.querySelector(selector);
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        return range.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(line).fontSize);
+      })), 'first five recipe prices and ingredients fit on their lines');
   }
 
   function testCozy() {
@@ -768,7 +842,9 @@ async function browserTests() {
       finishDay();
       el('dayModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
       const button = el('btnDayNextGoal');
-      const goal = BaristaGoals.getNextGoal(profile, BARISTA_DATA);
+      const goal = BaristaGoals.getNextGoal(profile, BARISTA_DATA, {
+        skipDaily: day === 1 || shown('btnDayCheckin')
+      });
       const bar = getComputedStyle(button, '::after');
       check(button.style.getPropertyValue('--goal-progress') === goal.pct + '%' &&
         parseFloat(bar.height) > 0 && bar.backgroundImage !== 'none', 'goal progress day ' + day);
@@ -785,6 +861,9 @@ async function browserTests() {
     check(el('dayUnlockNews').textContent === t('start.tomorrow', { items: tomorrowItems(1).slice(0, 2).join(' · ') }),
       'report prioritizes at most two opening milestones');
     const preview = el('dayComebackText');
+    check(!el('dayModal').innerText.includes(t('goal.claim')), 'day 1 has no gift claim');
+    check(shown('btnDayOpenShop') && el('btnDayOpenShop').offsetWidth === el('btnStartNextDay').offsetWidth,
+      'upgrade fills the row without an ad');
     check(row.checkVisibility() && gone('btnDayCheckin') && lastReminderReport === -Infinity &&
       preview.textContent === t('report.day2Preview', { label: dailyMeta.CHECKIN_REWARDS[0].label }),
       'day 1 previews the first gift without a claim button');
@@ -793,6 +872,8 @@ async function browserTests() {
     report(2);
     check(row.checkVisibility() && reachable('btnDayCheckin') &&
       row.textContent.includes(dailyMeta.CHECKIN_REWARDS[0].label), 'day 2 gift');
+    check(BaristaGoals.getNextGoal(profile, BARISTA_DATA).id === 'daily_meta' &&
+      !el('btnDayNextGoal').textContent.includes(t('goal.claim')), 'only the report skips the duplicate gift goal');
     // Isolate check-in from any quest completed by finishing the shift.
     for (const quest of profile.dailyMeta.quests) quest.progress = 0;
     const coins = profile.coins;
@@ -855,6 +936,18 @@ async function browserTests() {
     check(row.checkVisibility() && reachable('btnDayCheckin'), 'unclaimed gift repeats even after reminder');
     click('btnDayCheckin');
     check(gone('dayComeback'), 'later claim does not repeat reminder');
+    profile = SaveManager.reset();
+    profile.tutorials.pace = 'v2';
+    lastReminderReport = -Infinity;
+    report(2);
+    openQuestsModal('daily');
+    click('btnDailyCheckin');
+    el('questsModal').querySelector('[data-close-modal]').click();
+    check(el('dayModal').classList.contains('open') && row.checkVisibility() && gone('btnDayCheckin') &&
+      preview.textContent.includes(dailyMeta.CHECKIN_REWARDS[1].label), 'report reflects claim via quests');
+    const next = BaristaGoals.getNextGoal(profile, BARISTA_DATA);
+    check(el('btnDayNextGoal').textContent === t(next.ready ? 'report.ready' : 'report.next', { goal: goalLabel(next) }),
+      'report refreshes goal after closing quests');
     showStartScreen();
   }
   function testRentReport() {
@@ -1954,6 +2047,25 @@ async function browserTests() {
     addTopping('boba');
     resetCurrentCup();
     check(dayTwoBoba > 0 && saved().toppingStock.boba === dayTwoBoba - 1, 'day 2 discard costs boba');
+    profile.toppingStock.berry = 0;
+    refreshDispenserStockBadges();
+    check(document.querySelector('.top-btn[data-top="berry"] .stock-tag').textContent === '🔒', 'day 2 berry still locked');
+    startDay(3);
+    const customBerry = document.querySelector('.top-btn[data-top="berry"]');
+    order.toppings = [];
+    refreshDispenserStockBadges();
+    check(customBerry.querySelector('.stock-tag.idle')?.textContent === '0'
+      && customBerry.getAttribute('aria-label') === TOPPINGS.berry.name, 'day 3 empty berry available for custom orders');
+    order.toppings = ['berry'];
+    refreshDispenserStockBadges();
+    check(customBerry.querySelector('.stock-tag.empty')?.textContent === t('play.out'), 'requested berry sold out');
+
+    const oldProfile = { ...profile, day: 31, journal: { ...profile.journal, since: 0 } };
+    JournalView.render('week', oldProfile, null);
+    const log = el('journalContent');
+    check(log.querySelector('.log-event h3').textContent.includes(t('week.good'))
+      && log.querySelector('.log-row b').textContent === t('week.excellent')
+      && oldProfile.journal.since === 0, 'unstarted journal previews the second event without starting the week');
     showStartScreen();
     window.paceV2 = false;
   }
@@ -2393,6 +2505,7 @@ async function browserTests() {
 
     testRestockCoaches();
     testRentReport();
+    testCopyPolish();
     testDailyHot();
     testFriendMoments();
     testProjectReport();
@@ -2502,6 +2615,13 @@ async function browserTests() {
     check(!el('btnForecast').hidden && bubbleVisible('forecast') && el('coachIcon').textContent === '📊'
       && el('btnForecast').classList.contains('coach-target'), 'day 4 shows forecast button and coach');
     check(reachable('btnConfirmOpenDay'), 'forecast coach never covers open button');
+    const openDay = el('btnConfirmOpenDay');
+    const sheet = openDay.closest('.modal-box');
+    const gap = sheet.getBoundingClientRect().bottom - openDay.getBoundingClientRect().bottom;
+    const scale = sheet.getBoundingClientRect().height / sheet.offsetHeight;
+    check(getComputedStyle(openDay, '::after').boxShadow !== 'none'
+      && gap <= (parseFloat(getComputedStyle(openDay).marginBottom) + sheet.clientTop + 1) * scale,
+      'day 4 sticky backing covers the gap below Open Day: ' + gap);
     click('btnForecast');
     check(el('forecastModal').classList.contains('open') && profile.tutorials.c_forecast === true, 'forecast opens and marks forecast coach seen');
     check(bubbleVisible('budget_slider')
@@ -2913,6 +3033,17 @@ async function browserTests() {
     profile = SaveManager.reset();
     profile.day = 1;
     openSettingsModal();
+    settleCoach('settingsModal');
+    const settingsClose = el('settingsModal').querySelector('[data-close-modal]');
+    const closeRect = settingsClose.getBoundingClientRect();
+    check(reachable('btnBackToTitle') && closeRect.bottom <= innerHeight
+      && document.elementFromPoint(closeRect.x + closeRect.width / 2, closeRect.bottom - 4) === settingsClose,
+      'settings footer reachable immediately');
+    const exportLabel = document.createRange();
+    exportLabel.selectNodeContents(el('btnExportSave'));
+    const labelRects = [...exportLabel.getClientRects()];
+    check(Math.max(...labelRects.map(r => r.top)) < Math.min(...labelRects.map(r => r.bottom)),
+      'export label fits one line');
     check(el('coachBubble').hidden, 'day 1 settings shows no backup coach');
     closeAllModals();
     profile.day = 2;
@@ -4501,6 +4632,12 @@ async function browserTests() {
   }
 
   try {
+    if (window.copyOnly) {
+      testHotTitle();
+      testCopyPolish();
+      el('result').textContent = 'PASS ' + checks.join(', ');
+      return;
+    }
     if (window.titleOnly) {
       await testTitleFade();
       el('result').textContent = 'PASS ' + checks.join(', ');

@@ -6,7 +6,7 @@ window.BaristaGoals = (() => {
     return Math.max(0, Math.min(100, Math.round((cur / target) * 100)));
   }
 
-  function getNextGoal(profile, data) {
+  function getNextGoal(profile, data, { skipDaily = false } = {}) {
     const { LIQUIDS, CUSTOMERS, EQUIPMENT, DECORS, BRANCHES, SHOP_RANKS, SIGNATURE_RECIPES, CUP_SKINS } = data;
     const book = window.BaristaJournal;
     // Day pacing from game.js: never point at a mode that is still closed or an item not yet on sale.
@@ -17,7 +17,7 @@ window.BaristaGoals = (() => {
 
     // Daily Meta (Pending real-day check-in or completed daily quest)
     const dailyMetaMod = window.BaristaDailyMeta;
-    if (dailyMetaMod && profile.dailyMeta && dailyOk()) {
+    if (!skipDaily && dailyMetaMod && profile.dailyMeta && dailyOk()) {
       const now = new Date();
       const isoToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       if (dailyMetaMod.hasPendingClaims(profile.dailyMeta, isoToday)) {
