@@ -30,8 +30,8 @@ test('Cozy Mode explains the missing speed bonus in both languages', () => {
 
 test('day 1 previews the configured check-in reward and daily hot drink in both languages', () => {
   const reward = { label: '+73 🪙' };
-  assert.equal(load('?lang=vi').t('report.day2Preview', reward), '🎁 Ngày 2: điểm danh +73 🪙 · Món Hot mới');
-  assert.equal(load('?lang=en').t('report.day2Preview', reward), '🎁 Day 2: check in for +73 🪙 · Daily Hot Drink');
+  assert.equal(load('?lang=vi').t('report.day2Preview', reward), '🎁 Ngày 2: điểm danh +73 🪙 · món Hot');
+  assert.equal(load('?lang=en').t('report.day2Preview', reward), '🎁 Day 2: check in +73 🪙 · Hot drink');
 });
 
 test('set bonus and signature badges use translations', () => {
@@ -222,4 +222,30 @@ test('save migration preserves supported languages and leaves legacy saves autom
     const state = db.migrateAndSanitize({ ...base, settings: { lang } });
     assert.equal(state.settings.lang, ['vi', 'en'].includes(lang) ? lang : undefined);
   }
+});
+
+// p18-limit: keep on-screen copy short so players read it at a glance.
+// Words = tokens with a letter or digit, after removing HTML tags and {placeholders}; emoji don't count.
+test('on-screen copy stays within the p18 word limits in both languages', () => {
+  const { vi, en } = load().tables;
+  const words = s => s.replace(/<[^>]*>/g, ' ').replace(/\{\w+\}/g, ' ').split(/\s+/)
+    .filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+  const limits = { coach: 8, guide: 7, play: 6, report: 8, tray: 3, help: 8 };
+  // Each exception says why the text may be longer.
+  const exceptions = {
+    'tray.hold': 'tooltip (title) on the jar, not shown on touch screens',
+    'tray.tap': 'tooltip (title) on the bin, not shown on touch screens',
+    'tray.locked': 'tooltip (title) explaining a locked bin',
+    'report.saveWarning': 'save-loss warning: must stay explicit (not cut in p18)'
+  };
+  const over = [];
+  for (const [lang, table] of [['vi', vi], ['en', en]]) {
+    for (const [key, value] of Object.entries(table)) {
+      const limit = limits[key.split('.')[0]];
+      if (!limit || Object.hasOwn(exceptions, key)) continue;
+      if (words(value) > limit) over.push(`${lang} ${key} (${words(value)}>${limit}): ${value}`);
+    }
+  }
+  assert.deepEqual(over, []);
+  for (const [key, why] of Object.entries(exceptions)) assert.ok(Object.hasOwn(vi, key) && why.length > 10, key);
 });

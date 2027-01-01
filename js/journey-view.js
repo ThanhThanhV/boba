@@ -62,7 +62,7 @@ window.JourneyView = (() => {
         <span style="border-color:${color}">${icon}</span> #${n}</button>`;
     }
     const circles=Array.from({length:4},(_,i)=>`<i class="${i<j.stamps%4?'ink':''}">${i<j.stamps%4?'🐾':i+1}</i>`).join('');
-    return choices(p)+`<p>${tr('trip.rules')}</p>
+    return choices(p)+`${window.I18N.helpBlock(tr('trip.rules'), 'helpTrip')}
       <div class="trip-book"><b>${tr('trip.album', { n: j.stamps })}</b>
       <div class="trip-stamps">${circles}</div>
       ${tr('trip.more', { n: 4-j.stamps%4, next: total+1 })}</div>

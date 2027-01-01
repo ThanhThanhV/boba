@@ -840,8 +840,8 @@ async function browserTests() {
       if (day === 2) {
         check(costs === t('report.costs'), 'no rent in day 2 expenses');
         check(note.checkVisibility() && note.getBoundingClientRect().bottom <= note.parentElement.getBoundingClientRect().bottom
-          && note.textContent === t('report.custom') + ' ' +
-          t('report.rentTomorrow', { n: rent }), 'day 2 shows custom orders then rent before expanding');
+          && [...note.querySelectorAll('.note-chip')].map(c => c.textContent).join('|') === t('report.custom') + '|' +
+          t('report.rentTomorrow', { n: rent }), 'day 2 shows custom orders then rent as two chips before expanding');
       } else {
         check(costs === t('report.costs') + ' ' + t('report.includesRent', { n: rent })
           && !note.checkVisibility(), 'day 3 shows rent in expenses and retires the warning');
@@ -2043,6 +2043,7 @@ async function browserTests() {
     check(dayState.queue.map(o => o.recipe.id).join(',') === 'boba_milk,iced_coffee,bac_xiu,matcha_cream'
       && order.recipe.id === 'boba_milk' && profile.toppingStock.boba === 3, 'first day menu and boba stock');
     dayState.index = 1;
+    profile.tutorials.favorite = true; // a random "favorite" note would stand in for the step line
     loadNextCustomer();
     const guide = () => el('pourGuide').textContent;
     cup.layers = [{ liquid: 'coffee', amount: 0.92 }];
@@ -2051,7 +2052,8 @@ async function browserTests() {
       && !el('orderChecklist').firstElementChild.classList.contains('done'), 'under 95% asks to top up, no tick');
     cup.layers = [{ liquid: 'coffee', amount: 0.97 }];
     updateChecklistAndHints();
-    check(guide().includes('Đá viên'), 'full cup moves on to ice');
+    check(guide().includes('Đá'), 'full cup moves on to ice');
+    check(el('tutPointer').style.display === 'block' && el('pourGuide').hidden, 'guide hand on: no second instruction bubble');
     for (let i = 0; i < order.ice; i++) addTopping('ice');
     updateChecklistAndHints();
     check(guide().includes('GIAO LY'), 'complete cup points to serve');
@@ -2086,7 +2088,8 @@ async function browserTests() {
     }
     cup.layers = [{ liquid: order.layers[0].liquid, amount: order.layers[0].amount - 0.08 }];
     updateChecklistAndHints();
-    check(guide().includes(LIQUIDS[order.layers[1].liquid].short) && !guide().includes('GIAO LY'), 'second layer guided after a short first one');
+    check(guide().includes('Mới!') && !guide().includes('GIAO LY') && el('tutPointer').style.display === 'block'
+      && document.querySelector(`.liquid-btn[data-liquid="${order.layers[1].liquid}"]`) !== null, 'second layer guided after a short first one');
     cup.layers = structuredClone(order.layers);
     for (let i = 0; i < order.ice; i++) addTopping('ice');
     order.toppings.forEach(t => addTopping(t));
@@ -2185,7 +2188,14 @@ async function browserTests() {
     check(el('coachBubble').hidden && !profile.tutorials.c_restock_shop && reachable('btnConfirmOpenDay')
       && !el('restockModal').querySelector('.modal-box').scrollTop, 'day 2 ready to open without scrolling or shop coach');
     check(!manual().open && manual().querySelector('summary').textContent === t('stock.manual')
-      && rules() === t('stock.summaryShort'), 'day 2 compact rules and collapsed manual list');
+      && el('restockTutBox').hidden && el('btnRestockHelp').getAttribute('aria-expanded') === 'false',
+      'day 2 rules stay behind ? and manual list is collapsed');
+    check(!el('restockList').querySelector('.restock-draft-hint'), 'no draft hint sentence (p18)');
+    click('btnRestockHelp');
+    check(!el('restockTutBox').hidden && rules() === t('stock.summary') && el('btnRestockHelp').getAttribute('aria-expanded') === 'true',
+      '? opens the stock rules');
+    click('btnRestockHelp');
+    check(el('restockTutBox').hidden, '? closes the stock rules');
 
     // Stepper +/- and reset tests (draft-only until confirming open day)
     el('btnResetRestockDraft').click();
@@ -2223,7 +2233,7 @@ async function browserTests() {
     openRestockModal(4);
     el('restockModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
     CoachGuide.positionCoach();
-    check(!manual() && rules() === t('stock.summary'), 'day 4 restores full restock');
+    check(!manual() && el('restockTutBox').hidden, 'day 4 restores full restock');
     check(!el('btnForecast').hidden && bubbleVisible('forecast') && el('coachIcon').textContent === '📊'
       && el('btnForecast').classList.contains('coach-target'), 'day 4 shows forecast button and coach');
     check(reachable('btnConfirmOpenDay'), 'forecast coach never covers open button');
@@ -2282,12 +2292,11 @@ async function browserTests() {
     profile.day = 2;
     showStartScreen();
     settleCoach();
-    check(bubbleVisible('checkin') && el('btnStartCheckin').classList.contains('coach-target')
-      && reachable('btnStartPlay'), 'day 2 start screen shows checkin coach and keeps play reachable');
+    // p18: the check-in button explains itself, so Day 2 opens with no coach at all.
+    check(el('coachBubble').hidden && reachable('btnStartPlay'), 'day 2 start screen shows no checkin coach');
     el('btnStartCheckin').click();
     settleCoach();
-    check(profile.tutorials.c_checkin === true && el('coachBubble').hidden
-      && !profile.tutorials.c_settings && reachable('btnStartPlay'), 'checkin ends without settings coach');
+    check(el('coachBubble').hidden && !profile.tutorials.c_settings && reachable('btnStartPlay'), 'checkin ends without settings coach');
     click('btnStartSettings');
     settleCoach('settingsModal');
     check(el('settingsModal').classList.contains('open')
@@ -2305,14 +2314,12 @@ async function browserTests() {
     dayState.reviews = Array.from({ length: 4 }, () => ({ stars: 3, walkout: false }));
     finishDay();
     settleCoach('dayModal');
-    check(bubbleVisible('shop') && el('btnDayOpenShop').classList.contains('coach-target')
-      && reachable('btnStartNextDay'), 'day 1 report shows shop coach without covering next-day button');
+    check(el('coachBubble').hidden && reachable('btnStartNextDay'), 'day 1 report shows no shop coach (p18)');
     el('dayDetails').querySelector('summary').click();
     settleCoach('dayModal');
     check(reachable('btnStartNextDay'), 'expanded day 1 report still keeps next-day button reachable');
     click('btnDayOpenShop');
-    check(profile.tutorials.c_shop === true && el('shopModal').classList.contains('open')
-      && el('coachBubble').hidden, 'clicking report shop button dismisses shop coach and opens flavors tab');
+    check(el('shopModal').classList.contains('open') && el('coachBubble').hidden, 'report shop button opens flavors tab');
 
     // 3. Shop tabs (equipment, decors, branches) each show their coach on first visit and dismiss on tap
     const equipTab = document.querySelector('.shop-tab[data-shop-tab="equipment"]');
@@ -2334,17 +2341,13 @@ async function browserTests() {
     check(visibleTabs() === 'ingredients,equipment,decors', 'day 4 adds decor');
     decorTab.click();
     settleCoach('shopModal');
-    check(bubbleVisible('shop_decor') && decorTab.classList.contains('coach-target'), 'first decors tab visit shows coach');
-    decorTab.click();
-    check(profile.tutorials.c_shop_decor === true && el('coachBubble').hidden, 'clicking decors tab dismisses coach');
+    check(el('coachBubble').hidden, 'decors tab needs no coach (p18)');
     profile.day = 5;
     openShopModal('ingredients');
     check(visibleTabs() === 'ingredients,equipment,decors,branches', 'day 5 shows all shop tabs');
     branchTab.click();
     settleCoach('shopModal');
-    check(bubbleVisible('shop_branches') && branchTab.classList.contains('coach-target'), 'first branches tab visit shows coach');
-    branchTab.click();
-    check(profile.tutorials.c_shop_branches === true && el('coachBubble').hidden, 'clicking branches tab dismisses coach');
+    check(el('coachBubble').hidden, 'branches tab needs no coach (p18)');
 
     // 4. Shop unlock items: helper (Day 10), skins (Day 12), studio (Day 14)
     profile.day = 10; profile.coins = 1000;
@@ -2413,10 +2416,7 @@ async function browserTests() {
     profile.day = 2; profile.dailyMeta = dailyMeta.clean();
     openQuestsModal('shift');
     settleCoach('questsModal');
-    const dailyTabBtn = document.querySelector('.shop-tab[data-quest-tab="daily"]');
-    check(bubbleVisible('daily_tab') && dailyTabBtn.classList.contains('coach-target'), 'day 2 quests shows daily_tab coach');
-    dailyTabBtn.click();
-    check(profile.tutorials.c_daily_tab === true && el('coachBubble').hidden, 'clicking daily tab dismisses coach');
+    check(el('coachBubble').hidden, 'day 2 quests shows no daily_tab coach (p18)');
 
     profile.day = 14; profile.coins = 1000;
     openQuestsModal('daily');
@@ -2465,22 +2465,7 @@ async function browserTests() {
     click('btnConfirmOpenDay');
     check(dayState.active && dayState.day === 2 && profile.coins === 60 - cost, 'second tap pays and starts day 2');
     settleCoach();
-    check(bubbleVisible('quests') && el('btnQuests').classList.contains('coach-target')
-      && !shown('tutPointer') && reachable('btnServe'), 'day 2 shift start shows quests HUD coach without hand or covering serve');
-    const pat0 = order.patience;
-    tick(lastTs + 5000);
-    check(order.patience === pat0, 'customer patience pauses while HUD coach bubble is open');
-    document.body.click();
-    check(profile.tutorials.c_quests === true && el('coachBubble').hidden, 'any click dismisses HUD coach');
-    tick(lastTs + 100);
-    check(Math.abs(order.patience - (pat0 - 0.1)) < 1e-6, 'dismissing HUD coach resets lastTs without accumulated decay');
-
-    // Max 1 HUD coach per shift: even with c_shop=false, closing a modal on customer 0 must not show a 2nd HUD coach
-    check(profile.tutorials.c_shop === false, 'shop coach still unseen during day 2 shift');
-    click('btnSettings');
-    closeAllModals();
-    restoreUnderlyingModal();
-    check(el('coachBubble').hidden, 'at most one HUD coach per shift');
+    check(el('coachBubble').hidden && reachable('btnServe'), 'day 2 shift starts with no HUD coach (p18)');
 
     // Only on the first customer of the shift
     profile = SaveManager.reset();
@@ -2503,10 +2488,7 @@ async function browserTests() {
     profile.tutorials.c_quests = true;
     startDay(3);
     settleCoach();
-    check(bubbleVisible('recipes') && el('btnRecipes').classList.contains('coach-target')
-      && reachable('btnServe'), 'day 3 shift start shows recipes HUD coach');
-    await delay(5100);
-    check(profile.tutorials.c_recipes === true && el('coachBubble').hidden, 'HUD coach expires after five seconds');
+    check(el('coachBubble').hidden && reachable('btnServe'), 'day 3 shift starts with no recipes coach (p18)');
 
     // Lv.15 swap_goal HUD coach when a journey goal is pinned
     profile = SaveManager.reset();
@@ -2519,7 +2501,28 @@ async function browserTests() {
     profile.tutorials.c_shop = true;
     startDay(4);
     settleCoach();
-    check(bubbleVisible('swap_goal') && el('btnSwapGoal').classList.contains('coach-target'), 'Lv.15 pinned goal shows swap_goal HUD coach');
+    check(bubbleVisible('swap_goal') && el('btnSwapGoal').classList.contains('coach-target')
+      && !shown('tutPointer') && reachable('btnServe'), 'Lv.15 pinned goal shows swap_goal HUD coach');
+    const pat0 = order.patience;
+    tick(lastTs + 5000);
+    check(order.patience === pat0, 'customer patience pauses while HUD coach bubble is open');
+    document.body.click();
+    check(profile.tutorials.c_swap_goal === true && el('coachBubble').hidden, 'any click dismisses HUD coach');
+    tick(lastTs + 100);
+    check(Math.abs(order.patience - (pat0 - 0.1)) < 1e-6, 'dismissing HUD coach resets lastTs without accumulated decay');
+    click('btnSettings');
+    closeAllModals();
+    restoreUnderlyingModal();
+    check(el('coachBubble').hidden, 'at most one HUD coach per shift');
+    profile.tutorials.c_swap_goal = false;
+    startDay(4);
+    settleCoach();
+    check(bubbleVisible('swap_goal'), 'swap_goal coach shows again while unseen');
+    await delay(5100);
+    check(profile.tutorials.c_swap_goal === true && el('coachBubble').hidden, 'HUD coach expires after five seconds');
+    profile.tutorials.c_swap_goal = false;
+    startDay(4);
+    settleCoach();
     click('btnSwapGoal');
     check(profile.tutorials.c_swap_goal === true && el('coachBubble').hidden, 'clicking swap_goal dismisses coach');
 
@@ -2529,23 +2532,17 @@ async function browserTests() {
     profile.tutorials.c_checkin = true;
     showStartScreen();
     settleCoach();
-    check(bubbleVisible('modes') && el('btnModes').classList.contains('coach-target')
-      && reachable('btnStartPlay'), 'day 3 start screen shows modes coach and keeps play reachable');
+    check(el('coachBubble').hidden && reachable('btnStartPlay'), 'day 3 start screen shows no modes coach (p18)');
     click('btnModes');
     settleCoach('modesModal');
-    check(profile.tutorials.c_modes === true && bubbleVisible('practice')
-      && el('btnPractice').classList.contains('coach-target'), 'opening modes dismisses modes coach and shows practice coach');
-    click('btnCoachOk');
-    check(profile.tutorials.c_practice === true && el('coachBubble').hidden, 'dismissing practice coach');
+    check(el('coachBubble').hidden, 'modes modal shows no practice coach (p18)');
     closeAllModals();
 
     profile.day = 6;
     showStartScreen();
     click('btnModes');
     settleCoach('modesModal');
-    check(bubbleVisible('endless') && el('btnStartEndless').classList.contains('coach-target'), 'day 6 modes modal shows endless coach');
-    click('btnCoachOk');
-    check(profile.tutorials.c_endless === true && el('coachBubble').hidden, 'dismissing endless coach');
+    check(el('coachBubble').hidden, 'day 6 modes modal shows no endless coach (p18)');
     closeAllModals();
 
     profile.day = 9;
@@ -2599,15 +2596,11 @@ async function browserTests() {
     profile.tutorials.c_checkin = true; profile.tutorials.c_modes = true;
     showStartScreen();
     settleCoach();
-    check(bubbleVisible('journal') && el('btnStartJournal').classList.contains('coach-target')
-      && reachable('btnStartPlay'), 'day 4 start screen shows journal coach');
+    check(el('coachBubble').hidden && reachable('btnStartPlay'), 'day 4 start screen shows no journal coach (p18)');
     click('btnStartJournal');
     settleCoach('journalModal');
-    check(profile.tutorials.c_journal === true && bubbleVisible('themes')
-      && document.querySelector('[data-journal="themes"]').classList.contains('coach-target'),
-      'opening journal dismisses journal coach and shows themes coach');
+    check(el('coachBubble').hidden, 'journal opens with no themes coach (p18)');
     document.querySelector('[data-journal="themes"]').click();
-    check(profile.tutorials.c_themes === true && el('coachBubble').hidden, 'clicking themes tab dismisses themes coach');
 
     document.querySelector('[data-journal="cards"]').click();
     settleCoach('journalModal');
@@ -2678,9 +2671,9 @@ async function browserTests() {
     el('modesModal').classList.add('open');
     CoachGuide.syncCoach('modes', { day: profile.day });
     settleCoach('modesModal');
-    check(bubbleVisible('practice'), 'modes coach allowed when modes modal opened');
+    check(bubbleVisible('challenges'), 'modes coach allowed when modes modal opened');
     click('btnCoachOk');
-    check(profile.tutorials.c_practice === true && localStorage.getItem(storageKey) === saveBeforePractice,
+    check(profile.tutorials.c_challenges === true && localStorage.getItem(storageKey) === saveBeforePractice,
       'dismissing coach in practice never writes save');
     closeAllModals();
 
@@ -2754,7 +2747,8 @@ async function browserTests() {
     for (let i = 0; i < order.ice; i++) addTopping('ice');
     updateChecklistAndHints();
     updateServeButton();
-    check(guideStep().includes('Croissant') && !guideStep().includes('GIAO LY')
+    // p18: one line at a time, the "New!" pastry note stands in for the step line.
+    check(!guideStep().includes('GIAO LY') && guideNews().includes(t('coach.snack_tray'))
       && !el('btnServe').classList.contains('ready-pulse'), 'updateChecklistAndHints reminds pastry before serve');
     // Tap croissant on tray -> marks c_snack_tray seen, clears news, ready-pulse turns on
     el('snackTrayBar').querySelector('.snack-btn.needed-hint').click();
@@ -2773,8 +2767,9 @@ async function browserTests() {
     cup.layers = structuredClone(order.layers);
     for (let i = 0; i < order.ice; i++) addTopping('ice');
     updateChecklistAndHints();
-    check(!guideEl().hidden && guideEl().textContent.includes('Mochi') && !guideEl().textContent.includes('GIAO LY')
-      && !guideNews(), 'snack step reminder still works after c_snack_tray seen');
+    // p18: the hand points at the pastry, so the step text is kept but the bubble stays hidden.
+    check(guideEl().textContent.includes('Mochi') && !guideEl().textContent.includes('GIAO LY')
+      && !guideNews() && el('tutPointer').style.display === 'block' && guideEl().hidden, 'snack step reminder still works after c_snack_tray seen');
     guidedTutorialActive = false;
 
     // 2. Tray 2 pager: "✨ Mới!" when needed flavor lives on Tray 2, dismissed on switching to Tray 2
@@ -3118,7 +3113,8 @@ async function browserTests() {
     Object.assign(order, {
       layers: [{ liquid: 'coffee', amount: .4 }, { liquid: 'milk', amount: .3 },
         { liquid: 'matcha', amount: .3 }],
-      ice: 3, toppings: ['boba', 'cream'], snack: 'croissant', needsShake: true
+      ice: 3, toppings: ['boba', 'cream'], snack: 'croissant', needsShake: true,
+      hasToppingMod: true // a special request keeps the customer line on the ticket (p18)
     });
     cup.layers = [{ ...order.layers[0] }];
     renderOrderTicket();
@@ -3155,6 +3151,49 @@ async function browserTests() {
     ticket.classList.remove('mystery-order');
   }
 
+  // p18-chips: special requests and layer order are taught by the chips, not by a sentence.
+  function testRequestChips() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    profile.day = 6; profile.needsRestock = false; profile.coins = 500;
+    click('btnStartPlay');
+    const base = RECIPES.find(r => r.id === 'boba_milk');
+    order = makeSingleOrder(base, CUSTOMERS[0], false, false, 6, -1, { basic: true });
+    Object.assign(order, { ice: 4, toppings: ['cream'], hasToppingMod: true });
+    order.quote = orderQuote(base, order.ice, order.toppings, null);
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    renderOrderTicket(); updateChecklistAndHints(); fitOrderTicket();
+    const chips = [...el('orderChecklist').querySelectorAll('.check-chip')];
+    const byText = s => chips.find(c => c.textContent.includes(s));
+    check(el('orderQuote').hidden, 'special request hides the sentence');
+    check(byText(TOPPINGS.cream.name)?.classList.contains('chip-mod') && byText(TOPPINGS.cream.name).textContent.startsWith('+'),
+      'added topping chip is marked +');
+    check(byText(TOPPINGS.boba.name)?.classList.contains('chip-removed')
+      && getComputedStyle(byText(TOPPINGS.boba.name)).textDecorationLine.includes('line-through'), 'removed topping chip is struck through');
+    check(byText('🧊')?.classList.contains('chip-mod') && byText('🧊').textContent.includes('▲'), 'extra ice chip shows ▲');
+    check(el('orderChecklist').getAttribute('aria-label') === order.quote, 'request still read as a sentence by screen readers');
+    const tk = el('orderTicket');
+    check(tk.scrollHeight <= tk.clientHeight + 1, 'request chips fit the ticket');
+    // Layered drink: liquid chips numbered bottom to top
+    const layeredRec = [...RECIPES, ...SIGNATURE_RECIPES].find(r => r.layers.length >= 2);
+    order = makeSingleOrder(layeredRec, CUSTOMERS[0], false, false, 6, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    renderOrderTicket(); updateChecklistAndHints();
+    const liq = [...el('orderChecklist').querySelectorAll('.check-chip')].slice(0, 2).map(c => c.textContent);
+    check(liq[0].startsWith('①') && liq[1].startsWith('②'), 'layer chips numbered ①②');
+    // Out of a topping: chip turns amber
+    profile.toppingStock.boba = 0;
+    order = makeSingleOrder(base, CUSTOMERS[0], false, false, 6, -1, { basic: true });
+    dayState.queue[dayState.index] = order;
+    cup = createEmptyCup();
+    updateChecklistAndHints();
+    const bobaChip = [...el('orderChecklist').querySelectorAll('.check-chip')].find(c => c.textContent.includes(TOPPINGS.boba.name));
+    check(!isInventoryActive() || (bobaChip.classList.contains('chip-warn') && bobaChip.textContent.startsWith('⚠️')), 'missing topping chip warns');
+    showStartScreen();
+  }
+
   function testOutOfStock() {
     showStartScreen();
     profile = SaveManager.reset();
@@ -3181,7 +3220,7 @@ async function browserTests() {
       && el('orderChecklist').querySelector('.hint-reveal-btn').disabled, 'riddle hides missing cream');
     order.isMystery = false;
     updateChecklistAndHints();
-    check(guide().includes('Hết Kem tươi — vẫn giao được (mất điểm topping) hoặc bấm 😔 Hết hàng')
+    check(guide().includes(t('guide.short', { items: TOPPINGS.cream.name })) && !el('pourGuide').hidden
       && shown('btnTrash') && shown('btnOutOfStock') && el('tutActionTag').textContent.includes('NHẤN GIỮ'),
       'missing cream allows pouring, restarting or refusing');
     cup.layers = [{liquid: 'coffee', amount: .95}];
@@ -3226,6 +3265,13 @@ async function browserTests() {
       initial===order.patience,'visible session time excludes modal from pours');
     check(el('journalContent').querySelectorAll('[data-trip]').length===3,'three journey offers');
     check(el('journalContent').scrollWidth<=el('journalContent').clientWidth+1,'album fits');
+    {
+      const rulesBtn = el('journalContent').querySelector('.help-q[aria-controls="helpTrip"]');
+      check(!!rulesBtn && el('helpTrip').hidden && el('helpTrip').textContent === t('trip.rules'), 'journey rules hidden behind ❔ (p18)');
+      rulesBtn.click();
+      check(!el('helpTrip').hidden && rulesBtn.getAttribute('aria-expanded') === 'true', '❔ reveals journey rules');
+      rulesBtn.click();
+    }
     choose('perfect');
     click('btnCloseJournal');
     check(saved().journey.active==='perfect' && pin.textContent.includes('0/12'),'pinned in career');
@@ -4133,6 +4179,7 @@ async function browserTests() {
     }
     if (window.cssOnly) {
       testTicketLayout();
+      testRequestChips();
       el('result').textContent = 'PASS ' + checks.join(', ');
       return;
     }
@@ -4158,6 +4205,7 @@ async function browserTests() {
       checkTap('btnCoachOk');
       click('btnCoachOk');
       if (!el('coachBubble').hidden) click('btnCoachOk');
+      click('btnRestockHelp');
       el('btnDismissRestockTut').scrollIntoView({ block: 'center' });
       checkTap('btnDismissRestockTut');
       closeAllModals();
@@ -4579,7 +4627,7 @@ async function browserTests() {
       check(saved().career.index === 1, '95 percent accepted');
       await phaseTwo();
       await phaseThree();
-      if (!window.probeRetention) { await testJourney(); await testTales(); testGradFixes(); testReplay(); await testWorkshop(); await testOnboarding(); await testResultExit(); await testRewardAds(); await testToast(); testTicketLayout(); testOutOfStock(); testCozy(); }
+      if (!window.probeRetention) { await testJourney(); await testTales(); testGradFixes(); testReplay(); await testWorkshop(); await testOnboarding(); await testResultExit(); await testRewardAds(); await testToast(); testTicketLayout(); testRequestChips(); testOutOfStock(); testCozy(); }
       if (el('result').textContent === 'WAIT') el('result').textContent = 'PASS '+checks.length+' '+checks.join(', ');
       return;
     }

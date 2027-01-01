@@ -24,7 +24,7 @@ window.JournalView = (() => {
       <strong>${e.won?t('week.claimed'):Math.min(e.progress,e.target)+'/'+e.target+t('week.reward')}</strong>
       ${pending && !e.won ? `<div>${t('week.pending', { n: pending })}</div>` : ''}
     </article>
-    <p>${t('week.rules')}</p>
+    ${window.I18N.helpBlock(t('week.rules'), 'helpWeek')}
     <div class="log-row"><span class="log-icon">${next.icon}</span><div><small>${t('week.next')}</small><b>${next.title}</b>${next.task}</div></div>
     <div class="log-row"><span class="log-icon">🌙</span><div><b>${t('theme.night')}</b>${j.wins?t('week.open'):t('week.lock')}</div></div>`;
   }
@@ -45,7 +45,7 @@ window.JournalView = (() => {
     const pityNote = missing.length > 0 && dry >= (book.PITY_STREAK || 3)
       ? `<p style="color:#2b6b3a;">${t('invite.pity')}</p>`
       : '';
-    return `<p>${t('invite.rules', { n: profile.journal.cards.length, total: customers.length })}<b>${t('invite.cost', { cost: inviteCost })}</b>${t('invite.next')}</p>${pityNote}` +
+    return `<p>${t('invite.rules', { n: profile.journal.cards.length, total: customers.length })} · <b>${t('invite.cost', { cost: inviteCost })}</b></p>${window.I18N.helpBlock(t('invite.next'), 'helpInvite')}${pityNote}` +
       customers.map(c => {
         const found = profile.journal.cards.includes(c.id);
         const locked = !found && profile.stars < (c.reqStars || 0);
@@ -98,7 +98,7 @@ window.JournalView = (() => {
           ${t('stats.counts', { n: r.served, perfect: r.excellent, lost: r.lost })}<br>
           ${t('stats.amounts', { sales: r.sales, tips: r.tips, bonus: r.other+r.bonus, cost: r.cost })}</details>`;
       }).join('')}
-      <p>${t('stats.costs')}</p>
+      ${window.I18N.helpBlock(t('stats.costs'), 'helpStats')}
       ${renderTelemetrySummary(j)}`;
   }
 

@@ -331,8 +331,8 @@ window.BaristaProjects = (() => {
     const isOpen = unlocked(p);
     if (!isOpen) {
       return `<div class="log-event"><h3>${tr('proj.lockedTitle')}</h3>
-        ${tr('proj.lockedUnlock')}<br>
-        ${tr('proj.lockedInfo')}</div>`;
+        ${tr('proj.lockedUnlock')}
+        ${window.I18N.helpBlock(tr('proj.lockedInfo'), 'helpProjLocked')}</div>`;
     }
     const coins = fmt(p.coins || 0);
     const tickets = p.dailyMeta?.tickets || 0;
@@ -392,6 +392,7 @@ window.BaristaProjects = (() => {
 
     return `<h3>${tr('proj.title', { n: totalBuilt, total: CATALOG.length * 3 })}</h3>
       <p>${tr('proj.intro', { coins, tickets })}</p>
+      ${window.I18N.helpBlock(tr('proj.rules'), 'helpProj')}
       ${cards}`;
   }
 

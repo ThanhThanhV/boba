@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=barista63" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=barista63" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=barista63" />
-  <link rel="stylesheet" href="style.css?v=barista80" />
+  <link rel="stylesheet" href="style.css?v=barista81" />
 </head>
 <body>
 
@@ -510,7 +510,7 @@
         <span style="font-size:15px;line-height:1;">😔</span>
         <span data-i18n="cup.soldOut"></span>
       </button>
-      <button class="trash-btn" id="btnTrash"><span data-i18n="cup.restart"></span><br><small data-i18n="cup.discard"></small></button>
+      <button class="trash-btn" id="btnTrash"><span data-i18n="cup.restart"></span></button>
     </div>
   </main>
 
@@ -583,15 +583,18 @@
   <!-- MODAL: MORNING RESTOCK / INVENTORY PREP -->
   <div class="modal-overlay" id="restockModal">
     <div class="modal-box restock-modal-box">
-      <h2 id="restockTitle" data-i18n="stock.title"></h2>
-      <div class="restock-forecast" id="restockForecast"></div>
-      <div class="restock-tut-box" id="restockTutBox" style="display:none;">
+      <div class="title-with-help">
+        <h2 id="restockTitle" data-i18n="stock.title"></h2>
+        <button type="button" class="help-q" id="btnRestockHelp" aria-controls="restockTutBox" aria-expanded="false" data-i18n-aria="help.more">?</button>
+      </div>
+      <div class="restock-tut-box" id="restockTutBox" hidden>
         <div class="restock-tut-head">
           <span data-i18n="stock.rules"></span>
           <button class="restock-tut-close" id="btnDismissRestockTut" data-i18n="stock.ok"></button>
         </div>
         <p class="restock-tut-line" data-i18n="stock.summary"></p>
       </div>
+      <div class="restock-forecast" id="restockForecast"></div>
       <div class="restock-wallet-row" id="restockWalletBar">
         <div class="restock-wallet-main">
           <span class="restock-wallet-pill"><span data-i18n="stock.wallet"></span> <b id="restockCoins">0</b> 🪙</span>
@@ -612,18 +615,21 @@
   <!-- MODAL: DAILY REVIEW HISTORY (RESETS NEXT DAY) -->
   <div class="modal-overlay" id="forecastModal">
     <section class="modal-box plan-box" role="dialog" aria-labelledby="forecastTitle">
-      <h2 id="forecastTitle" data-i18n="plan.title"></h2>
+      <div class="title-with-help">
+        <h2 id="forecastTitle" data-i18n="plan.title"></h2>
+        <button type="button" class="help-q" aria-controls="planNote" aria-expanded="false" data-i18n-aria="help.more">?</button>
+      </div>
+      <p id="planNote" class="help-body" hidden></p>
       <p id="forecastRange"></p>
       <div class="budget-row">
         <label for="stockBudget" data-i18n="plan.limit"></label>
         <output id="stockLimit" for="stockBudget"></output>
       </div>
       <input type="range" min="0" step="1" id="stockBudget" data-i18n-aria="plan.budget">
-      <div class="plan-grid plan-header"><span data-i18n="plan.item"></span><span data-i18n="plan.left"></span><span data-i18n="plan.need"></span><span data-i18n="plan.buy"></span></div>
+      <div class="plan-grid plan-header"><span data-i18n="plan.item"></span><span data-i18n="plan.colLeft"></span><span data-i18n="plan.need"></span><span data-i18n="plan.colBuy"></span></div>
       <div id="planItems"></div>
-      <p id="planNote"></p>
       <div id="planTotal" role="status"></div>
-      <button class="btn-main" id="btnBuyPlan" data-i18n="plan.quick"></button>
+      <button class="btn-main" id="btnBuyPlan"></button>
       <button class="btn-soft" id="btnCancelPlan" data-i18n="plan.back"></button>
     </section>
   </div>
@@ -799,21 +805,21 @@
           <div class="howto-num">1</div>
           <div>
             <div class="ht" data-i18n="help.pour"></div>
-            <div class="hd"><span data-i18n="help.line"></span> <b data-i18n="help.perfect"></b> <span data-i18n="help.layers"></span></div>
+            <div class="hd"><span data-i18n="help.line"></span></div>
           </div>
         </div>
         <div class="howto-step">
           <div class="howto-num">2</div>
           <div>
             <div class="ht" data-i18n="help.toppings"></div>
-            <div class="hd"><span data-i18n="help.tray"></span> <b data-i18n="help.shake"></b> <span data-i18n="help.times"></span></div>
+            <div class="hd"><span data-i18n="help.tray"></span></div>
           </div>
         </div>
         <div class="howto-step">
           <div class="howto-num">3</div>
           <div>
             <div class="ht" data-i18n="help.streak"></div>
-            <div class="hd"><span data-i18n="help.fever"></span> <b data-i18n="help.bonus"></b><span id="helpGuests"></span></div>
+            <div class="hd"><span data-i18n="help.fever"></span><br><span id="helpGuests"></span></div>
           </div>
         </div>
         <div class="howto-step kbd-only">
@@ -827,14 +833,14 @@
           <div class="howto-num">4</div>
           <div>
             <div class="ht" data-i18n="help.shop"></div>
-            <div class="hd"><span data-i18n="help.spend"></span> <b data-i18n="help.store"></b> <span data-i18n="help.hire"></span> <b data-i18n="help.cat"></b> <span data-i18n="help.upgrade"></span><br><span data-i18n="help.rush"></span></div>
+            <div class="hd"><span data-i18n="help.spend"></span><br><span data-i18n="help.rush"></span></div>
           </div>
         </div>
         <div class="howto-step">
           <div class="howto-num">5</div>
           <div>
             <div class="ht" data-i18n="help.stock"></div>
-            <div class="hd"><span data-i18n="help.before"></span> <b data-i18n="help.drinks"></b> <span data-i18n="help.oldest"></span> <b data-i18n="help.fresh"></b> <span data-i18n="help.expiry"></span></div>
+            <div class="hd"><span data-i18n="help.expiry"></span></div>
           </div>
         </div>
       </div>
@@ -876,7 +882,7 @@
 
 <div id="rotatePrompt" role="status" data-i18n="hud.rotate"></div>
 <script src="js/sdk.js?v=barista79"></script>
-<script src="js/i18n.js?v=barista80"></script>
+<script src="js/i18n.js?v=barista81"></script>
 <script src="js/journal.js?v=barista63"></script>
 <script src="js/friendship.js?v=barista70"></script>
 <script src="js/barista-xp.js?v=barista63"></script>
@@ -885,19 +891,19 @@
 <script src="js/challenges.js?v=barista63"></script>
 <script src="js/goals.js?v=barista80"></script>
 <script src="js/journey.js?v=barista72"></script>
-<script src="js/journey-view.js?v=barista63"></script>
-<script src="js/workshop.js?v=barista77"></script>
-<script src="js/projects.js?v=barista76"></script>
+<script src="js/journey-view.js?v=barista81"></script>
+<script src="js/workshop.js?v=barista81"></script>
+<script src="js/projects.js?v=barista81"></script>
 <script src="js/graduation.js?v=barista77"></script>
 <script src="js/tales.js?v=barista63"></script>
 <script src="js/tales-view.js?v=barista63"></script>
-<script src="js/coach.js?v=barista80"></script>
+<script src="js/coach.js?v=barista81"></script>
 <script src="js/save-manager.js?v=barista80"></script>
 <script src="js/liquid-physics.js?v=barista63"></script>
 <script src="js/audio.js?v=barista80"></script>
-<script src="js/recipes.js?v=barista80"></script>
+<script src="js/recipes.js?v=barista81"></script>
 <script src="js/dock-art.js?v=barista79"></script>
-<script src="js/journal-view.js?v=barista73"></script>
-<script src="js/game.js?v=barista80"></script>
+<script src="js/journal-view.js?v=barista81"></script>
+<script src="js/game.js?v=barista81"></script>
 </body>
 </html>

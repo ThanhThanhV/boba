@@ -234,7 +234,7 @@ window.BaristaWorkshop = (() => {
       }
       return {replay:!!replay,complete:done.length===s.rounds.length,locked:lv<s.level,html:'<section class="workshop '+key+'">'+heading+body+'</section>'};
     });
-    return '<h3>'+tr('ws.title')+'</h3><p>'+tr('ws.intro')+'</p>'+
+    return '<h3>'+tr('ws.title')+'</h3>'+window.I18N.helpBlock(tr('ws.intro'), 'helpWorkshop')+
       cards.sort((a,b)=>Number(b.replay)-Number(a.replay)||Number(a.complete)-Number(b.complete)||Number(a.locked)-Number(b.locked)).map(c=>c.html).join('');
   }
   // 5C festival reward: a group photo of all six regulars (existing art only).

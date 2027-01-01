@@ -4155,3 +4155,33 @@ html.reduced-motion .coach-target {
   animation: none;
   box-shadow: 0 0 0 4px rgba(255, 196, 0, 0.8);
 }
+/* p18: the customer line is hidden on regular orders (chips already say it) */
+.order-ticket > .ticket-quote[hidden] { display: none; }
+/* p18-chips: special requests, removed toppings and stock problems shown on the chip itself */
+.check-chip.chip-mod { border-color: #8b5cf6; box-shadow: inset 0 0 0 1px #8b5cf6; }
+.check-chip.chip-mod:not(.done) { background: #efe7ff; color: #4c1d95; }
+.check-chip.chip-removed { text-decoration: line-through; opacity: .55; background: #eee; border-style: dashed; }
+.check-chip.chip-short { background: #ffe1e1; border-color: #e0533d; color: #8f1d12; }
+.check-chip.chip-warn { background: #fff6d6; border-color: #e5b319; }
+/* p18: shared "?" help toggle — long rules stay hidden until asked for */
+.title-with-help { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.title-with-help > h2, .title-with-help > h3 { margin-bottom: 6px; }
+.help-q {
+  flex: 0 0 auto; width: 24px; height: 24px; margin-bottom: 6px; padding: 0;
+  border-radius: 50%; border: 1.5px solid #6ab0de; background: #f0f9ff; color: #1f4863;
+  font-weight: 900; font-size: 13px; line-height: 1; cursor: pointer; position: relative;
+}
+.help-q::before { content: ''; position: absolute; inset: -10px; }
+.help-q[aria-expanded="true"] { background: #2b83ba; color: #fff; }
+.help-body {
+  background: #f0f9ff; border: 1.5px solid #6ab0de; border-radius: 10px;
+  padding: 6px 9px; margin: 0 0 6px; text-align: left; font-size: 11px; color: #1f4863; line-height: 1.35;
+}
+.help-body[hidden], .restock-tut-box[hidden] { display: none !important; }
+/* p18-report: each report notice is its own short chip */
+#dayUnlockNote[hidden] { display: none !important; }
+#dayUnlockNote .note-chip { display: inline-block; margin: 2px 3px; padding: 2px 8px; border-radius: 99px; background: #fff3c4; border: 1px solid #e5b319; }
+/* p18-help: "❔ Rules" pill that reveals long rules */
+.help-row { display: flex; justify-content: flex-end; margin: 4px 0 2px; }
+.help-q.help-pill { width: auto; height: auto; border-radius: 99px; padding: 3px 10px; font-size: 11px; margin: 0; }
+.help-q.help-pill::before { inset: -8px 0; } /* keep the tap area inside scrolling panels */

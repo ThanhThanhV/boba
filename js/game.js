@@ -1798,6 +1798,15 @@
     return wrap;
   }
 
+  function setHelpOpen(btn, open) {
+    const box = btn && document.getElementById(btn.getAttribute('aria-controls'));
+    if (!box) return;
+    box.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (window.CoachGuide?.positionCoach) window.CoachGuide.positionCoach();
+  }
+  window.BaristaHelp = { setOpen: setHelpOpen };
+
   function openRestockModal(targetDay, opts = {}) {
     const restockBox = document.querySelector('#restockModal .modal-box');
     const prevScroll = opts.preserveScroll && restockBox ? restockBox.scrollTop : 0;
@@ -1837,12 +1846,9 @@
     }
     fc.style.display = fc.innerHTML ? '' : 'none';
 
-    const tutBox = document.getElementById('restockTutBox');
+    // p18: the rules sit behind the ? next to the title and never open on their own.
     const compact = !isLegacyPace() && (targetDay === 2 || targetDay === 3);
-    const rules = tutBox.querySelector('.restock-tut-line');
-    rules.dataset.i18n = compact ? 'stock.summaryShort' : 'stock.summary';
-    rules.textContent = t(rules.dataset.i18n);
-    tutBox.style.display = !profile.tutorials.restock ? 'block' : 'none';
+    setHelpOpen(document.getElementById('btnRestockHelp'), false);
 
     document.getElementById('restockCoins').textContent = profile.coins;
     const walletBar = document.getElementById('restockWalletBar');
@@ -2133,11 +2139,6 @@
       note.textContent = lockedMessages.join('  •  ');
       list.appendChild(note);
     }
-
-    const hint = document.createElement('div');
-    hint.className = 'restock-draft-hint';
-    hint.textContent = t('stock.draftHint');
-    list.appendChild(hint);
 
     const canMakeAny = getUnlockedRecipes().some(canMakeRecipeWithDraft);
     openButton.disabled = summary.overBudget || !canMakeAny;
@@ -3998,6 +3999,13 @@
     }
     const gradBadge = gradVisitBadge();
     if (gradBadge) document.getElementById('orderTitle').insertAdjacentHTML('afterbegin', gradBadge);
+    // Chips already say what a regular order needs; the customer's line only stays where it carries
+    // information the chips cannot show (riddles, critic, special requests, partner visits, other modes).
+    const shiftMode = gameMode === 'career' || gameMode === 'endless';
+    document.getElementById('orderQuote').hidden = shiftMode
+      && !(order.isMystery && !order.mysteryRevealed)
+      && !order.isCritic && !order.isCustomMix
+      && !order.isGradPartner && !order.isHouseSignature;
     const snackPriceTxt = order.snack ? ` (+${fmt(snackSellPrice(order.snack))}🪙)` : '';
     const price = document.getElementById('orderPrice');
     price.hidden = inChallenge;
@@ -4157,12 +4165,22 @@
       }
       listEl.appendChild(btn);
     } else {
+      // p18: the chips carry special requests, layer order and stock problems, so no sentence is needed.
+      const base = isCustomizedOrder(order) ? order.recipe : null;
+      const layered = order.layers.length >= 2;
+      const stockMark = (chip, name, blocking) => {
+        if (!missingNow.includes(name)) return;
+        chip.classList.add(blocking ? 'chip-short' : 'chip-warn');
+        chip.prepend(blocking ? '✕ ' : '⚠️ ');
+      };
       order.layers.forEach((req, idx) => {
         const liq = LIQUIDS[req.liquid];
         const done = checkLayerDone(idx) && !(toppingUp && idx === stepLayerIdx);
         const chip = document.createElement('span');
         chip.className = 'check-chip' + (done ? ' done' : idx === stepLayerIdx ? ' active-step' : '');
-        chip.textContent = `${done ? '✅' : liq.icon} ${liq.short} ${fmt(Math.round(req.amount * 100))}%`;
+        const num = layered ? (['①', '②', '③', '④'][idx] || '') : '';
+        chip.textContent = `${num}${done ? '✅' : liq.icon} ${liq.short} ${fmt(Math.round(req.amount * 100))}%`;
+        if (!done && shortOnLiquid) stockMark(chip, liq.short, true);
         listEl.appendChild(chip);
       });
       if (stepLayerIdx >= 0) neededLiquidId = order.layers[stepLayerIdx].liquid;
@@ -4171,7 +4189,11 @@
         const iceDone = cup.iceScoops === order.ice;
         const chip = document.createElement('span');
         chip.className = 'check-chip' + (iceDone ? ' done' : '');
-        chip.textContent = t('check.ice', { icon: iceDone ? '✅' : '🧊', count: fmt(cup.iceScoops), total: fmt(order.ice) });
+        chip.textContent = t('check.ice', { icon: iceDone ? '✅🧊' : '🧊', count: fmt(cup.iceScoops), total: fmt(order.ice) });
+        if (base && order.ice !== base.ice) {
+          chip.classList.add('chip-mod');
+          chip.append(order.ice > base.ice ? ' ▲' : ' ▼');
+        }
         listEl.appendChild(chip);
         if (!iceDone && liquidsComplete) neededToppings.add('ice');
       } else {
@@ -4179,6 +4201,7 @@
         const chip = document.createElement('span');
         chip.className = 'check-chip' + (noIceOk ? ' done' : '');
         chip.textContent = t('check.none', { icon: noIceOk ? '✅' : '❌' });
+        if (base && base.ice > 0) chip.classList.add('chip-mod');
         listEl.appendChild(chip);
       }
 
@@ -4190,9 +4213,22 @@
           || (tId === 'citrus' && cup.citrus);
         const chip = document.createElement('span');
         chip.className = 'check-chip' + (hasIt ? ' done' : '');
-        chip.textContent = `${hasIt ? '✅' : t.icon} ${t.name}`;
+        const added = base && !base.toppings.includes(tId);
+        chip.textContent = `${added ? '+' : ''}${hasIt ? '✅' : t.icon} ${t.name}`;
+        if (added) chip.classList.add('chip-mod');
+        if (!hasIt) stockMark(chip, t.name, false);
         listEl.appendChild(chip);
         if (!hasIt && liquidsComplete && (!isInventoryActive() || getToppingStock(tId) > 0)) neededToppings.add(tId);
+      });
+
+      // A topping the customer asked to leave out stays on the ticket, struck through.
+      if (base) base.toppings.filter(tId => !order.toppings.includes(tId)).forEach((tId) => {
+        const tp = TOPPINGS[tId];
+        const chip = document.createElement('span');
+        chip.className = 'check-chip chip-removed';
+        chip.textContent = `${tp.icon} ${tp.name}`;
+        chip.setAttribute('aria-label', t('order.remove', { item: tp.name }));
+        listEl.appendChild(chip);
       });
 
       if (order.needsShake) {
@@ -4211,6 +4247,9 @@
         chip.textContent = `${snDone ? '✅' : sn.icon} ${sn.short}`;
         listEl.appendChild(chip);
       }
+      // Screen readers still get the request as a sentence.
+      if (base) listEl.setAttribute('aria-label', order.quote || '');
+      else listEl.removeAttribute('aria-label');
     }
 
     document.querySelectorAll('.liquid-btn').forEach((btn) => {
@@ -4276,21 +4315,28 @@
         ? t('guide.practice')
         : t('guide.serve');
     }
+    updateTutorialPointer(neededLiquidId, neededToppings, shortOnLiquid, needSnack);
+    const handShown = document.getElementById('tutPointer')?.style.display === 'block';
     const news = orderNewsLine({ shortOnLiquid, hasMissing: missingNow.length > 0, neededLiqPage });
     if (news) {
+      // One instruction at a time: when the hand already shows the step, the "New!" note replaces the
+      // step line; without the hand (or when stock is short) the step stays under the note.
+      if (handShown && !shortOnLiquid && !missingNow.length) guide.textContent = '';
       const span = document.createElement('span');
       span.className = 'guide-news';
       span.textContent = news;
       guide.prepend(span);
     }
     const basicStepsOn = gameMode === 'practice' || guidedTutorialActive || profile.day <= 5;
-    guide.hidden = !basicStepsOn && !news && !missingNow.length && !hidden && !toppingUp;
+    // The guide hand already shows the step, so the bubble only stays for news or a stock problem.
+    guide.hidden = handShown
+      ? !news && !shortOnLiquid && !missingNow.length
+      : !basicStepsOn && !news && !missingNow.length && !hidden && !toppingUp;
     fitGuideBubble(guide);
 
     document.getElementById('fillPctText').textContent = t('tray.percent', { n: fmt(Math.min(100, Math.round(getTotalFill() * 100))) });
     // Counted in taps, like the "0/2 Đá" chip on the ticket (each tap drops 3 cubes).
     document.getElementById('iceCountText').textContent = t(cup.iceScoops === 1 ? 'tray.scoop' : 'tray.scoops', { n: fmt(cup.iceScoops) });
-    updateTutorialPointer(neededLiquidId, neededToppings, shortOnLiquid, needSnack);
   }
 
   // First-encounter tutorials: the guide hand comes back the first time a career order uses a mechanic
@@ -4352,6 +4398,8 @@
     const shiftNews = shiftGuideNews(ctx);
     if (shiftNews) return shiftNews;
     if (isMysteryHidden()) return '';
+    // The very first drink is taught by the hand alone; a "New!" note there is a second instruction.
+    if (dayState?.day === 1 && dayState.index === 0 && gameMode === 'career') return '';
     const fresh = newMechanicsIn(order);
     if (fresh.length) return t('guide.new', { hint: t('guide.' + fresh[0].key) });
     if (isFirstFavoriteOrder(order)) return t('guide.favorite');
@@ -5841,9 +5889,10 @@
     document.getElementById('daySummaryTitle').textContent = t('report.title', { n: dayState.day });
     const nextDay = dayState.day + 1;
     const note = document.getElementById('dayUnlockNote');
-    note.textContent =
+    // p18: short lines, one chip each. Day 1 says nothing here: the "tomorrow" line already covers it.
+    let noteLines = [
       dayState.day === 1
-        ? (isLegacyPace() ? t('report.first') : t('report.firstPace'))
+        ? (isLegacyPace() ? t('report.first') : '')
         : nextDay === paceDay('custom')
           ? t('report.custom')
           : nextDay === paceDay('vip')
@@ -5852,14 +5901,23 @@
               ? t('report.mystery')
           : getMachineDurability() < 45
             ? t('report.repair')
-            : t('report.shop');
+            : t('report.shop')
+    ];
     if (!isLegacyPace() && nextDay === OPENING_GRACE_DAYS + 1) {
       const warning = t('report.rentTomorrow', { n: getDailyRent(nextDay) });
-      note.textContent = nextDay === paceDay('custom') ? note.textContent + ' ' + warning : warning;
+      noteLines = nextDay === paceDay('custom') ? [...noteLines, warning] : [warning];
       summary.after(note);
     } else {
       document.getElementById('dayBreakdown').before(note);
     }
+    noteLines = noteLines.filter(Boolean);
+    note.replaceChildren(...noteLines.map((line) => {
+      const chip = document.createElement('span');
+      chip.className = 'note-chip';
+      chip.textContent = line;
+      return chip;
+    }));
+    note.hidden = !noteLines.length;
 
     const expirySummaryParts = [];
     if (expiry.expiredLiquidCups > 0) expirySummaryParts.push(t('report.cups', { n: expiry.expiredLiquidCups }));
@@ -9370,10 +9428,19 @@
     ensureInventoryMaps();
     profile.tutorials.restock = true;
     saveProfile();
-    document.getElementById('restockTutBox').style.display = 'none';
+    setHelpOpen(document.getElementById('btnRestockHelp'), false);
     if (window.CoachGuide) window.CoachGuide.positionCoach();
     window.BaristaAudio.playPop();
   };
+
+  // p18: one shared "?" toggle. A .help-q button names the block it opens with aria-controls;
+  // delegated so buttons rendered later by other modules (journal, workshop, projects) work too.
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('.help-q[aria-controls]');
+    if (!btn) return;
+    setHelpOpen(btn, btn.getAttribute('aria-expanded') !== 'true');
+    window.BaristaAudio?.playPop?.();
+  });
 
   document.getElementById('btnConfirmOpenDay').onclick = () => {
     if (!pendingRestockDay || !profile.needsRestock) return;

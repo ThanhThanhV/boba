@@ -13,56 +13,56 @@ window.BARISTA_DATA = {
       color: '#5a3019', topColor: '#8d5634',
       density: 1.01, milkiness: 0.06, tintStrength: 1.55,
       defaultOwned: true, price: 0, restockPrice: 14, packSize: 4, maxStock: 12, shelfLifeDays: 3,
-      desc: 'Nguyên liệu cơ bản (tỷ trọng nhẹ, nhuộm màu mạnh).',
-      desc_en: 'Floats on milk. A little turns the whole cup brown.'
+      desc: '☕ Nhẹ, nổi trên sữa · màu đậm',
+      desc_en: '☕ Light, floats on milk · strong color'
     },
     milk: {
       id: 'milk', name: 'Sữa Tươi', name_en: 'Fresh Milk', short: 'Sữa', short_en: 'Milk', icon: '🥛',
       color: '#f7ecd8', topColor: '#ffffff',
       density: 1.06, milkiness: 0.85, tintStrength: 0.95,
       defaultOwned: true, price: 0, restockPrice: 14, packSize: 4, maxStock: 12, shelfLifeDays: 3,
-      desc: 'Tỷ trọng nặng — rót dưới đáy giúp tách 2 tầng đẹp!',
-      desc_en: 'Pour this dense white milk first for clean layers.'
+      desc: '🥛 Nặng · rót trước để tách tầng',
+      desc_en: '🥛 Dense · pour first for layers'
     },
     matcha: {
       id: 'matcha', name: 'Matcha', name_en: 'Matcha', short: 'Matcha', short_en: 'Matcha', icon: '🍵',
       color: '#5ba848', topColor: '#8fd179',
       density: 1.01, milkiness: 0.25, tintStrength: 1.25,
       defaultOwned: true, price: 0, restockPrice: 14, packSize: 4, maxStock: 12, shelfLifeDays: 3,
-      desc: 'Trà xanh Nhật Bản — pha với Cà phê ra Dirty Matcha!',
-      desc_en: 'Japanese green tea. Add coffee for Dirty Matcha!'
+      desc: '🍵 + Cà phê = Dirty Matcha',
+      desc_en: '🍵 + Coffee = Dirty Matcha'
     },
     strawberry: {
       id: 'strawberry', name: 'Sữa Dâu', name_en: 'Strawberry Milk', short: 'Dâu', short_en: 'Berry', icon: '🍓',
       color: '#f26a8d', topColor: '#ffb5c9',
       density: 1.04, milkiness: 0.46, tintStrength: 1.10,
       defaultOwned: false, price: 85, restockPrice: 22, packSize: 4, maxStock: 12, shelfLifeDays: 3,
-      desc: 'Mở Trà Sữa Dâu & món pha trộn Hoàng Hôn / Ngân Hà! (Tặng sẵn 4 ly)',
-      desc_en: 'Unlocks Strawberry Boba, Sunset Tea and Galaxy Soda. Includes 4 servings.'
+      desc: '🍓 Mở 3 món · tặng 4 ly',
+      desc_en: '🍓 Unlocks 3 drinks · 4 free servings'
     },
     mango: {
       id: 'mango', name: 'Trà Đào Cam', name_en: 'Peach Orange Tea', short: 'Đào cam', short_en: 'Peach', icon: '🍊',
       color: '#f7a520', topColor: '#ffd166',
       density: 1.01, milkiness: 0.08, tintStrength: 1.05,
       defaultOwned: false, price: 130, restockPrice: 22, packSize: 4, maxStock: 12, shelfLifeDays: 3,
-      desc: 'Mở Trà Đào Cam & pha với Soda ra Xanh Ngọc Bích! (Tặng sẵn 4 ly)',
-      desc_en: 'Mix with soda for Emerald Fizz. Includes 4 servings.'
+      desc: '🍊 + Soda = Ngọc Bích · tặng 4 ly',
+      desc_en: '🍊 + Soda = Emerald Fizz · 4 free'
     },
     taro: {
       id: 'taro', name: 'Khoai Môn', name_en: 'Taro', short: 'Khoai môn', short_en: 'Taro', icon: '🟣',
       color: '#9b72d4', topColor: '#c9aef0',
       density: 1.05, milkiness: 0.55, tintStrength: 1.10,
       defaultOwned: false, price: 210, restockPrice: 30, packSize: 4, maxStock: 12, shelfLifeDays: 3,
-      desc: 'Mở 2 món Khoai Môn béo ngậy (40–44 🪙/ly)! (Tặng sẵn 4 ly)',
-      desc_en: 'Unlocks two creamy taro drinks (40–44 🪙 each). Includes 4 servings.'
+      desc: '🟣 Mở 2 món (40–44 🪙) · tặng 4 ly',
+      desc_en: '🟣 2 drinks (40–44 🪙) · 4 free'
     },
     soda: {
       id: 'soda', name: 'Soda Biển', name_en: 'Ocean Soda', short: 'Soda', short_en: 'Soda', icon: '🫧',
       color: '#259ee6', topColor: '#80d4ff',
       density: 1.00, milkiness: 0.04, tintStrength: 0.90,
       defaultOwned: false, price: 310, restockPrice: 30, packSize: 4, maxStock: 12, shelfLifeDays: 3,
-      desc: 'Soda trong nhẹ — pha với Dâu ra Tím Ngân Hà (52 🪙)! (Tặng sẵn 4 ly)',
-      desc_en: 'Add strawberry for Galaxy Soda (52 🪙). Includes 4 servings.'
+      desc: '🫧 + Dâu = Ngân Hà (52 🪙) · tặng 4 ly',
+      desc_en: '🫧 + Berry = Galaxy Soda (52 🪙) · 4 free'
     }
   },
 
@@ -317,16 +317,16 @@ window.BARISTA_DATA = {
       prices: [140, 290, 520],
       masterPrices: [1600, 3400],
       buffs: [
-        'HSD nước tăng 4 ngày • Kho chứa 15 ly/vị',
-        'HSD nước tăng 5 ngày • Kho chứa 18 ly/vị',
-        'HSD nước 6 ngày • Kho 22 ly • Giữ 1 phần mỗi topping qua đêm!'
+        '❄️ HSD 4 ngày · kho 15 ly/vị',
+        '❄️ HSD 5 ngày · kho 18 ly/vị',
+        '❄️ HSD 6 ngày · kho 22 · giữ 1 topping'
       ],
-      buffs_en: ['4 days • 15 servings per flavor', '5 days • 18 servings per flavor', '6 days • 22 per flavor • Save 1 of each topping overnight'],
+      buffs_en: ['❄️ 4 days · 15 per flavor', '❄️ 5 days · 18 per flavor', '❄️ 6 days · 22 cap · keep 1 topping'],
       masterBuffs: [
-        'Bậc Thầy: HSD nước 7 ngày • Kho 26 ly • Giữ 2 phần mỗi topping!',
-        'Bậc Thầy: HSD nước 8 ngày • Kho 30 ly • Giữ 3 topping & 1 bánh qua đêm!'
+        'Bậc Thầy: HSD 7 ngày · kho 26 · giữ 2 topping',
+        'Bậc Thầy: HSD 8 ngày · kho 30 · giữ 3 topping, 1 bánh'
       ],
-      masterBuffs_en: ['Master • 7 days • 26 per flavor • Save 2 of each topping', 'Master • 8 days • 30 per flavor • Save 3 of each topping and 1 pastry']
+      masterBuffs_en: ['Master · 7 days · 26 cap · keep 2 toppings', 'Master · 8 days · 30 cap · keep 3 toppings, 1 pastry']
     },
     {
       id: 'helper', name: 'Mèo Phụ Bếp 🐱', name_en: 'Cat Helper 🐱', icon: '🐾',
@@ -334,16 +334,16 @@ window.BARISTA_DATA = {
       masterPrices: [1800, 3800],
       dailyWages: [0, 14, 24, 38, 52, 68],
       buffs: [
-        'Tự bỏ đúng số Đá! (Lương: 14 🪙/ngày)',
-        'Tự bỏ Đá + Trân châu & Hoa quả! (Lương: 24 🪙/ngày)',
-        'Tự bỏ Đá + Topping + ×1.4 Tiền boa! (Lương: 38 🪙/ngày)'
+        '🧊 Tự bỏ đá · 14 🪙/ngày',
+        '🧊 Đá, trân châu, hoa quả · 24 🪙/ngày',
+        '✨ Đá + topping · boa ×1.4 · 38 🪙/ngày'
       ],
-      buffs_en: ['Auto ice • 14 🪙/day', 'Auto ice, boba and fruit • 24 🪙/day', 'Auto ice and toppings • ×1.4 tips • 38 🪙/day'],
+      buffs_en: ['🧊 Auto ice · 14 🪙/day', '🧊 Ice, boba, fruit · 24 🪙/day', '✨ Ice + toppings · tips ×1.4 · 38 🪙/day'],
       masterBuffs: [
-        'Bậc Thầy: Tự thêm cả Kem tươi + ×1.5 Tiền boa! (Lương: 52 🪙/ngày)',
-        'Bậc Thầy: Full tự động Topping + ×1.65 Tiền boa! (Lương: 68 🪙/ngày)'
+        'Bậc Thầy: + kem · boa ×1.5 · 52 🪙/ngày',
+        'Bậc Thầy: mọi topping · boa ×1.65 · 68 🪙/ngày'
       ],
-      masterBuffs_en: ['Master • Auto cream too • ×1.5 tips • 52 🪙/day', 'Master • All toppings automatic • ×1.65 tips • 68 🪙/day']
+      masterBuffs_en: ['Master · + cream · tips ×1.5 · 52 🪙/day', 'Master · all toppings · tips ×1.65 · 68 🪙/day']
     }
   ],
 
@@ -383,8 +383,8 @@ window.BARISTA_DATA = {
       rent: 48,
       priceMult: 1.25,
       extraCustomers: 1,
-      desc: 'Giá bán +25% • Đông khách • Bản sắc: +5% thưởng Thời tiết & +15% giá Bánh Ngọt!',
-      desc_en: '+25% prices • More guests • +5% weather bonus and +15% pastry prices'
+      desc: '+25% giá · đông khách · 🌦️ +5% · 🥐 +15%',
+      desc_en: '+25% prices · more guests · 🌦️ +5% · 🥐 +15%'
     },
     {
       id: 2,
@@ -398,8 +398,8 @@ window.BARISTA_DATA = {
       rent: 82,
       priceMult: 1.55,
       extraCustomers: 2,
-      desc: 'Giá bán +55% • Bản sắc: Mở Đơn 3 Tầng thượng hạng & Giờ Vàng (+20% boa 2 khách cuối)!',
-      desc_en: '+55% prices • Unlocks triple layers and Golden Hour (+20% tips from the last 2 guests)'
+      desc: '+55% giá · ✨ 3 tầng · 🌙 Giờ Vàng',
+      desc_en: '+55% prices · ✨ triple layers · 🌙 Golden Hour'
     }
   ],
 
@@ -415,29 +415,29 @@ window.BARISTA_DATA = {
   WEATHERS: {
     sunny: {
       id: 'sunny', name: 'Nắng Đẹp', name_en: 'Sunny', icon: '☀️',
-      desc: 'Thời tiết đẹp, lượng khách và sở thích cân bằng.',
-      desc_en: 'A steady crowd with a mix of tastes.',
+      desc: '⚖️ Khách đều, vị cân bằng',
+      desc_en: '⚖️ Steady crowd, mixed tastes',
       extraCustomers: 0, priceBonus: 0, tipBonus: 0,
       favLiquids: []
     },
     hot: {
       id: 'hot', name: 'Nắng Gắt', name_en: 'Heat Wave', icon: '🔥',
-      desc: 'Trời nóng! Khách chuộng Soda, Đào Cam, Dâu nhiều đá (+10% giá món lạnh).',
-      desc_en: 'Extra ice for soda, peach orange tea and strawberry drinks! +10% on those drinks.',
+      desc: '🧊 Nhiều đá: Soda, Đào Cam, Dâu · +10%',
+      desc_en: '🧊 Extra ice: soda, peach, berry · +10%',
       extraCustomers: 0, priceBonus: 0.10, tipBonus: 0,
       favLiquids: ['soda', 'mango', 'strawberry']
     },
     rainy: {
       id: 'rainy', name: 'Mưa Lạnh', name_en: 'Rainy', icon: '🌧️',
-      desc: 'Trời mưa! Khách chuộng Cà Phê, Matcha, Khoai Môn ít đá (+15% tiền boa).',
-      desc_en: 'Less ice today! Coffee, matcha and taro are popular. +15% tips.',
+      desc: '☕ Ít đá: Cà phê, Matcha, Khoai môn · +15% boa',
+      desc_en: '☕ Less ice: coffee, matcha, taro · +15% tips',
       extraCustomers: 0, priceBonus: 0, tipBonus: 0.15,
       favLiquids: ['coffee', 'matcha', 'taro']
     },
     festival: {
       id: 'festival', name: 'Lễ Hội Phố', name_en: 'Street Festival', icon: '🎉',
-      desc: 'Phố đông vui! +1 khách, thích Mix Riêng & +10% giá mọi ly!',
-      desc_en: '+1 guest • More custom mixes • +10% drink prices',
+      desc: '+1 khách · 🎨 Mix riêng · +10% giá',
+      desc_en: '+1 guest · 🎨 custom mixes · +10% prices',
       extraCustomers: 1, priceBonus: 0.10, tipBonus: 0.05,
       favLiquids: []
     }
