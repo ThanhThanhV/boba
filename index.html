@@ -13,9 +13,37 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=barista63" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=barista63" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=barista63" />
-  <link rel="stylesheet" href="style.css?v=barista78" />
+  <link rel="stylesheet" href="style.css?v=barista79" />
 </head>
 <body>
+
+<aside id="desktopLeft" class="desktop-panel" hidden>
+  <section>
+    <h2 data-i18n="help.keys"></h2>
+    <div><kbd>1–5</kbd><span data-i18n="desktop.pour"></span></div>
+    <div><kbd>Q–T</kbd><span data-i18n="desktop.toppings"></span></div>
+    <div><kbd>Space</kbd><span data-i18n="desktop.shake"></span></div>
+    <div><kbd>Enter</kbd><span data-i18n="desktop.serve"></span></div>
+  </section>
+  <section>
+    <h2 data-i18n="desktop.recipe"></h2>
+    <strong id="desktopDrink"></strong>
+    <ol id="desktopLayers"></ol>
+    <span id="desktopExtras"></span>
+  </section>
+  <section id="desktopHot" hidden></section>
+</aside>
+<aside id="desktopRight" class="desktop-panel" hidden>
+  <section>
+    <h2 data-i18n="quests.shift"></h2>
+    <div id="desktopQuests"></div>
+  </section>
+  <section>
+    <h2 data-i18n="desktop.goal"></h2>
+    <span id="desktopGoal"></span>
+  </section>
+  <section id="desktopTomorrow" hidden></section>
+</aside>
 
 <div class="game-frame theme-cozy" id="gameFrame">
   <!-- START / TITLE SCREEN -->
@@ -514,6 +542,10 @@
       <div class="day-body">
         <div id="dayLevelNotice" hidden></div>
         <div class="score-breakdown" id="daySummary"></div>
+        <div id="dayCozyHint" hidden>
+          <span data-i18n="report.cozyHint"></span>
+          <button class="btn-main start-today-claim" id="btnEnableCozy" data-i18n="report.enableCozy"></button>
+        </div>
         <div id="dayComeback" hidden>
           <span id="dayComebackText"></span>
           <button class="btn-main start-today-claim" id="btnDayCheckin" data-i18n="today.claim"></button>
@@ -560,10 +592,14 @@
         </div>
         <p class="restock-tut-line" data-i18n="stock.summary"></p>
       </div>
-      <div class="restock-wallet-row">
-        <span><span data-i18n="stock.wallet"></span> <b id="restockCoins">0</b> 🪙</span>
-        <span id="restockSpentTag" data-i18n="stock.spent"></span>
+      <div class="restock-wallet-row" id="restockWalletBar">
+        <div class="restock-wallet-main">
+          <span class="restock-wallet-pill"><span data-i18n="stock.wallet"></span> <b id="restockCoins">0</b> 🪙</span>
+          <span class="restock-cart-pill" id="restockSpentTag" data-i18n="stock.spent"></span>
+        </div>
+        <button type="button" class="restock-reset-btn" id="btnResetRestockDraft" data-i18n="stock.reset" hidden></button>
       </div>
+      <div class="restock-overbudget" id="restockOverBudget" hidden></div>
       <button class="forecast-link" id="btnForecast"></button>
       <div class="restock-bailout" id="restockBailout" style="display:none;"></div>
       <div class="restock-maint" id="restockMaintBox" style="display:none;"></div>
@@ -733,6 +769,8 @@
         <button class="btn-soft" id="btnToggleMusic" style="padding:8px;font-size:12px;" data-i18n="music.on"></button>
         <button class="btn-soft" id="btnToggleSound" style="padding:8px;font-size:12px;" data-i18n="sound.on"></button>
         <button class="btn-soft" id="btnToggleMotion" style="grid-column:1 / -1;padding:8px;font-size:12px;" data-i18n="motion.auto"></button>
+        <button class="btn-soft" id="btnToggleCozy" aria-pressed="false" aria-describedby="cozyHelp"></button>
+        <span id="cozyHelp" data-i18n="settings.cozyHelp"></span>
       </div>
       <button class="btn-soft" id="btnToggleLang" data-i18n="settings.lang" style="margin-bottom:10px;padding:8px;font-size:12.5px;"></button>
       <button class="btn-soft" id="btnSettingsHelp" style="margin-bottom:10px;padding:8px;font-size:12.5px;" data-i18n="settings.help"></button>
@@ -837,8 +875,8 @@
 </div>
 
 <div id="rotatePrompt" role="status" data-i18n="hud.rotate"></div>
-<script src="js/sdk.js?v=barista63"></script>
-<script src="js/i18n.js?v=barista78"></script>
+<script src="js/sdk.js?v=barista79"></script>
+<script src="js/i18n.js?v=barista79"></script>
 <script src="js/journal.js?v=barista63"></script>
 <script src="js/friendship.js?v=barista70"></script>
 <script src="js/barista-xp.js?v=barista63"></script>
@@ -854,12 +892,12 @@
 <script src="js/tales.js?v=barista63"></script>
 <script src="js/tales-view.js?v=barista63"></script>
 <script src="js/coach.js?v=barista73"></script>
-<script src="js/save-manager.js?v=barista78"></script>
+<script src="js/save-manager.js?v=barista79"></script>
 <script src="js/liquid-physics.js?v=barista63"></script>
-<script src="js/audio.js?v=barista78"></script>
-<script src="js/recipes.js?v=barista78"></script>
-<script src="js/dock-art.js?v=barista78"></script>
+<script src="js/audio.js?v=barista79"></script>
+<script src="js/recipes.js?v=barista79"></script>
+<script src="js/dock-art.js?v=barista79"></script>
 <script src="js/journal-view.js?v=barista73"></script>
-<script src="js/game.js?v=barista78"></script>
+<script src="js/game.js?v=barista79"></script>
 </body>
 </html>

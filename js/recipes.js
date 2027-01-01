@@ -164,7 +164,7 @@ window.BARISTA_DATA = {
       layers: [{ liquid: 'matcha', amount: 1.00 }], ice: 2, toppings: ['cream']
     },
     {
-      id: 'boba_milk', name: 'Sữa Tươi Trân Châu', name_en: 'Boba Milk', img: 'assets/cup_coffee.png',
+      id: 'boba_milk', name: 'Sữa Tươi Trân Châu', name_en: 'Boba Milk', img: 'assets/cup_boba_milk.png',
       reqLiquids: ['milk'], basePrice: 24, needsShake: false,
       quote: 'Cho mình một ly sữa tươi trân châu nhé!',
       quote_en: 'One boba milk, please!',

@@ -62,7 +62,7 @@ function setup(blocked = false) {
     async rewardedBreak() { calls.push('rewarded'); return true; }
   };
   const context = vm.createContext({
-    window: { PokiSDK }, document, ready: true, onStartScreen: false, adBusy: false,
+    setTimeout, clearTimeout, window: { PokiSDK }, rotateQuery: { matches: false }, document, ready: true, onStartScreen: false, adBusy: false,
     isSessionActive: () => true, profile: { day: 6 }, doubleAdClaimed: false,
     gameMode: 'endless', endlessState: { lives: 0, active: false }, dayState: null,
     getDailyRent: () => 22
@@ -77,6 +77,83 @@ function setup(blocked = false) {
   }
   return { calls, sdk: context.window.GameSDK, document, context, buttons, PokiSDK };
 }
+
+function mockTimer(context) {
+  const timers = new Map();
+  context.setTimeout = (fn, ms) => { timers.set(ms, fn); return ms; };
+  context.clearTimeout = ms => timers.delete(ms);
+  return timers;
+}
+
+function loadAsyncFunction(context, name) {
+  const start = game.indexOf('  async function ' + name + '(');
+  assert.ok(start >= 0);
+  vm.runInContext(game.slice(start, game.indexOf('\n  }', start) + 4), context);
+}
+
+test('Poki init falls back after six seconds even if the SDK resolves later', async () => {
+  const { sdk, context, PokiSDK } = setup();
+  const timers = mockTimer(context);
+  const pending = Promise.withResolvers();
+  PokiSDK.init = () => pending.promise;
+  const init = sdk.init();
+  assert.equal(sdk.adBlocked, false);
+  timers.get(6000)();
+  assert.equal(await init, 'poki');
+  assert.equal(timers.size, 0);
+  pending.resolve();
+  assert.equal(sdk.adBlocked, true);
+  assert.equal(await sdk.showRewardedAd(), false);
+});
+
+test('title waits for remaining images after a decode error, capped at 1500 ms', async () => {
+  const { context, document } = setup();
+  const timers = mockTimer(context);
+  loadAsyncFunction(context, 'waitForTitleImages');
+  for (const timeout of [false, true]) {
+    const pending = Promise.withResolvers();
+    document.querySelectorAll = () => [{ decode: () => Promise.reject(Error()) }, { decode: () => pending.promise }];
+    let done = false;
+    const ready = context.waitForTitleImages().then(() => { done = true; });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(done, false);
+    if (timeout) timers.get(1500)();
+    else pending.resolve();
+    await ready;
+    assert.equal(timers.size, 0);
+  }
+});
+
+test('Poki stays muted until either break settles, other platforms retain the timeout', async () => {
+  for (const platform of ['poki', 'crazygames']) {
+    const { context, buttons, sdk } = setup();
+    await sdk.init();
+    const timers = mockTimer(context);
+    const muted = [];
+    context.window.BaristaAudio = { setMasterMuted: value => muted.push(value) };
+    buttons.adOverlay = { classList: { add() {}, remove() {} } };
+    sdk.getPlatform = () => platform;
+    loadAsyncFunction(context, 'runAd');
+    for (const rewarded of [true, false]) {
+      const pending = Promise.withResolvers();
+      sdk.showRewardedAd = sdk.showCommercialBreak = () => pending.promise;
+      const result = context.runAd(rewarded);
+      assert.deepEqual(muted, [true]);
+      assert.equal(context.adBusy, true);
+      if (platform === 'poki') {
+        assert.equal(timers.size, 0);
+        pending.resolve(true);
+        assert.equal(await result, true);
+      } else {
+        timers.get(90000)();
+        assert.equal(await result, false);
+      }
+      assert.deepEqual(muted, [true, false]);
+      assert.equal(context.adBusy, false);
+      muted.length = 0;
+    }
+  }
+});
 
 test('Poki loads once and restores active gameplay after either break', async () => {
   const { sdk, calls } = setup();
@@ -99,6 +176,17 @@ test('menu ads never start gameplay and Poki has no client cooldown', async () =
   await sdk.showCommercialBreak();
   await sdk.showRewardedAd();
   assert.deepEqual(calls, ['init', 'commercial', 'commercial', 'rewarded']);
+});
+
+test('rotation prompt pauses gameplay until portrait returns', async () => {
+  const { sdk, calls, context } = setup();
+  await sdk.init();
+  context.syncGameplay();
+  context.rotateQuery.matches = true;
+  assert.equal(context.syncGameplay(), true);
+  context.rotateQuery.matches = false;
+  assert.equal(context.syncGameplay(), false);
+  assert.deepEqual(calls, ['init', 'start', 'stop', 'start']);
 });
 
 test('modal and tab visibility pause once and resume only when both clear', async () => {
@@ -174,7 +262,7 @@ test('alternate SDK keeps the three-minute commercial cooldown', async () => {
   const SDK = { init() {}, ad: { requestAd(type, cb) { count++; cb.adFinished(); } } };
   const { window } = require('./vi-context.cjs')();
   window.CrazyGames = { SDK };
-  vm.runInNewContext(read('sdk.js'), { window, Date: { now: () => now } });
+  vm.runInNewContext(read('sdk.js'), { window, setTimeout, clearTimeout, Date: { now: () => now } });
   await window.GameSDK.init();
   for (now of [0, 179999, 180000]) await window.GameSDK.showCommercialBreak();
   assert.equal(count, 2);
@@ -199,13 +287,17 @@ test('master mute leaves first unlock lazy and suspends even without music', () 
   assert.deepEqual(calls, ['create', 'resume', 'suspend', 'resume']);
 });
 
-for (const first of ['pointerdown', 'keydown']) {
-  test('music waits for running context and unlocks once on ' + first, () => {
+for (const first of ['pointerdown', 'touchend', 'keydown']) {
+  test('music waits for running context and unlocks once on ' + first, async () => {
     const window = new EventTarget();
     let ctx, resumes = 0, timers = 0;
     window.AudioContext = class {
       constructor() { ctx = this; this.state = 'suspended'; }
-      resume() { resumes++; }
+      async resume() {
+        resumes++;
+        if (resumes === 1) throw Error('gesture blocked');
+        if (resumes === 3) this.state = 'running';
+      }
       createGain() { return { gain: { setTargetAtTime() {} }, connect() {} }; }
     };
     const source = read('audio.js').replace('function scheduleMusicBeat() {', 'function scheduleMusicBeat() { return;');
@@ -216,17 +308,22 @@ for (const first of ['pointerdown', 'keydown']) {
     assert.equal(resumes, 0);
     assert.equal(timers, 0);
     window.dispatchEvent(new Event(first));
+    await new Promise(setImmediate);
     assert.equal(resumes, 1);
     window.dispatchEvent(new Event('pointerdown'));
-    window.dispatchEvent(new Event('keydown'));
-    assert.equal(resumes, 1);
+    await new Promise(setImmediate);
+    assert.equal(resumes, 2);
     assert.equal(timers, 0);
-    ctx.state = 'running';
+    window.dispatchEvent(new Event('touchend'));
+    await new Promise(setImmediate);
+    assert.equal(ctx.state, 'running');
     ctx.onstatechange();
     ctx.onstatechange();
     assert.equal(timers, 1);
     ctx.state = 'suspended';
     ctx.onstatechange();
     assert.equal(timers, 0);
+    for (const type of ['pointerdown', 'touchend', 'keydown']) window.dispatchEvent(new Event(type));
+    assert.equal(resumes, 3);
   });
 }

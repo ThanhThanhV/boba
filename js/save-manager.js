@@ -95,7 +95,7 @@ window.SaveManager = (() => {
       decorStudio: window.BaristaDecorStudio ? window.BaristaDecorStudio.clean() : { owned: [], equipped: { wall:'default', window:'default', lights:'default', counter:'default', shelf:'default', mascot:'default' } },
       challenges: window.BaristaChallenges ? window.BaristaChallenges.clean() : { stars: {}, claimed1: [], claimed3: [] },
       bestEndless: 0,
-      settings: { sound: true, music: true, reducedMotion: 'auto' }
+      settings: { sound: true, music: true, reducedMotion: 'auto', cozyMode: false, cozyHintShown: false }
     };
   }
 
@@ -296,6 +296,8 @@ window.SaveManager = (() => {
         ...(['vi', 'en'].includes(rawSettings.lang) ? { lang: rawSettings.lang } : {}),
         sound: typeof rawSettings.sound === 'boolean' ? rawSettings.sound : true,
         music: typeof rawSettings.music === 'boolean' ? rawSettings.music : true,
+        cozyMode: rawSettings.cozyMode === true,
+        cozyHintShown: rawSettings.cozyHintShown === true,
         reducedMotion: typeof rawSettings.reducedMotion === 'boolean' ? rawSettings.reducedMotion : 'auto'
       }
     };
@@ -407,9 +409,26 @@ window.SaveManager = (() => {
   /* ==========================================================================
      PUBLIC API
      ========================================================================== */
+  const backupKey = suffix => 'poki_ignore_' + STORAGE_KEY + suffix;
+
+  function migrateBackups() {
+    for (const suffix of ['_pre_v9', '_pre_journal', '_before_import', '_offline_backup']) {
+      const legacy = STORAGE_KEY + suffix;
+      const raw = readLocal(legacy);
+      if (raw === null) continue;
+      const key = backupKey(suffix);
+      if (readLocal(key) === null && !writeLocal(key, raw)) continue;
+      // Preserve a distinct legacy copy if both keys already exist.
+      if (readLocal(key) === raw) removeLocal(legacy);
+    }
+  }
+
   async function init() {
     const localOk = writeLocal('poki_ignore_bp_test', '1');
-    if (localOk) removeLocal('poki_ignore_bp_test');
+    if (localOk) {
+      removeLocal('poki_ignore_bp_test');
+      migrateBackups();
+    }
 
     if (hasCrazyCloud()) storageMode = 'cloud';
     else if (localOk) storageMode = 'local';
@@ -432,7 +451,7 @@ window.SaveManager = (() => {
         if (localStorage.getItem(offlineKey) && cloudRes.ok && localRes.ok) {
           // The cloud career wins even when there is no room left for the backup copy.
           localRes.ok = false;
-          try { localStorage.setItem(STORAGE_KEY + '_offline_backup', localRaw); } catch (_) {}
+          try { localStorage.setItem(backupKey('_offline_backup'), localRaw); } catch (_) {}
         }
         if (!cloudRaw || cloudRes.ok) localStorage.removeItem(offlineKey);
       } catch (_) { cloudBlocked = true; }
@@ -444,8 +463,8 @@ window.SaveManager = (() => {
     const prior = localRes.ok ? JSON.parse(localRaw) : null;
     if (prior && (prior.v !== SCHEMA_VERSION || !prior.d?.journal)) {
       try {
-        const backupKey = STORAGE_KEY + (prior.v === SCHEMA_VERSION ? '_pre_journal' : '_pre_v9');
-        if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, localRaw);
+        const key = backupKey(prior.v === SCHEMA_VERSION ? '_pre_journal' : '_pre_v9');
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, localRaw);
       } catch (_) { localBlocked = true; }
     }
     let chosen = null;
@@ -534,7 +553,7 @@ window.SaveManager = (() => {
     if (!res.ok) return res;
     try {
       const previous = localStorage.getItem(STORAGE_KEY);
-      if (previous) localStorage.setItem(STORAGE_KEY + '_before_import', previous);
+      if (previous) localStorage.setItem(backupKey('_before_import'), previous);
       localBlocked = false;
     } catch (_) {
       if (storageMode !== 'memory' && !localError) {

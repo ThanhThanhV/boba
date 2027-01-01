@@ -2,6 +2,9 @@
 // browser profile and a temporary game copy are used. No player data is opened.
 // TQ_TOUCH_ONLY=1 runs just the touch targets, festival board and (at 320x568) rotation checks.
 // TQ_ADS_ONLY=1 runs just sponsored supplies and race revival.
+// P16_CSS_ONLY=1 checks the crowded order ticket and side controls.
+// P16_FIX15_ONLY=1 with VIEWPORT=320,568 checks day 1, HUD bounds and rotation.
+// P16_DESKTOP_ONLY=1 checks side panels and frame bounds on desktop and phones.
 // VIEWPORT=390,844 (default) | 320,568 | 360,800 | 412,915 phones, 1366,768 desktop. PROBE_RETENTION=1 for the
 // retention-boundary pass. The run fails if the emulated viewport does not match VIEWPORT exactly.
 // The standalone Chrome pass is run separately from node --test docs/*-test.cjs.
@@ -25,6 +28,10 @@ const page = path.join(dir, 'index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', `<body>
   <pre hidden id="result">WAIT</pre><script>
   window.touchOnly = ${process.env.TQ_TOUCH_ONLY === '1'};
+  window.cssOnly = ${process.env.P16_CSS_ONLY === '1'};
+  window.desktopOnly = ${process.env.P16_DESKTOP_ONLY === '1'};
+  window.fix15Only = ${process.env.P16_FIX15_ONLY === '1'};
+  window.cozyOnly = ${process.env.P16_COZY_ONLY === '1'};
   window.adsOnly = ${process.env.TQ_ADS_ONLY === '1'};
   window.probeRetention = ${process.env.PROBE_RETENTION === '1'};
   window.toastOnly = ${process.env.RT_TOAST_ONLY === '1'};
@@ -97,6 +104,17 @@ async function runInChrome() {
     const deadline = Date.now() + 60000;
     let text = 'WAIT';
     while (text === 'WAIT' && Date.now() < deadline) { await sleep(250); text = await read(); }
+    if (process.env.P16_DESKTOP_ONLY === '1' && vw >= 980 && text.startsWith('PASS')) {
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await send('Emulation.setEmulatedMedia', { features: [
+        { name: 'hover', value: 'none' }, { name: 'pointer', value: 'coarse' }] });
+      const hidden = await send('Runtime.evaluate', {
+        expression: `['desktopLeft', 'desktopRight'].every(id => getComputedStyle(document.getElementById(id)).display === 'none')`,
+        returnByValue: true
+      });
+      if (!hidden.result.value) return 'ERROR panels visible on wide touch screen';
+      text += ', wide touch screen';
+    }
     if (vw === 320 && vh === 568 && text.startsWith('PASS')) {
       await send('Emulation.setDeviceMetricsOverride', { width: 568, height: 320, deviceScaleFactor: 2, mobile: true });
       const promptVisible = async () => (await send('Runtime.evaluate', {
@@ -105,6 +123,15 @@ async function runInChrome() {
         returnByValue: true
       })).result.value;
       if (!await promptVisible()) return 'ERROR missing touch landscape prompt';
+      if (process.env.P16_FIX15_ONLY === '1') {
+        const probe = async () => (await send('Runtime.evaluate', {
+          expression: 'window.rotationProbe()', returnByValue: true
+        })).result.value;
+        if (await probe() !== 0) return 'ERROR landscape timer ran';
+        await send('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: 2, mobile: true });
+        if (await probe() !== 1) return 'ERROR portrait timer did not resume';
+        await send('Emulation.setDeviceMetricsOverride', { width: 568, height: 320, deviceScaleFactor: 2, mobile: true });
+      }
       await send('Emulation.setTouchEmulationEnabled', { enabled: false });
       await send('Emulation.setEmulatedMedia', { features: [] });
       if (await promptVisible()) return 'ERROR landscape prompt on mouse';
@@ -185,6 +212,12 @@ async function browserTests() {
     while (right < innerWidth && hits(right, y)) right++;
     while (top > 0 && hits(x, top - 1)) top--;
     while (bottom < innerHeight && hits(x, bottom)) bottom++;
+    const actions = button.closest('.hud-actions');
+    if (actions) {
+      const boundary = actions.getBoundingClientRect().left;
+      const stars = el('starText').parentElement.getBoundingClientRect();
+      check(left >= Math.floor(boundary) && left >= stars.right, id + ' inside HUD at ' + left);
+    }
     check(reachable(id) && right - left >= 32 && bottom - top >= 32,
       id + ' target ' + (right - left) + 'x' + (bottom - top));
   }
@@ -532,6 +565,115 @@ async function browserTests() {
     check(badges(false) && gone('daySaveWarning'), 'normal save has no warning');
     showStartScreen();
   }
+  function testDesktopPanels() {
+    const [w, h] = window.expectedViewport.split(/[,x]/).map(Number);
+    const desktop = w >= 980;
+    const frame = () => el('gameFrame').getBoundingClientRect();
+    check(innerWidth === w && innerHeight === h, 'viewport ' + w + 'x' + h);
+    profile = SaveManager.reset();
+    profile.tutorials.pace = 'v2';
+    hideStartScreen();
+    startDay(1);
+    check(shown('desktopLeft') === desktop && gone('desktopRight') && gone('desktopHot'), 'day 1 gates');
+    check(el('desktopDrink').textContent === order.recipe.name && el('desktopLayers').children.length === order.layers.length,
+      'first recipe');
+    profile.career = null;
+    startDay(2);
+    check(['desktopLeft', 'desktopRight'].every(id => shown(id) === desktop), 'panel visibility');
+    if (!desktop) {
+      check(Math.abs(frame().width - w) < 1.5 && document.documentElement.scrollWidth <= w, 'phone frame');
+      return;
+    }
+    const rect = frame();
+    check(rect.width === 430 && rect.height === Math.min(840, h - 16) && rect.left === (w - 430) / 2, 'unchanged frame');
+    for (const id of ['desktopLeft', 'desktopRight']) {
+      const panel = el(id), box = panel.getBoundingClientRect();
+      check(box.width >= 220 && box.width <= 240 && box.left >= 0 && box.right <= w && box.top >= 0 && box.bottom <= h &&
+        (id === 'desktopLeft' ? box.right < rect.left : box.left > rect.right) &&
+        panel.scrollHeight <= panel.clientHeight && panel.scrollWidth <= panel.clientWidth, id + ' fits');
+    }
+    check(shown('desktopHot') && el('desktopHot').textContent.includes(dailyHotRecipe().name) &&
+      el('desktopGoal').textContent && el('desktopTomorrow').textContent === tomorrowLabel(2), 'career details');
+    const q = dayState.quests[0];
+    updateQuestProgress(q.id, q.target);
+    check(el('desktopQuests').querySelector('progress').value === q.target &&
+      !q.claimed && !el('desktopRight').querySelector('button'), 'read-only quest progress');
+    const title = el('desktopLeft').querySelector('h2');
+    const before = title.textContent;
+    click('btnToggleLang');
+    check(title.textContent !== before && el('desktopDrink').textContent === order.recipe.name &&
+      el('desktopQuests').textContent.includes(shiftTitle(q)), 'translated panels');
+    order.ice = 2;
+    order.toppings = ['boba'];
+    renderOrderTicket();
+    check(el('desktopExtras').textContent.includes(t('order.ice', { n: fmt(2) })) &&
+      el('desktopExtras').textContent.includes(TOPPINGS.boba.name) &&
+      el('desktopLayers').textContent.includes(LIQUIDS[order.layers[0].liquid].name), 'custom recipe');
+    order.isMystery = true;
+    renderOrderTicket();
+    check(gone('desktopLayers') && el('desktopDrink').textContent === t('order.guess'), 'mystery hidden');
+    revealMysteryHint();
+    check(shown('desktopLayers') && el('desktopDrink').textContent === order.recipe.name, 'mystery revealed');
+  }
+
+  function testCozy() {
+    hideStartScreen();
+    for (const enabled of [false, true]) {
+      profile = SaveManager.reset();
+      profile.tutorials.pace = 'v2';
+      profile.settings.cozyMode = enabled;
+      startDay(1);
+      cup.layers = structuredClone(order.layers);
+      cup.iceScoops = order.ice;
+      order.toppings.forEach(t => addTopping(t));
+      if (order.needsShake) cup.shakes = 3;
+      const tip = Math.round((enabled ? 10 : 15) * getTipMultiplier());
+      serveDrink();
+      check(dayState.starsSum === 3 && dayState.earnedTips === tip + (dayState.gotNewCard ? 4 : 0),
+        'fast first drink tip with Cozy ' + enabled);
+    }
+    profile = SaveManager.reset();
+    profile.tutorials.pace = 'v2';
+    profile.tutorials.c_quests = profile.tutorials.c_shop = profile.tutorials.c_recipes = true;
+    startDay(2);
+    dayState.walkouts = 2;
+    finishDay();
+    el('dayModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
+    const body = el('dayCozyHint').parentElement;
+    check(reachable('btnEnableCozy') && saved().settings.cozyHintShown, 'Cozy hint saved on display');
+    check(body.scrollHeight <= body.clientHeight, 'Cozy report fits ' + body.scrollHeight + '/' + body.clientHeight);
+    click('btnEnableCozy');
+    check(gone('dayCozyHint') && saved().settings.cozyMode, 'enable Cozy from report');
+    startDay(3);
+    const initial = order.patience;
+    tick(lastTs + 1000);
+    check(order.patience === initial - 0.5, 'Cozy halves decay');
+    order.patience = 0.1;
+    tick(lastTs + 1000);
+    check(order.patience === order.maxPatience * 0.15 && !order.serving && !dayState.walkouts
+      && !patienceWrap.classList.contains('urgent'), 'Cozy customer waits calmly');
+    openSettingsModal();
+    el('settingsModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
+    check(reachable('btnToggleCozy') && el('btnToggleCozy').getAttribute('aria-pressed') === 'true',
+      'Cozy toggle is reachable and on');
+    click('btnToggleCozy');
+    check(!saved().settings.cozyMode, 'disable Cozy in settings');
+    closeAllModals();
+    dayState.walkouts = 2;
+    finishDay();
+    check(gone('dayCozyHint'), 'Cozy hint never repeats');
+    startDay(4);
+    openSettingsModal();
+    click('btnToggleCozy');
+    closeAllModals();
+    startEndlessMode();
+    const lives = endlessState.lives;
+    order.patience = 0.8;
+    tick(lastTs + 1000);
+    check(profile.settings.cozyMode && endlessState.lives === lives - 1, 'race still loses a life with Cozy on');
+    showStartScreen();
+  }
+
   function testComeback() {
     const row = el('dayComeback');
     const body = row.parentElement;
@@ -548,7 +690,12 @@ async function browserTests() {
     careerReports = 0;
     tomorrowShown = false;
     report(1);
-    check(gone('dayComeback'), 'no gift on day 1');
+    const preview = el('dayComebackText');
+    check(row.checkVisibility() && gone('btnDayCheckin') && !tomorrowShown &&
+      preview.textContent === t('report.day2Preview', { label: dailyMeta.CHECKIN_REWARDS[0].label }),
+      'day 1 previews the first gift without a claim button');
+    check(preview.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(preview).lineHeight)) &&
+      preview.scrollWidth <= preview.clientWidth, 'day 1 preview fits one line');
     report(2);
     check(row.checkVisibility() && reachable('btnDayCheckin') &&
       row.textContent.includes(dailyMeta.CHECKIN_REWARDS[0].label), 'day 2 gift');
@@ -1524,9 +1671,19 @@ async function browserTests() {
 
     // Step guide on the first order (iced coffee: one layer + ice)
     el('btnStartPlay').focus();
-    check(!keyPrevented('Space') && !keyPrevented('Space', 'keyup') && !keyPrevented('ArrowDown'), 'title button keeps native keys');
-    click('btnStartPlay');
+    check(keyPrevented('ArrowDown') && keyPrevented('Space') && keyPrevented('Space', 'keyup')
+      && !onStartScreen, 'title blocks scrolling and Space starts the game');
     check(el('btnShop').hidden && el('btnEndless').hidden, 'day 1 HUD hides shop and race');
+    const dayOneTrays = [...document.querySelectorAll('#toppingsRow .top-btn')];
+    check(dayOneTrays.length === 5 && dayOneTrays.every(btn => {
+      const img = btn.querySelector('img.tray-img');
+      return img?.loading === 'lazy' && img.decoding === 'async'
+        && img.src.includes('assets/tray_' + btn.dataset.top + '.png');
+    }), 'day 1 shows five lazy, asynchronously decoded tray images');
+    const emptyTrays = dayOneTrays.filter(btn => btn.classList.contains('out-of-stock'));
+    check(emptyTrays.length === 2 && emptyTrays.every(btn =>
+      getComputedStyle(btn).filter.includes('grayscale') && btn.querySelector('.stock-tag.idle')?.textContent === '0'
+    ), 'day 1 unused empty trays are gray and show an idle zero');
     document.activeElement.blur();
     check(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].every(code => keyPrevented(code)), 'game keys prevent page scroll');
     el('btnSettings').focus();
@@ -1537,7 +1694,9 @@ async function browserTests() {
     tick(lastTs + 5000);
     check(!shown('tutPointer') && order.patience === patience, 'settings hide hand and pause timer');
     el('settingsModal').querySelector('[data-close-modal]').focus();
-    check(!keyPrevented('Space') && !keyPrevented('Space', 'keyup') && !keyPrevented('ArrowDown'), 'modal button keeps native keys');
+    check(keyPrevented('ArrowDown') && keyPrevented('Space') && keyPrevented('Space', 'keyup')
+      && !shown('settingsModal'), 'modal blocks scrolling and Space closes settings');
+    click('btnSettings');
     el('saveCodeBox').focus();
     check(!keyPrevented('Escape') && !keyPrevented('Space') && !keyPrevented('ArrowLeft')
       && shown('settingsModal'), 'save field keeps native keys');
@@ -1725,7 +1884,9 @@ async function browserTests() {
     check(!!el('btnQuickRestock') && !el('restockList').querySelector('.mkt-card'), 'quick restock, no marketing at 44 coins');
     const before = profile.coins;
     el('btnQuickRestock').click();
-    check(profile.coins < before && pendingRestockCost === before - profile.coins, 'quick restock spends from the wallet');
+    const quickCost = getRestockDraftSummary().totalCost;
+    check(quickCost > 0 && profile.coins === before && pendingRestockCost === 0, 'quick restock fills draft cart without spending yet');
+    check(!el('btnResetRestockDraft').hidden && !el('btnConfirmOpenDay').disabled, 'draft enables reset and open button');
     check(profile.tutorials.c_quick_restock === true && saved().tutorials.c_quick_restock === true, 'clicking quick restock marks coach seen');
     el('restockModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
     CoachGuide.positionCoach();
@@ -1734,6 +1895,31 @@ async function browserTests() {
       'quick restock queues restock_shop coach without covering open button');
     click('btnCoachOk');
     check(profile.tutorials.c_restock_shop === true && el('coachBubble').hidden, 'dismissing restock_shop hides bubble');
+
+    // Stepper +/- and reset tests (draft-only until confirming open day)
+    el('btnResetRestockDraft').click();
+    check(getRestockDraftSummary().totalCost === 0 && el('btnResetRestockDraft').hidden, 'reset clears draft cart');
+    const clickStep = (kind, id, dir) => el('restockList')
+      .querySelector(`[data-restock-kind="${kind}"][data-restock-id="${id}"][data-restock-dir="${dir}"]`).click();
+    clickStep('liquid', 'coffee', 1);
+    check(getDraftLiquidQty('coffee') === 2 && getRestockDraftSummary().totalCost === 7 && profile.coins === before,
+      'liquid + adds 2 cups (7 coins) in draft only');
+    clickStep('topping', 'boba', 1);
+    check(getDraftToppingQty('boba') === 1 && getRestockDraftSummary().totalCost === 9 && profile.coins === before,
+      'topping + adds 1 portion (2 coins) in draft only');
+    clickStep('topping', 'boba', -1);
+    clickStep('liquid', 'coffee', -1);
+    check(getRestockDraftSummary().totalCost === 0 && getDraftLiquidQty('coffee') === 0 && getDraftToppingQty('boba') === 0,
+      'stepper - removes items back to zero');
+
+    // Over-budget after visiting upgrade shop blocks opening until trimmed
+    clickStep('liquid', 'coffee', 1);
+    profile.coins = 3;
+    openRestockModal(2);
+    check(!el('restockOverBudget').hidden && el('btnConfirmOpenDay').disabled, 'over-budget cart warns and disables open');
+    el('btnResetRestockDraft').click();
+    check(el('restockOverBudget').hidden, 'reset clears over-budget warning');
+
     profile.coins = 500;
     openRestockModal(2);
     check(el('coachBubble').hidden, 'reopening day 2 restock shows no bubble');
@@ -1782,7 +1968,7 @@ async function browserTests() {
     pendingRestockCost = 0;
     openRestockModal(3);
     if (el('btnQuickRestock')) el('btnQuickRestock').click();
-    check(profile.coins >= getDailyRent(3), 'quick restock keeps the day 3 rent');
+    check(getRestockDraftSummary().remainingCoins >= getDailyRent(3), 'quick restock keeps the day 3 rent');
     closeAllModals();
     showStartScreen();
   }
@@ -2619,6 +2805,50 @@ async function browserTests() {
     showStartScreen();
   }
 
+  function testTicketLayout() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    click('btnStartPlay');
+    Object.assign(order, {
+      layers: [{ liquid: 'coffee', amount: .4 }, { liquid: 'milk', amount: .3 },
+        { liquid: 'matcha', amount: .3 }],
+      ice: 3, toppings: ['boba', 'cream'], snack: 'croissant', needsShake: true
+    });
+    cup.layers = [{ ...order.layers[0] }];
+    renderOrderTicket();
+    updateChecklistAndHints();
+    updateShakeButton();
+    fitOrderTicket();
+
+    const shake = el('btnShake').getBoundingClientRect();
+    const controls = document.querySelector('.side-controls').getBoundingClientRect();
+    check(shake.width > 0 && shake.left >= controls.left && shake.right <= controls.right,
+      'shake fits side controls');
+    const ticket = el('orderTicket'), list = el('orderChecklist'), quote = el('orderQuote');
+    check(ticket.classList.contains('compact') &&
+      quote.clientHeight <= 2 * parseFloat(getComputedStyle(quote).lineHeight), 'compact quote');
+    const chips = list.querySelectorAll('.check-chip');
+    check(chips.length === 8 && getComputedStyle(list).overflowY === 'auto', 'scrollable checklist');
+    const frame = ticket.getBoundingClientRect(), area = list.getBoundingClientRect();
+    for (const chip of chips) {
+      list.scrollTop += chip.getBoundingClientRect().top - area.top;
+      const r = chip.getBoundingClientRect();
+      check(r.height > 0 && r.top >= Math.max(frame.top, area.top) - 1 &&
+        r.bottom <= Math.min(frame.bottom, area.bottom) + 1 &&
+        r.left >= Math.max(frame.left, area.left) - 1 && r.right <= Math.min(frame.right, area.right) + 1,
+        'reachable chip ' + chip.textContent);
+    }
+    order.isMystery = true;
+    ticket.classList.add('mystery-order');
+    renderOrderTicket();
+    updateChecklistAndHints();
+    quote.append(document.createElement('br'), order.recipe.riddle, document.createElement('br'), order.recipe.riddle);
+    fitOrderTicket();
+    check(quote.clientHeight >= 3 * parseFloat(getComputedStyle(quote).lineHeight) &&
+      getComputedStyle(quote).overflowY === 'visible', 'mystery clue remains complete');
+    ticket.classList.remove('mystery-order');
+  }
+
   function testOutOfStock() {
     showStartScreen();
     profile = SaveManager.reset();
@@ -3375,24 +3605,23 @@ async function browserTests() {
     check(before===localStorage.getItem(storageKey),'cancel without spending');
     click('btnForecast');
     check(demand===JSON.stringify(forecastPreview),'forecast stable');
-    el('stockBudget').value=13;
+    el('stockBudget').value=6;
     el('stockBudget').oninput();
     check(el('btnBuyPlan').disabled, 'reserve basic drink');
-    el('stockBudget').value=14;
+    el('stockBudget').value=7;
     el('stockBudget').oninput();
     click('btnBuyPlan');
     buyPlan();
-    check(profile.coins===76 && getLiquidStock('coffee')===4 && pendingRestockCost===14,'quick buy once');
-    await reload();
-    check(pendingRestockCost===14 && getLiquidStock('coffee')===4,'quick buy persists');
+    check(profile.coins===90 && getLiquidStock('coffee')===0 && getDraftLiquidQty('coffee')===2
+      && getRestockDraftSummary().totalCost===7,'quick buy drafts once');
     click('btnForecast');
     const preview = planStock(forecastPreview, Number(el('stockBudget').value));
-    check(preview.spent>0 && preview.spent<=76,'budget');
+    check(preview.spent>0 && preview.spent<=83,'budget');
     click('btnBuyPlan');
-    check(preview.rows.every(r=>Math.abs((r.liquid?getLiquidStock(r.id):getToppingStock(r.id))-r.stock-r.buy)<.001)
-      && saved().coins===76-preview.spent,'preview matches actual');
+    check(preview.rows.every(r=>Math.abs((r.liquid?getEffectiveLiquidStock(r.id):getEffectiveToppingStock(r.id))-r.stock-r.buy)<.001)
+      && profile.coins===90 && getRestockDraftSummary().totalCost===7+preview.spent,'preview matches draft');
     click('btnConfirmOpenDay');
-    check(dayState.restockCost===14+preview.spent,'bulk cost counted once');
+    check(dayState.restockCost===7+preview.spent && saved().coins===90-7-preview.spent,'bulk cost committed once');
 
     const activeDay = JSON.stringify(saved().career);
     click('btnEndless');
@@ -3529,6 +3758,45 @@ async function browserTests() {
   }
 
   try {
+    if (window.desktopOnly) {
+      testDesktopPanels();
+      el('result').textContent = 'PASS ' + checks.join(', ');
+      return;
+    }
+    if (window.cozyOnly) {
+      testCozy();
+      el('result').textContent = 'PASS ' + checks.join(', ');
+      return;
+    }
+    if (window.fix15Only) {
+      check(innerWidth === 320 && innerHeight === 568, '320x568');
+      profile.tutorials.pace = 'v2';
+      click('btnStartPlay');
+      await delay(500);
+      for (let i = 0; i <= order.maxPatience / 0.7; i++) tick(lastTs + 1000);
+      check(order.patience === order.maxPatience * 0.15 && !patienceWrap.classList.contains('urgent')
+        && currentCustomerExpr !== 'impatient', 'calm day 1 at 15%');
+      profile.day = 10;
+      applyFeatureGates();
+      await delay(500);
+      const hud = ['btnQuests', 'btnShop', 'btnRecipes', 'btnSettings'];
+      hud.forEach(checkTap);
+      startEndlessMode();
+      await delay(500);
+      ['btnEndless', ...hud].forEach(checkTap);
+      window.rotationProbe = () => {
+        const before = order.patience;
+        tick(lastTs + 1000);
+        return before - order.patience;
+      };
+      el('result').textContent = 'PASS ' + checks.join(', ');
+      return;
+    }
+    if (window.cssOnly) {
+      testTicketLayout();
+      el('result').textContent = 'PASS ' + checks.join(', ');
+      return;
+    }
     if (window.adsOnly) {
       await testRewardAds();
       el('result').textContent = 'PASS ' + checks.join(', ');
@@ -3972,7 +4240,7 @@ async function browserTests() {
       check(saved().career.index === 1, '95 percent accepted');
       await phaseTwo();
       await phaseThree();
-      if (!window.probeRetention) { await testJourney(); await testTales(); testGradFixes(); testReplay(); await testWorkshop(); await testOnboarding(); await testResultExit(); await testRewardAds(); await testToast(); testOutOfStock(); }
+      if (!window.probeRetention) { await testJourney(); await testTales(); testGradFixes(); testReplay(); await testWorkshop(); await testOnboarding(); await testResultExit(); await testRewardAds(); await testToast(); testTicketLayout(); testOutOfStock(); testCozy(); }
       if (el('result').textContent === 'WAIT') el('result').textContent = 'PASS '+checks.length+' '+checks.join(', ');
       return;
     }
@@ -4065,15 +4333,22 @@ async function browserTests() {
     check(!shown('btnDoubleCoinsAd'), 'legacy day 1 report hides double coins');
     profile.coins = 500;
     profile.liquidBatches.coffee = [{amount:11,daysLeft:2}];
+    saveProfile();
     click('btnStartNextDay');
-    const stock = () => Array.from(el('restockList').querySelectorAll('.restock-item .shop-buy'));
-    stock()[0].click();
-    check(getLiquidStock('coffee') === 12 && profile.coins === 496, 'partial pack');
+    const plusCoffee = () => el('restockList').querySelector('[data-restock-kind="liquid"][data-restock-id="coffee"][data-restock-dir="1"]');
+    plusCoffee().click();
+    check(getLiquidStock('coffee') === 11 && getEffectiveLiquidStock('coffee') === 12
+      && getRestockDraftSummary().totalCost === 4 && profile.coins === 500, 'partial step drafted without debiting');
     document.querySelectorAll('.mkt-card')[1].click();
+    check(getRestockDraftSummary().totalCost === 49 && profile.coins === 500, 'marketing drafted without debiting');
     await reload();
-    check(pendingMarketingId === 'flyer' && pendingRestockCost === 49 && profile.coins === 451, 'marketing reload');
+    check(profile.coins === 500 && getLiquidStock('coffee') === 11 && pendingMarketingId === 'none',
+      'reload before confirming leaves coins and stock untouched');
+    plusCoffee().click();
+    document.querySelectorAll('.mkt-card')[1].click();
     click('btnConfirmOpenDay');
-    check(dayState.marketingId === 'flyer' && dayState.restockCost === 49, 'open with marketing');
+    check(getLiquidStock('coffee') === 12 && profile.coins === 451
+      && dayState.marketingId === 'flyer' && dayState.restockCost === 49, 'confirm open commits cart and marketing');
     await reload();
     check(dayState.marketingId === 'flyer' && dayState.restockCost === 49, 'resume with marketing');
     profile.toppingStock.boba = 2;

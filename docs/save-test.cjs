@@ -26,6 +26,28 @@ function manager(store = {}, data) {
   return env.SaveManager;
 }
 
+test('legacy backups move byte-for-byte without replacing newer copies or losing quota failures', async () => {
+  const store = {};
+  const suffixes = ['_pre_v9', '_pre_journal', '_before_import', '_offline_backup'];
+  for (const suffix of suffixes) store[key + suffix] = 'original ' + suffix;
+  const prefix = 'poki_ignore_' + key;
+  store[prefix + '_before_import'] = 'newer';
+  store.__quotaKeys = [prefix + '_offline_backup'];
+  await manager(store).init();
+  assert.equal(store[key + '_offline_backup'], 'original _offline_backup');
+  store.__quotaKeys = [];
+  await manager(store).init();
+  for (const suffix of suffixes) {
+    if (suffix === '_before_import') {
+      assert.equal(store[prefix + suffix], 'newer');
+      assert.equal(store[key + suffix], 'original ' + suffix);
+    } else {
+      assert.equal(store[prefix + suffix], 'original ' + suffix);
+      assert.equal(store[key + suffix], undefined);
+    }
+  }
+});
+
 test('storage probe writes and removes the Poki-ignored key', async () => {
   const operations = [];
   const store = new Proxy({}, {
@@ -268,12 +290,12 @@ test('v8 migration preserves every populated legacy field and original bytes', a
   assert.equal(p.schemaVersion, 9);
   assert.equal(p.career, null);
   for (const [field,val] of Object.entries(old)) {
-    // Settings added later (reducedMotion) get their default; everything the player had stays.
-    const expected = field === 'settings' ? {...val, reducedMotion:'auto'} : val;
+    // Settings added later get their defaults.
+    const expected = field === 'settings' ? {...val, reducedMotion:'auto', cozyMode:false, cozyHintShown:false} : val;
     if (field !== 'schemaVersion') assert.deepEqual(JSON.parse(JSON.stringify(p[field])), JSON.parse(JSON.stringify(expected)));
   }
   db.save(p);
-  assert.equal(store[key+'_pre_v9'], raw);
+  assert.equal(store['poki_ignore_'+key+'_pre_v9'], raw);
   assert.equal(db.importCode('BP3.'+Buffer.from(raw).toString('base64')).state.coins, 1840);
 });
 
@@ -333,7 +355,7 @@ test('failed cloud read protects remote progress on first launch and reconnect',
   data.getItem = ()=>legacy({updatedAt:100,day:32,coins:1000});
   const remote = await manager(store,data).init();
   assert.equal(remote.day,32);
-  assert.equal(JSON.parse(store[key+'_offline_backup']).d.day,1);
+  assert.equal(JSON.parse(store['poki_ignore_'+key+'_offline_backup']).d.day,1);
 });
 
 test('quota failure is reported and does not mark data saved', async () => {
@@ -355,14 +377,14 @@ test('v9 without journal preserves paused shift, exact source and BP3 import', a
   const db=manager(store);
   const p=await db.init();
   assert.equal(store[key],raw);
-  assert.equal(store[key+'_pre_journal'],raw);
+  assert.equal(store['poki_ignore_'+key+'_pre_journal'],raw);
   assert.equal(p.journal.history.length,0);
   assert.equal(JSON.stringify(p.career),JSON.stringify(old.career));
   db.save(p);
   const back=db.importCode('BP3.'+Buffer.from(raw).toString('base64'));
   assert.equal(back.state.coins,1357);
   assert.equal(back.state.career.cup.layers[0].amount,.314);
-  assert.equal(store[key+'_pre_journal'],raw);
+  assert.equal(store['poki_ignore_'+key+'_pre_journal'],raw);
 });
 
 test('new journal, cosmetics and pending restock survive local, cloud and BP3', async () => {
@@ -440,12 +462,12 @@ test('quota error while writing _offline_backup still prefers the cloud career',
   const db = manager(store, data);
   db.save(await db.init(), true); // offline new game on day 1, newer updatedAt than the cloud copy
   assert.ok(store[key+'_offline']);
-  store.__quotaKeys = [key+'_offline_backup'];
+  store.__quotaKeys = ['poki_ignore_'+key+'_offline_backup'];
   data.getItem = () => legacy({updatedAt:100, day:32, coins:1000});
   const db2 = manager(store, data), remote = await db2.init();
   assert.equal(remote.day, 32);
   assert.equal(store[key+'_offline'], undefined);
-  assert.equal(store[key+'_offline_backup'], undefined);
+  assert.equal(store['poki_ignore_'+key+'_offline_backup'], undefined);
   assert.equal(db2.getStatus().cloudError, false);
 });
 
@@ -455,8 +477,8 @@ test('BP3 import keeps the previous local save in _before_import', async () => {
   const before = store[key];
   const res = db.importCode(db.exportCode({...p, coins:4242}));
   assert.equal(res.ok, true);
-  assert.equal(store[key+'_before_import'], before);
-  assert.equal(JSON.parse(store[key+'_before_import']).d.coins, 777);
+  assert.equal(store['poki_ignore_'+key+'_before_import'], before);
+  assert.equal(JSON.parse(store['poki_ignore_'+key+'_before_import']).d.coins, 777);
 });
 
 test('equipped skin must be owned, otherwise falls back to classic', () => {
@@ -465,6 +487,18 @@ test('equipped skin must be owned, otherwise falls back to classic', () => {
   assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic','cat_ears'], equippedSkin:'cat_ears'}).equippedSkin, 'cat_ears');
   assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic'], equippedSkin:'royal_crown'}).equippedSkin, 'classic');
   assert.equal(db.migrateAndSanitize({...base, ownedSkins:['classic'], equippedSkin:'__nope__'}).equippedSkin, 'classic');
+});
+
+test('Cozy Mode and its one-time hint default to false and accept only booleans', () => {
+  const db = manager();
+  const base = db.createDefaultState();
+  for (const key of ['cozyMode', 'cozyHintShown']) {
+    assert.equal(base.settings[key], false);
+    for (const input of [true, false, undefined, null, 'true', 1]) {
+      const clean = db.migrateAndSanitize({...base, settings:{[key]:input}});
+      assert.equal(clean.settings[key], input === true);
+    }
+  }
 });
 
 test('reducedMotion setting: auto by default, keeps true/false, repairs anything else', () => {

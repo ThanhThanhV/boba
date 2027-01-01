@@ -7,6 +7,20 @@ window.GameSDK = (() => {
   let isPlaying = false;
   let lastCommercialTs = -Infinity;
 
+  async function initWithTimeout(sdk) {
+    let timer;
+    try {
+      await Promise.race([
+        sdk.init(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error('SDK init timed out')), 6000);
+        })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function init() {
     try {
       // A failed CDN load must never enable simulated rewards in the release.
@@ -15,13 +29,13 @@ window.GameSDK = (() => {
         game = window.PokiSDK;
         if (!game) throw Error('Poki SDK unavailable');
         requestAd = rewarded => rewarded ? game.rewardedBreak() : game.commercialBreak();
-        await game.init();
+        await initWithTimeout(game);
       }
       // BEGIN alternate platform
       else if (window.CrazyGames?.SDK) {
         platform = 'crazygames';
         const sdk = window.CrazyGames.SDK;
-        await sdk.init();
+        await initWithTimeout(sdk);
         game = sdk.game;
         requestAd = rewarded => new Promise(resolve => {
           sdk.ad.requestAd(rewarded ? 'rewarded' : 'midgame', {

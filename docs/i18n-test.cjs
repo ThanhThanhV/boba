@@ -21,6 +21,19 @@ test('every HTML key has nonempty Vietnamese and English copy', () => {
   assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->|<[^>]*>/g, ''), /[đĐạ-ỹ]/u);
 });
 
+test('Cozy Mode explains the missing speed bonus in both languages', () => {
+  const { vi, en } = load().tables;
+  assert.match(vi['settings.cozyHelp'], /không có thưởng tốc độ/);
+  assert.match(en['settings.cozyHelp'], /no speed bonus/i);
+  for (const table of [vi, en]) assert.notEqual(table['settings.cozyOn'], table['settings.cozyOff']);
+});
+
+test('day 1 previews the configured check-in reward and daily hot drink in both languages', () => {
+  const reward = { label: '+73 🪙' };
+  assert.equal(load('?lang=vi').t('report.day2Preview', reward), '🎁 Ngày 2: điểm danh +73 🪙 · Món Hot mới');
+  assert.equal(load('?lang=en').t('report.day2Preview', reward), '🎁 Day 2: check in for +73 🪙 · Daily Hot Drink');
+});
+
 test('guest help follows the active VIP and mystery unlock days in both languages', () => {
   const game = fs.readFileSync('js/game.js', 'utf8');
   const pace = game.match(/const PACE = [\s\S]*?const paceDay = [^;]+;/)[0];

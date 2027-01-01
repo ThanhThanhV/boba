@@ -13,7 +13,7 @@ window.BaristaAudio = (() => {
   let musicMasterGain = null;
   let musicStep = 0;
 
-  function ensureCtx(resumeOnCreate = false) {
+  function ensureCtx(onRunning) {
     if (masterMuted) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -21,22 +21,25 @@ window.BaristaAudio = (() => {
         ctx = new AC();
         ctx.onstatechange = syncMusic;
       }
-      if (!resumeOnCreate) return ctx;
+      if (!onRunning) return ctx;
     }
     if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
-      ctx.resume()?.catch(() => {});
+      ctx.resume()?.then(onRunning).catch(() => {});
+    } else if (ctx?.state === 'running') {
+      onRunning?.();
     }
     return ctx;
   }
 
-  function unlockAudio() {
-    const c = ensureCtx(true);
-    if (!c) return;
-    window.removeEventListener('pointerdown', unlockAudio, { capture: true });
-    window.removeEventListener('keydown', unlockAudio, { capture: true });
+  const unlockEvents = ['pointerdown', 'touchend', 'keydown'];
+  function removeUnlockListeners() {
+    if (ctx.state !== 'running') return;
+    for (const type of unlockEvents) window.removeEventListener(type, unlockAudio, { capture: true });
   }
-  window.addEventListener('pointerdown', unlockAudio, true);
-  window.addEventListener('keydown', unlockAudio, true);
+  function unlockAudio() {
+    ensureCtx(removeUnlockListeners);
+  }
+  for (const type of unlockEvents) window.addEventListener(type, unlockAudio, true);
 
   function ensureSfxCtx() {
     if (!enabled || masterMuted) return null;

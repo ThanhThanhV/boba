@@ -171,4 +171,6 @@ Thứ tự làm: nhóm A (sửa ngay) → nhóm B (Poki) → nhóm C (giữ châ
 
 ## Ghi chú kết quả
 
-(tech lead điền sau khi làm xong)
+- Cả 9 task đều do Codex làm, tech lead review. p16-tray mất 3 vòng (vòng 3 chỉ sửa 1 dòng để khôi phục `t('play.out')` + `fmt(count)`). p16-cup mất 1 vòng sửa (bọt và trân châu bị tím). Các task còn lại đạt ngay từ lần đầu.
+- Bộ test đầy đủ: unit 151 (150 pass, 1 skip, 0 fail). audit PASS. journey-balance, economy, vi-context exit 0. build 1.483.851 byte / 54 file (trước đó 3,83 MB). browser PASS ở 390×844 (1335), 320×568 (1337), 1366×768 (1334).
+- Chưa chụp được ảnh in-game desktop và bản dist/poki (script CDP bị treo nên đã dừng). Cần xem thủ công.

@@ -31,7 +31,7 @@ window.DockArt = (() => {
   function createToppingTrayHTML(top) {
     return `
       <div class="tray-wrap">
-        <img class="tray-img" src="assets/tray_${top.id}.png?v=${VER}" alt="${top.name}" draggable="false" />
+        <img class="tray-img" src="assets/tray_${top.id}.png?v=${VER}" loading="lazy" decoding="async" alt="${top.name}" draggable="false" />
       </div>`;
   }
 

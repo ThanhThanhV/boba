@@ -326,13 +326,17 @@
   function updateQuestProgress(type, amount, isMax = false) {
     if (gameMode !== 'career' || !dayState || !Array.isArray(dayState.quests)) return;
     let newlyCompleted = false;
+    let changed = false;
     dayState.quests.forEach((q) => {
       if (q.id !== type || q.claimed) return;
+      const previous = q.progress;
       const wasDone = q.progress >= q.target;
       q.progress = isMax ? Math.max(q.progress, amount) : (q.progress + amount);
       if (q.progress > q.target) q.progress = q.target;
+      if (q.progress !== previous) changed = true;
       if (!wasDone && q.progress >= q.target) newlyCompleted = true;
     });
+    if (changed) syncDesktopPanels();
     if (newlyCompleted) {
       popFeedback(t('play.quest'));
     }
@@ -352,6 +356,7 @@
     window.BaristaAudio.playResult(3);
     popFeedback(`🎯 +${q.rewardCoins} 🪙 & +${q.rewardStars} ⭐!`);
     updateQuestBadgeUI();
+    syncDesktopPanels();
     return true;
   }
 
@@ -1207,10 +1212,6 @@
       }
       const count = getToppingStock(id);
       const isEmpty = count <= 0;
-      if (!isEmpty) {
-        const placeholder = btn.querySelector('.tray-placeholder');
-        if (placeholder) placeholder.outerHTML = window.DockArt.createToppingTrayHTML(TOPPINGS[id]);
-      }
       const isLow = count === 1;
       // Toppings are never locked, so an empty bin is only an alarm when the current order asks for it.
       // Otherwise it reads as a calm "0" and new players don't think the shop is already broken.
@@ -1304,8 +1305,231 @@
     return { quantity, price };
   }
 
+  function getRestockStep(isLiquid) {
+    return isLiquid ? 2 : 1;
+  }
+
+  function roundQty2(n) {
+    return Math.round(Math.max(0, n) * 100) / 100;
+  }
+
+  function restockQtyPrice(item, qty) {
+    if (!item || qty <= 1e-8) return 0;
+    return Math.ceil(qty * item.restockPrice / item.packSize - 1e-8);
+  }
+
+  function restockStepOffer(item, space, isLiquid) {
+    const step = getRestockStep(isLiquid);
+    const quantity = Math.min(step, Math.floor(Math.max(0, space) * 100 + 1e-8) / 100);
+    const price = restockQtyPrice(item, quantity);
+    return { quantity, price, step };
+  }
+
+  function ensureRestockDraft(targetDay) {
+    if (!restockDraft || restockDraft.day !== targetDay) {
+      restockDraft = {
+        day: targetDay,
+        liquids: {},
+        toppings: {},
+        snacks: {},
+        marketingId: pendingMarketingId || 'none'
+      };
+    }
+    return restockDraft;
+  }
+
+  function clampRestockDraft(targetDay) {
+    const draft = ensureRestockDraft(targetDay);
+    const maxCap = getLiquidMaxStock();
+    Object.keys(draft.liquids).forEach((id) => {
+      if (!profile.ownedLiquids.includes(id) || !LIQUIDS[id]) {
+        delete draft.liquids[id];
+        return;
+      }
+      const space = Math.floor(Math.max(0, maxCap - getLiquidStock(id)) * 100 + 1e-8) / 100;
+      const clamped = Math.min(space, roundQty2(draft.liquids[id] || 0));
+      if (clamped <= 1e-8) delete draft.liquids[id];
+      else draft.liquids[id] = clamped;
+    });
+    Object.keys(draft.toppings).forEach((id) => {
+      const top = TOPPINGS[id];
+      if (!top) { delete draft.toppings[id]; return; }
+      const space = Math.max(0, (top.maxStock || 9) - getToppingStock(id));
+      const clamped = Math.min(space, Math.max(0, Math.floor(draft.toppings[id] || 0)));
+      if (clamped <= 0) delete draft.toppings[id];
+      else draft.toppings[id] = clamped;
+    });
+    Object.keys(draft.snacks).forEach((id) => {
+      const s = SNACKS[id];
+      if (!s || targetDay < paceDay('snacks')) { delete draft.snacks[id]; return; }
+      const space = Math.max(0, (s.maxStock || 6) - getSnackStock(id));
+      const clamped = Math.min(space, Math.max(0, Math.floor(draft.snacks[id] || 0)));
+      if (clamped <= 0) delete draft.snacks[id];
+      else draft.snacks[id] = clamped;
+    });
+    if (targetDay < paceDay('marketing')) {
+      draft.marketingId = pendingMarketingId || 'none';
+    } else if (!MARKETING_PACKS.some((m) => m.id === draft.marketingId)) {
+      draft.marketingId = pendingMarketingId || 'none';
+    }
+    return draft;
+  }
+
+  function getDraftLiquidQty(id) {
+    return (restockDraft && restockDraft.liquids[id]) || 0;
+  }
+
+  function getDraftToppingQty(id) {
+    return (restockDraft && restockDraft.toppings[id]) || 0;
+  }
+
+  function getDraftSnackQty(id) {
+    return (restockDraft && restockDraft.snacks[id]) || 0;
+  }
+
+  function getEffectiveLiquidStock(id) {
+    return getLiquidStock(id) + getDraftLiquidQty(id);
+  }
+
+  function getEffectiveToppingStock(id) {
+    return getToppingStock(id) + getDraftToppingQty(id);
+  }
+
+  function canMakeRecipeWithDraft(recipe) {
+    const available = recipe.layers.reduce((sum, l) =>
+      sum + Math.min(l.amount, getEffectiveLiquidStock(l.liquid)), 0);
+    return available + 1e-8 >= getMinServeFill() &&
+      recipe.toppings.every(id => getEffectiveToppingStock(id) > 0);
+  }
+
+  function getRestockDraftSummary() {
+    if (!restockDraft) {
+      return { itemCost: 0, marketingDelta: 0, totalCost: 0, itemCount: 0, remainingCoins: profile.coins, overBudget: false, hasChanges: false };
+    }
+    let itemCost = 0;
+    let itemCount = 0;
+    Object.entries(restockDraft.liquids).forEach(([id, qty]) => {
+      if (qty > 1e-8 && LIQUIDS[id]) {
+        itemCost += restockQtyPrice(LIQUIDS[id], qty);
+        itemCount++;
+      }
+    });
+    Object.entries(restockDraft.toppings).forEach(([id, qty]) => {
+      if (qty > 0 && TOPPINGS[id]) {
+        itemCost += restockQtyPrice(TOPPINGS[id], qty);
+        itemCount++;
+      }
+    });
+    Object.entries(restockDraft.snacks).forEach(([id, qty]) => {
+      if (qty > 0 && SNACKS[id]) {
+        itemCost += restockQtyPrice(SNACKS[id], qty);
+        itemCount++;
+      }
+    });
+    const baseMkt = MARKETING_PACKS.find((m) => m.id === (pendingMarketingId || 'none')) || MARKETING_PACKS[0];
+    const draftMkt = MARKETING_PACKS.find((m) => m.id === (restockDraft.marketingId || 'none')) || MARKETING_PACKS[0];
+    const marketingDelta = draftMkt.price - baseMkt.price;
+    const totalCost = itemCost + marketingDelta;
+    const remainingCoins = profile.coins - totalCost;
+    return {
+      itemCost,
+      marketingDelta,
+      totalCost,
+      itemCount,
+      remainingCoins,
+      overBudget: remainingCoins < 0,
+      hasChanges: itemCount > 0 || draftMkt.id !== baseMkt.id
+    };
+  }
+
+  function adjustDraftItem(kind, id, dir) {
+    if (!pendingRestockDay || !profile.needsRestock) return;
+    const draft = clampRestockDraft(pendingRestockDay);
+    const isLiquid = kind === 'liquid';
+    const item = isLiquid ? LIQUIDS[id] : kind === 'topping' ? TOPPINGS[id] : SNACKS[id];
+    if (!item) return;
+    const map = isLiquid ? draft.liquids : kind === 'topping' ? draft.toppings : draft.snacks;
+    const curStock = isLiquid ? getLiquidStock(id) : kind === 'topping' ? getToppingStock(id) : getSnackStock(id);
+    const maxCap = isLiquid ? getLiquidMaxStock() : (item.maxStock || (kind === 'topping' ? 9 : 6));
+    const curDraft = map[id] || 0;
+    const step = getRestockStep(isLiquid);
+
+    if (dir > 0) {
+      const spaceLeft = Math.floor(Math.max(0, maxCap - curStock - curDraft) * 100 + 1e-8) / 100;
+      const addQty = Math.min(step, spaceLeft);
+      if (addQty <= 1e-8) return;
+      const nextQty = roundQty2(curDraft + addQty);
+      const deltaCost = restockQtyPrice(item, nextQty) - restockQtyPrice(item, curDraft);
+      const summary = getRestockDraftSummary();
+      if (summary.remainingCoins < deltaCost) return;
+      map[id] = nextQty;
+      if (kind === 'snack' && window.CoachGuide) window.CoachGuide.dismissCoach('snacks');
+    } else {
+      if (curDraft <= 1e-8) return;
+      let nextQty = 0;
+      if (isLiquid) {
+        const rem = roundQty2(curDraft % step);
+        nextQty = rem > 1e-8 ? roundQty2(curDraft - rem) : Math.max(0, roundQty2(curDraft - step));
+      } else {
+        nextQty = Math.max(0, Math.floor(curDraft) - step);
+      }
+      if (nextQty <= 1e-8) delete map[id];
+      else map[id] = nextQty;
+    }
+    window.BaristaAudio.playPop();
+    openRestockModal(pendingRestockDay, { preserveScroll: true });
+  }
+
+  function resetRestockDraft() {
+    if (!pendingRestockDay || !restockDraft) return;
+    restockDraft = {
+      day: pendingRestockDay,
+      liquids: {},
+      toppings: {},
+      snacks: {},
+      marketingId: pendingMarketingId || 'none'
+    };
+    window.BaristaAudio.playPop();
+    openRestockModal(pendingRestockDay, { preserveScroll: true });
+  }
+
+  function commitRestockDraft(targetDay) {
+    ensureInventoryMaps();
+    const draft = clampRestockDraft(targetDay);
+    const summary = getRestockDraftSummary();
+    if (summary.overBudget) {
+      window.BaristaAudio.playTrash();
+      popFeedback(t('stock.cartOver', { over: Math.abs(summary.remainingCoins) }));
+      return false;
+    }
+    if (!getUnlockedRecipes().some(canMakeRecipeWithDraft)) {
+      window.BaristaAudio.playTrash();
+      popFeedback(t('stock.blocked'));
+      return false;
+    }
+    const shelfDays = getLiquidShelfLifeDays();
+    Object.entries(draft.liquids).forEach(([liqId, qty]) => {
+      if (qty > 1e-8) addLiquidBatch(liqId, qty, shelfDays);
+    });
+    Object.entries(draft.toppings).forEach(([tId, qty]) => {
+      if (qty > 0) addToppingStock(tId, qty);
+    });
+    Object.entries(draft.snacks).forEach(([sId, qty]) => {
+      if (qty > 0) addSnackStock(sId, qty);
+    });
+    if (draft.marketingId && draft.marketingId !== pendingMarketingId) {
+      pendingMarketingId = draft.marketingId;
+    }
+    if (summary.totalCost !== 0) {
+      addCoins(-summary.totalCost);
+      pendingRestockCost += summary.totalCost;
+    }
+    restockDraft = null;
+    return true;
+  }
+
   // A private random stream keeps the estimate repeatable without rolling live orders.
-  function forecastStock(day, marketingId) {
+  function forecastStock(day, marketingId, includeDraft = false) {
     let seed = day + 1009;
     const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     const ids = [...profile.ownedLiquids, ...CUSTOM_TOPPING_IDS];
@@ -1326,13 +1550,16 @@
       const counts = samples[id].sort((a,b) => a-b);
       const liquid = !!LIQUIDS[id];
       const item = LIQUIDS[id] || TOPPINGS[id];
-      const stock = liquid ? getLiquidStock(id) : getToppingStock(id);
+      const stock = liquid
+        ? (includeDraft ? getEffectiveLiquidStock(id) : getLiquidStock(id))
+        : (includeDraft ? getEffectiveToppingStock(id) : getToppingStock(id));
       const capacity = liquid ? getLiquidMaxStock() : item.maxStock;
       const mean = counts.reduce((sum,n) => sum+n, 0) / counts.length;
       return { id, item, liquid, stock, capacity, low:counts[24], high:counts[72], mean };
     });
+    const canMake = includeDraft ? canMakeRecipeWithDraft : canMakeRecipe;
     return { day, rows, min: Math.min(...traffic), max: Math.max(...traffic),
-      needsCoffee: !getUnlockedRecipes().some(canMakeRecipe) };
+      needsCoffee: !getUnlockedRecipes().some(canMake) };
   }
 
   function planStock(forecast, budget) {
@@ -1348,11 +1575,14 @@
       const basic = row.id === 'coffee' && forecast.needsCoffee;
       const target = Math.max(basic ? 1 : 0, row.high);
       while (row.stock + row.buy + 1e-8 < target) {
-        const offer = restockOffer(row.item, row.capacity - row.stock - row.buy);
-        if (!offer.quantity || spent + offer.price > budget) break;
-        row.buy += offer.quantity;
-        row.cost += offer.price;
-        spent += offer.price;
+        const offer = restockStepOffer(row.item, row.capacity - row.stock - row.buy, row.liquid);
+        if (!offer.quantity) break;
+        const nextBuy = roundQty2(row.buy + offer.quantity);
+        const deltaCost = restockQtyPrice(row.item, nextBuy) - row.cost;
+        if (spent + deltaCost > budget) break;
+        row.buy = nextBuy;
+        row.cost += deltaCost;
+        spent += deltaCost;
       }
       if (basic && !row.buy) break;
     }
@@ -1362,13 +1592,16 @@
   let forecastPreview = null;
   function showForecast() {
     if (!pendingRestockDay || !profile.needsRestock || pendingRestockDay < paceDay('forecast')) return;
-    forecastPreview = forecastStock(pendingRestockDay, pendingMarketingId);
+    const draft = clampRestockDraft(pendingRestockDay);
+    const summary = getRestockDraftSummary();
+    const availCoins = Math.max(0, summary.remainingCoins);
+    forecastPreview = forecastStock(pendingRestockDay, draft.marketingId, true);
     const {min, max} = forecastPreview;
     const slider = document.getElementById('stockBudget');
-    slider.max = Math.min(profile.coins, planStock(forecastPreview, Infinity).spent);
+    slider.max = Math.min(availCoins, planStock(forecastPreview, Infinity).spent);
     slider.value = slider.max;
     document.getElementById('forecastRange').textContent =
-      t('plan.summary', { range: min === max ? min : min + '–' + max, coins: profile.coins });
+      t('plan.summary', { range: min === max ? min : min + '–' + max, coins: availCoins });
     renderPlan();
     closeAllModals();
     document.getElementById('planItems').scrollTop = 0;
@@ -1380,6 +1613,8 @@
 
   function renderPlan() {
     if (!forecastPreview) return;
+    const summary = getRestockDraftSummary();
+    const availCoins = Math.max(0, summary.remainingCoins);
     const budget = Number(document.getElementById('stockBudget').value);
     document.getElementById('stockLimit').textContent = budget + ' 🪙';
     const plan = planStock(forecastPreview, budget);
@@ -1397,53 +1632,66 @@
     button.disabled = !plan.spent;
     button.textContent = plan.spent ? t('plan.buy', { n: plan.spent }) : t('plan.none');
     document.getElementById('planTotal').textContent = plan.spent
-      ? t('plan.balance', { n: profile.coins - plan.spent })
+      ? t('plan.balance', { n: availCoins - plan.spent })
       : (planStock(forecastPreview, Infinity).spent ? t('plan.raise') : t('plan.enough'));
   }
 
   function buyPlan() {
     if (!forecastPreview || !profile.needsRestock || forecastPreview.day !== pendingRestockDay) return;
-    const budget = Math.min(profile.coins, Number(document.getElementById('stockBudget').value));
+    const summary = getRestockDraftSummary();
+    const availCoins = Math.max(0, summary.remainingCoins);
+    const budget = Math.min(availCoins, Number(document.getElementById('stockBudget').value));
     const {rows, spent} = planStock(forecastPreview, budget);
     if (!spent || !Number.isFinite(budget) || spent > budget) return;
     for (const row of rows) {
-      const stock = row.liquid ? getLiquidStock(row.id) : getToppingStock(row.id);
-      if (stock !== row.stock || (row.buy && stock + row.buy > row.capacity + 1e-8)) return showForecast();
+      const stock = row.liquid ? getEffectiveLiquidStock(row.id) : getEffectiveToppingStock(row.id);
+      if (Math.abs(stock - row.stock) > 1e-6 || (row.buy && stock + row.buy > row.capacity + 1e-8)) return showForecast();
     }
     forecastPreview = null;
     if (window.CoachGuide) {
       window.CoachGuide.dismissCoach('quick_restock');
       window.CoachGuide.dismissCoach('budget_slider');
     }
-    applyStockPlan(rows, spent);
+    applyStockPlanToDraft(rows);
   }
 
-  function applyStockPlan(rows, spent) {
+  function applyStockPlanToDraft(rows, preserveScroll = false) {
+    if (!pendingRestockDay) return;
+    const draft = clampRestockDraft(pendingRestockDay);
     for (const row of rows) {
       if (!row.buy) continue;
-      if (row.liquid) addLiquidBatch(row.id, row.buy);
-      else addToppingStock(row.id, row.buy);
+      if (row.liquid) {
+        draft.liquids[row.id] = roundQty2((draft.liquids[row.id] || 0) + row.buy);
+      } else {
+        draft.toppings[row.id] = Math.round((draft.toppings[row.id] || 0) + row.buy);
+      }
     }
-    addCoins(-spent);
-    pendingRestockCost += spent;
-    saveProfile(true);
+    clampRestockDraft(pendingRestockDay);
     window.BaristaAudio.playPerfect();
-    openRestockModal(pendingRestockDay);
+    openRestockModal(pendingRestockDay, { preserveScroll });
   }
 
-  // One-tap restock on the main restock screen: the same forecast plan as the "Dự báo" sheet at full wallet,
-  // so a new player never has to understand shelf life or demand ranges before opening the shop.
+  // One-tap restock on the main restock screen: fills the draft cart from the forecast plan
+  // so the player can review and tweak with - / + before opening the shop.
   function createQuickRestockCard(targetDay) {
-    const forecast = forecastStock(targetDay, pendingMarketingId);
-    const reserve = Math.min(profile.coins, getDailyRent(targetDay));
-    const budget = Math.max(profile.coins - reserve, Math.min(profile.coins, LIQUIDS.coffee.restockPrice));
+    const draft = clampRestockDraft(targetDay);
+    const summary = getRestockDraftSummary();
+    const availCoins = Math.max(0, summary.remainingCoins);
+    const forecast = forecastStock(targetDay, draft.marketingId, true);
+    const coffeeStepPrice = restockStepOffer(LIQUIDS.coffee, getLiquidMaxStock() - getEffectiveLiquidStock('coffee'), true).price || 7;
+    const reserve = Math.min(availCoins, getDailyRent(targetDay));
+    const budget = Math.max(availCoins - reserve, Math.min(availCoins, coffeeStepPrice));
     const plan = planStock(forecast, budget);
     const card = document.createElement('div');
     card.className = 'quick-restock';
+    if (summary.overBudget) {
+      card.hidden = true;
+      return card;
+    }
     const range = forecast.min === forecast.max ? forecast.min : `${forecast.min}–${forecast.max}`;
     if (!plan.spent) {
       const needMore = planStock(forecast, Infinity).spent > 0;
-      if (needMore && profile.coins <= 0) {
+      if (needMore && availCoins <= 0) {
         card.hidden = true;
         return card;
       }
@@ -1455,19 +1703,92 @@
     const items = plan.rows.filter((r) => r.buy).map((r) => r.item.icon).join(' ');
     card.innerHTML = `
       <button class="quick-restock-btn" id="btnQuickRestock">${t('plan.quick', { n: plan.spent })}</button>
-      <div class="quick-restock-note">${items} · <span class="nowrap">${t('plan.guests', { range })}</span> · <span class="nowrap">${t('plan.left', { n: profile.coins - plan.spent })}</span>${reserve > 0 && profile.coins - plan.spent >= reserve ? ` <span class="nowrap">${t('plan.rent', { n: reserve })}</span>` : ''}</div>`;
+      <div class="quick-restock-note">${items} · <span class="nowrap">${t('plan.guests', { range })}</span> · <span class="nowrap">${t('plan.left', { n: availCoins - plan.spent })}</span>${reserve > 0 && availCoins - plan.spent >= reserve ? ` <span class="nowrap">${t('plan.rent', { n: reserve })}</span>` : ''}</div>`;
     card.querySelector('button').onclick = () => {
-      const fresh = planStock(forecastStock(targetDay, pendingMarketingId), budget);
-      if (!fresh.spent || fresh.spent > profile.coins || pendingRestockDay !== targetDay) return;
-      applyStockPlan(fresh.rows, fresh.spent);
+      if (pendingRestockDay !== targetDay) return;
+      const curSummary = getRestockDraftSummary();
+      const curAvail = Math.max(0, curSummary.remainingCoins);
+      const curReserve = Math.min(curAvail, getDailyRent(targetDay));
+      const curBudget = Math.max(curAvail - curReserve, Math.min(curAvail, coffeeStepPrice));
+      const fresh = planStock(forecastStock(targetDay, draft.marketingId, true), curBudget);
+      if (!fresh.spent || fresh.spent > curAvail) return;
+      if (window.CoachGuide) window.CoachGuide.dismissCoach('quick_restock');
+      applyStockPlanToDraft(fresh.rows, true);
     };
     return card;
   }
 
-  function openRestockModal(targetDay) {
+  function buildStepperControl({ kind, id, name, draftQty, maxSpaceLeft, item, isLiquid, remainingCoins }) {
+    const fmtNum = (n) => String(Number(n.toFixed(1)));
+    const wrap = document.createElement('div');
+    wrap.className = 'restock-stepper-wrap';
+
+    const stepper = document.createElement('div');
+    stepper.className = 'restock-stepper';
+
+    const minusBtn = document.createElement('button');
+    minusBtn.type = 'button';
+    minusBtn.className = 'stepper-btn minus';
+    minusBtn.textContent = '−';
+    minusBtn.dataset.restockKind = kind;
+    minusBtn.dataset.restockId = id;
+    minusBtn.dataset.restockDir = '-1';
+    minusBtn.setAttribute('aria-label', t('stock.subLabel', { name }));
+    minusBtn.disabled = draftQty <= 1e-8;
+    minusBtn.onclick = () => adjustDraftItem(kind, id, -1);
+
+    const val = document.createElement('span');
+    val.className = 'stepper-val' + (draftQty > 1e-8 ? ' active' : '');
+    val.textContent = draftQty > 1e-8
+      ? (isLiquid ? t('stock.cupsVal', { qty: fmtNum(draftQty) }) : t('stock.qtyVal', { qty: fmtNum(draftQty) }))
+      : '0';
+
+    const stepOffer = restockStepOffer(item, maxSpaceLeft, isLiquid);
+    const isFull = stepOffer.quantity <= 1e-8;
+    const nextQty = roundQty2(draftQty + stepOffer.quantity);
+    const nextDeltaCost = isFull ? 0 : (restockQtyPrice(item, nextQty) - restockQtyPrice(item, draftQty));
+
+    const plusBtn = document.createElement('button');
+    plusBtn.type = 'button';
+    plusBtn.className = 'stepper-btn plus';
+    plusBtn.textContent = '+';
+    plusBtn.dataset.restockKind = kind;
+    plusBtn.dataset.restockId = id;
+    plusBtn.dataset.restockDir = '1';
+    plusBtn.setAttribute('aria-label', t('stock.addLabel', { name }));
+    plusBtn.disabled = isFull || remainingCoins < nextDeltaCost;
+    plusBtn.onclick = () => adjustDraftItem(kind, id, 1);
+
+    stepper.append(minusBtn, val, plusBtn);
+
+    const priceEl = document.createElement('div');
+    const lineCost = restockQtyPrice(item, draftQty);
+    if (draftQty > 1e-8) {
+      priceEl.className = 'stepper-price active';
+      priceEl.textContent = t('stock.costLine', { price: lineCost });
+    } else if (isFull) {
+      priceEl.className = 'stepper-price full';
+      priceEl.textContent = t('stock.full');
+    } else {
+      priceEl.className = 'stepper-price';
+      priceEl.textContent = isLiquid
+        ? t('stock.stepCups', { qty: fmtNum(stepOffer.quantity), price: nextDeltaCost })
+        : t('stock.stepEach', { qty: fmtNum(stepOffer.quantity), price: nextDeltaCost });
+    }
+
+    wrap.append(stepper, priceEl);
+    return wrap;
+  }
+
+  function openRestockModal(targetDay, opts = {}) {
+    const restockBox = document.querySelector('#restockModal .modal-box');
+    const prevScroll = opts.preserveScroll && restockBox ? restockBox.scrollTop : 0;
     forecastPreview = null;
     ensureInventoryMaps();
     pendingRestockDay = targetDay;
+    const draft = clampRestockDraft(targetDay);
+    const summary = getRestockDraftSummary();
+
     const forecastBtn = document.getElementById('btnForecast');
     forecastBtn.textContent = t('plan.details');
     forecastBtn.hidden = targetDay < paceDay('forecast');
@@ -1502,24 +1823,47 @@
     tutBox.style.display = !profile.tutorials.restock ? 'block' : 'none';
 
     document.getElementById('restockCoins').textContent = profile.coins;
-    document.getElementById('restockSpentTag').textContent = t('stock.cost', { n: pendingRestockCost });
+    const walletBar = document.getElementById('restockWalletBar');
+    if (walletBar) walletBar.classList.toggle('over-budget', summary.overBudget);
+    const spentTag = document.getElementById('restockSpentTag');
+    spentTag.classList.toggle('has-cart', summary.totalCost > 0 && !summary.overBudget);
+    if (summary.totalCost > 0) {
+      spentTag.textContent = t('stock.cart', { n: summary.totalCost, left: summary.remainingCoins });
+    } else if (pendingRestockCost > 0) {
+      spentTag.textContent = t('stock.cost', { n: pendingRestockCost });
+    } else {
+      spentTag.textContent = t('stock.cartEmpty');
+    }
+    const resetBtn = document.getElementById('btnResetRestockDraft');
+    if (resetBtn) {
+      resetBtn.hidden = !summary.hasChanges;
+      resetBtn.textContent = t('stock.reset');
+    }
+    const overEl = document.getElementById('restockOverBudget');
+    if (overEl) {
+      overEl.hidden = !summary.overBudget;
+      if (summary.overBudget) {
+        overEl.textContent = t('stock.cartOver', { over: Math.abs(summary.remainingCoins) });
+      }
+    }
 
     // Always leave a route to a basic coffee, even with unusable mixed stock.
+    const coffeeMinPrice = restockStepOffer(LIQUIDS.coffee, getLiquidMaxStock() - getLiquidStock('coffee'), true).price || 7;
     const bailoutEl = document.getElementById('restockBailout');
-    if (!getUnlockedRecipes().some(canMakeRecipe) && profile.coins < LIQUIDS.coffee.restockPrice) {
+    if (!getUnlockedRecipes().some(canMakeRecipe) && profile.coins < coffeeMinPrice) {
       bailoutEl.style.display = 'block';
       bailoutEl.innerHTML = `
         <div>${t('stock.emergency')}</div>
         <button id="btnClaimBailout">${t('stock.free')}</button>
       `;
       document.getElementById('btnClaimBailout').onclick = () => {
-        if (getUnlockedRecipes().some(canMakeRecipe) || profile.coins >= LIQUIDS.coffee.restockPrice) return;
+        if (getUnlockedRecipes().some(canMakeRecipe) || profile.coins >= coffeeMinPrice) return;
         addLiquidBatch('coffee', 3, 1);
         addLiquidBatch('milk', 3, 1);
         saveProfile();
         window.BaristaAudio.playPerfect();
         popFeedback(t('stock.received'));
-        openRestockModal(targetDay);
+        openRestockModal(targetDay, { preserveScroll: true });
       };
     } else {
       bailoutEl.style.display = 'none';
@@ -1534,7 +1878,7 @@
       maintBox.innerHTML = '';
       if (getMachineDurability() < 70) {
         maintBox.style.display = 'block';
-        maintBox.appendChild(createMaintenanceCardHTML(() => openRestockModal(targetDay)));
+        maintBox.appendChild(createMaintenanceCardHTML(() => openRestockModal(targetDay, { preserveScroll: true })));
       } else {
         maintBox.style.display = 'none';
       }
@@ -1542,46 +1886,51 @@
 
     list.appendChild(createQuickRestockCard(targetDay));
 
-    // Section 0: Morning Marketing Campaign (hidden until the cheapest paid pack is affordable)
+    const lockedMessages = [];
+
+    // Section 0: Morning Marketing Campaign (drafted; charged only when opening the day)
     const cheapestPack = Math.min(...MARKETING_PACKS.filter((m) => m.price > 0).map((m) => m.price));
     const marketingOpen = targetDay >= paceDay('marketing');
-    const showMarketing = marketingOpen && (pendingMarketingId !== 'none' || profile.coins >= cheapestPack);
-    const mktHdr = document.createElement('div');
-    mktHdr.className = 'restock-section-hdr';
-    mktHdr.textContent = !marketingOpen
-      ? t('pace.adsFrom', { n: paceDay('marketing') })
-      : showMarketing ? t('stock.ads') : t('stock.adsAt', { n: cheapestPack });
-    list.appendChild(mktHdr);
+    const showMarketing = marketingOpen && (draft.marketingId !== 'none' || profile.coins >= cheapestPack);
+    if (!marketingOpen) {
+      lockedMessages.push(t('pace.adsFrom', { n: paceDay('marketing') }));
+    } else {
+      const mktHdr = document.createElement('div');
+      mktHdr.className = 'restock-section-hdr';
+      mktHdr.textContent = showMarketing ? t('stock.ads') : t('stock.adsAt', { n: cheapestPack });
+      list.appendChild(mktHdr);
 
-    const mktGrid = document.createElement('div');
-    mktGrid.className = 'marketing-grid';
-    const curMkt = MARKETING_PACKS.find((m) => m.id === pendingMarketingId) || MARKETING_PACKS[0];
-    MARKETING_PACKS.forEach((pack) => {
-      const isActive = pack.id === pendingMarketingId;
-      const netDelta = pack.price - curMkt.price;
-      const canSelect = isActive || profile.coins >= netDelta;
-      const btn = document.createElement('button');
-      btn.className = 'mkt-card' + (isActive ? ' active' : '');
-      btn.disabled = !canSelect;
-      btn.innerHTML = `
-        <div class="mkt-title">${pack.icon} ${pack.name} ${pack.price > 0 ? `<span class="nowrap">(${pack.price}🪙)</span>` : ''}</div>
-        <div class="mkt-desc">${pack.desc}</div>
-      `;
-      btn.onclick = () => {
-        if (!btn.isConnected || isActive || !canSelect) return;
-        addCoins(-netDelta);
-        pendingRestockCost += netDelta;
-        pendingMarketingId = pack.id;
-        if (window.CoachGuide) window.CoachGuide.dismissCoach('marketing');
-        saveProfile();
-        window.BaristaAudio.playPop();
-        openRestockModal(targetDay);
-      };
-      mktGrid.appendChild(btn);
-    });
-    if (showMarketing) list.appendChild(mktGrid);
+      if (showMarketing) {
+        const mktGrid = document.createElement('div');
+        mktGrid.className = 'marketing-grid';
+        const curMkt = MARKETING_PACKS.find((m) => m.id === draft.marketingId) || MARKETING_PACKS[0];
+        MARKETING_PACKS.forEach((pack) => {
+          const isActive = pack.id === draft.marketingId;
+          const netDelta = pack.price - curMkt.price;
+          const canSelect = isActive || summary.remainingCoins >= netDelta;
+          const btn = document.createElement('button');
+          btn.className = 'mkt-card' + (isActive ? ' active' : '');
+          btn.disabled = !canSelect;
+          btn.innerHTML = `
+            <div class="mkt-title">${pack.icon} ${pack.name} ${pack.price > 0 ? `<span class="nowrap">(${pack.price}🪙)</span>` : ''}</div>
+            <div class="mkt-desc">${pack.desc}</div>
+          `;
+          btn.onclick = () => {
+            if (!btn.isConnected || isActive || !canSelect) return;
+            draft.marketingId = pack.id;
+            if (window.CoachGuide) window.CoachGuide.dismissCoach('marketing');
+            window.BaristaAudio.playPop();
+            openRestockModal(targetDay, { preserveScroll: true });
+          };
+          mktGrid.appendChild(btn);
+        });
+        list.appendChild(mktGrid);
+      }
+    }
 
-    // Section 1: Liquids (FIFO, HSD scales with Fridge)
+    const fmtNum = (n) => String(Number(n.toFixed(1)));
+
+    // Section 1: Liquids (FIFO, HSD scales with Fridge; step 2 cups)
     const shelfDays = getLiquidShelfLifeDays();
     const maxCap = getLiquidMaxStock();
     const liqHdr = document.createElement('div');
@@ -1593,21 +1942,24 @@
       const l = LIQUIDS[liqId];
       if (!l) return;
       const cur = getLiquidStock(liqId);
+      const draftQty = getDraftLiquidQty(liqId);
+      const eff = cur + draftQty;
       const minD = getLiquidMinDaysLeft(liqId);
-      const pct = Math.min(100, Math.round((cur / maxCap) * 100));
-      const isEmpty = cur <= 1e-8;
-      const isLow = !isEmpty && cur < 2.0;
-      const isFull = cur >= maxCap - 0.05;
+      const basePct = Math.min(100, (cur / maxCap) * 100);
+      const draftPct = Math.min(100 - basePct, (draftQty / maxCap) * 100);
+      const isEmpty = eff <= 1e-8;
+      const isLow = !isEmpty && eff < 2.0;
 
-      const hsdLabel = isEmpty
-        ? t('stock.soldOut')
+      const hsdLabel = cur <= 1e-8
+        ? (draftQty > 1e-8 ? t('stock.days', { n: shelfDays }) : t('stock.soldOut'))
         : minD === 1
           ? t('stock.last')
           : t('stock.days', { n: minD });
-      const hsdCls = isEmpty ? 'empty' : minD === 1 ? 'warn' : '';
+      const hsdCls = cur <= 1e-8 ? (draftQty > 1e-8 ? '' : 'empty') : minD === 1 ? 'warn' : '';
 
       const row = document.createElement('div');
-      row.className = 'restock-item' + (isEmpty ? ' empty-warn' : isLow ? ' low-warn' : '');
+      row.className = 'restock-item' + (draftQty > 1e-8 ? ' in-cart' : isEmpty ? ' empty-warn' : isLow ? ' low-warn' : '');
+      const addBadge = draftQty > 1e-8 ? ` <span class="restock-draft-add">+${fmtNum(draftQty)}</span>` : '';
       row.innerHTML = `
         <div class="shop-ico">${l.icon}</div>
         <div class="restock-meta">
@@ -1615,32 +1967,28 @@
             <span>${l.name}</span>
             <span class="restock-hsd-pill ${hsdCls}">${hsdLabel}</span>
           </div>
-          <div class="restock-sub">${t('stock.cups', { qty: cur.toFixed(1), max: maxCap })}</div>
-          <div class="restock-bar"><div class="restock-bar-inner ${isEmpty ? 'empty' : isLow ? 'low' : ''}" style="width:${pct}%"></div></div>
+          <div class="restock-sub">${t('stock.cups', { qty: cur.toFixed(1) + addBadge, max: maxCap })}</div>
+          <div class="restock-bar">
+            <div class="restock-bar-inner ${cur <= 1e-8 ? 'empty' : cur < 2.0 ? 'low' : ''}" style="width:${basePct.toFixed(1)}%"></div>
+            ${draftQty > 1e-8 ? `<div class="restock-bar-draft" style="width:${draftPct.toFixed(1)}%"></div>` : ''}
+          </div>
         </div>
       `;
 
-      const btn = document.createElement('button');
-      btn.className = 'shop-buy' + (isFull ? ' owned' : '');
-      const { quantity, price } = restockOffer(l, maxCap - cur);
-      btn.textContent = isFull ? t('stock.full') : t('stock.pack', { qty: quantity, price });
-      btn.disabled = isFull || profile.coins < price;
-      if (!isFull) {
-        btn.onclick = () => {
-          if (!btn.isConnected || profile.coins < price) return;
-          if (!addLiquidBatch(liqId, quantity, shelfDays)) return;
-          addCoins(-price);
-          pendingRestockCost += price;
-          saveProfile();
-          window.BaristaAudio.playPop();
-          openRestockModal(targetDay);
-        };
-      }
-      row.appendChild(btn);
+      row.appendChild(buildStepperControl({
+        kind: 'liquid',
+        id: liqId,
+        name: l.name,
+        draftQty,
+        maxSpaceLeft: Math.max(0, maxCap - eff),
+        item: l,
+        isLiquid: true,
+        remainingCoins: summary.remainingCoins
+      }));
       list.appendChild(row);
     });
 
-    // Section 2: Toppings (HSD 1 day — expires tonight!)
+    // Section 2: Toppings (HSD 1 day — expires tonight; step 1 portion)
     const topHdr = document.createElement('div');
     topHdr.className = 'restock-section-hdr';
     topHdr.textContent = t('stock.tops');
@@ -1650,13 +1998,16 @@
       const top = TOPPINGS[tId];
       if (!top) return;
       const cur = getToppingStock(tId);
-      const maxCap = top.maxStock || 9;
-      const pct = Math.min(100, Math.round((cur / maxCap) * 100));
-      const isEmpty = cur <= 0;
-      const isFull = cur >= maxCap;
+      const draftQty = getDraftToppingQty(tId);
+      const eff = cur + draftQty;
+      const topCap = top.maxStock || 9;
+      const basePct = Math.min(100, (cur / topCap) * 100);
+      const draftPct = Math.min(100 - basePct, (draftQty / topCap) * 100);
+      const isEmpty = eff <= 0;
 
       const row = document.createElement('div');
-      row.className = 'restock-item' + (isEmpty ? ' empty-warn' : '');
+      row.className = 'restock-item' + (draftQty > 0 ? ' in-cart' : isEmpty ? ' empty-warn' : '');
+      const addBadge = draftQty > 0 ? ` <span class="restock-draft-add">+${draftQty}</span>` : '';
       row.innerHTML = `
         <div class="shop-ico">${top.icon}</div>
         <div class="restock-meta">
@@ -1664,87 +2015,103 @@
             <span>${top.name}</span>
             <span class="restock-hsd-pill ${isEmpty ? 'empty' : 'warn'}">${isEmpty ? t('stock.noTop') : t('stock.today')}</span>
           </div>
-          <div class="restock-sub">${t('stock.portions', { cur, max: maxCap })}</div>
-          <div class="restock-bar"><div class="restock-bar-inner ${isEmpty ? 'empty' : cur <= 2 ? 'low' : ''}" style="width:${pct}%"></div></div>
-        </div>
-      `;
-
-      const btn = document.createElement('button');
-      btn.className = 'shop-buy' + (isFull ? ' owned' : '');
-      const { quantity, price } = restockOffer(top, maxCap - cur);
-      btn.textContent = isFull ? t('stock.full') : `+${quantity} (${price}🪙)`;
-      btn.disabled = isFull || profile.coins < price;
-      if (!isFull) {
-        btn.onclick = () => {
-          if (!btn.isConnected || profile.coins < price) return;
-          if (!addToppingStock(tId, quantity)) return;
-          addCoins(-price);
-          pendingRestockCost += price;
-          saveProfile();
-          window.BaristaAudio.playPop();
-          openRestockModal(targetDay);
-        };
-      }
-      row.appendChild(btn);
-      list.appendChild(row);
-    });
-
-    // Section 3: Side Snacks (HSD 1 day — combo upsell!)
-    const snackHdr = document.createElement('div');
-    const snacksOpen = targetDay >= paceDay('snacks');
-    snackHdr.className = 'restock-section-hdr' + (snacksOpen ? ' restock-snacks-hdr' : '');
-    snackHdr.textContent = snacksOpen ? t('stock.pastries') : t('pace.snacksFrom', { n: paceDay('snacks') });
-    list.appendChild(snackHdr);
-
-    (snacksOpen ? SNACK_IDS : []).forEach((sId) => {
-      const s = SNACKS[sId];
-      const cur = getSnackStock(sId);
-      const maxCap = s.maxStock || 6;
-      const pct = Math.min(100, Math.round((cur / maxCap) * 100));
-      const isFull = cur >= maxCap;
-
-      const row = document.createElement('div');
-      row.className = 'restock-item';
-      row.innerHTML = `
-        <div class="shop-ico">${s.icon}</div>
-        <div class="restock-meta">
-          <div class="restock-name-row">
-            <span>${s.name}</span>
-            <span class="restock-hsd-pill">${t('stock.sell', { n: snackSellPrice(s.id) })}</span>
+          <div class="restock-sub">${t('stock.portions', { cur: String(cur) + addBadge, max: topCap })}</div>
+          <div class="restock-bar">
+            <div class="restock-bar-inner ${cur <= 0 ? 'empty' : cur <= 2 ? 'low' : ''}" style="width:${basePct.toFixed(1)}%"></div>
+            ${draftQty > 0 ? `<div class="restock-bar-draft" style="width:${draftPct.toFixed(1)}%"></div>` : ''}
           </div>
-          <div class="restock-sub">${t('stock.case', { cur, max: maxCap })}</div>
-          <div class="restock-bar"><div class="restock-bar-inner" style="width:${pct}%"></div></div>
         </div>
       `;
-      const btn = document.createElement('button');
-      btn.className = 'shop-buy' + (isFull ? ' owned' : '');
-      const { quantity, price } = restockOffer(s, maxCap - cur);
-      btn.textContent = isFull ? t('stock.full') : `+${quantity} (${price}🪙)`;
-      btn.disabled = isFull || profile.coins < price;
-      if (!isFull) {
-        btn.onclick = () => {
-          if (!btn.isConnected || profile.coins < price) return;
-          if (!addSnackStock(sId, quantity)) return;
-          addCoins(-price);
-          pendingRestockCost += price;
-          if (window.CoachGuide) window.CoachGuide.dismissCoach('snacks');
-          saveProfile();
-          window.BaristaAudio.playPop();
-          openRestockModal(targetDay);
-        };
-      }
-      row.appendChild(btn);
+
+      row.appendChild(buildStepperControl({
+        kind: 'topping',
+        id: tId,
+        name: top.name,
+        draftQty,
+        maxSpaceLeft: Math.max(0, topCap - eff),
+        item: top,
+        isLiquid: false,
+        remainingCoins: summary.remainingCoins
+      }));
       list.appendChild(row);
     });
+
+    // Section 3: Side Snacks (HSD 1 day — combo upsell; step 1 pastry)
+    const snacksOpen = targetDay >= paceDay('snacks');
+    if (!snacksOpen) {
+      lockedMessages.push(t('pace.snacksFrom', { n: paceDay('snacks') }));
+    } else {
+      const snackHdr = document.createElement('div');
+      snackHdr.className = 'restock-section-hdr restock-snacks-hdr';
+      snackHdr.textContent = t('stock.pastries');
+      list.appendChild(snackHdr);
+
+      SNACK_IDS.forEach((sId) => {
+        const s = SNACKS[sId];
+        const cur = getSnackStock(sId);
+        const draftQty = getDraftSnackQty(sId);
+        const eff = cur + draftQty;
+        const snackCap = s.maxStock || 6;
+        const basePct = Math.min(100, (cur / snackCap) * 100);
+        const draftPct = Math.min(100 - basePct, (draftQty / snackCap) * 100);
+
+        const row = document.createElement('div');
+        row.className = 'restock-item' + (draftQty > 0 ? ' in-cart' : '');
+        const addBadge = draftQty > 0 ? ` <span class="restock-draft-add">+${draftQty}</span>` : '';
+        row.innerHTML = `
+          <div class="shop-ico">${s.icon}</div>
+          <div class="restock-meta">
+            <div class="restock-name-row">
+              <span>${s.name}</span>
+              <span class="restock-hsd-pill">${t('stock.sell', { n: snackSellPrice(s.id) })}</span>
+            </div>
+            <div class="restock-sub">${t('stock.case', { cur: String(cur) + addBadge, max: snackCap })}</div>
+            <div class="restock-bar">
+              <div class="restock-bar-inner" style="width:${basePct.toFixed(1)}%"></div>
+              ${draftQty > 0 ? `<div class="restock-bar-draft" style="width:${draftPct.toFixed(1)}%"></div>` : ''}
+            </div>
+          </div>
+        `;
+        row.appendChild(buildStepperControl({
+          kind: 'snack',
+          id: sId,
+          name: s.name,
+          draftQty,
+          maxSpaceLeft: Math.max(0, snackCap - eff),
+          item: s,
+          isLiquid: false,
+          remainingCoins: summary.remainingCoins
+        }));
+        list.appendChild(row);
+      });
+    }
+
+    if (lockedMessages.length > 0) {
+      const note = document.createElement('div');
+      note.className = 'restock-locked-note';
+      note.textContent = lockedMessages.join('  •  ');
+      list.appendChild(note);
+    }
+
+    const hint = document.createElement('div');
+    hint.className = 'restock-draft-hint';
+    hint.textContent = t('stock.draftHint');
+    list.appendChild(hint);
 
     const openButton = document.getElementById('btnConfirmOpenDay');
-    openButton.disabled = !getUnlockedRecipes().some(canMakeRecipe);
-    openButton.textContent = openButton.disabled
-      ? (profile.coins < LIQUIDS.coffee.restockPrice ? t('stock.claim') : t('stock.need'))
-      : t('stock.openDay', { n: targetDay });
+    const canMakeAny = getUnlockedRecipes().some(canMakeRecipeWithDraft);
+    openButton.disabled = summary.overBudget || !canMakeAny;
+    if (summary.overBudget) {
+      openButton.textContent = t('stock.overBudgetBtn', { over: Math.abs(summary.remainingCoins) });
+    } else if (!canMakeAny) {
+      openButton.textContent = profile.coins < coffeeMinPrice ? t('stock.claim') : t('stock.need');
+    } else {
+      openButton.textContent = summary.totalCost > 0
+        ? t('stock.openDayCost', { n: targetDay, cost: summary.totalCost })
+        : t('stock.openDay', { n: targetDay });
+    }
     document.getElementById('restockModal').classList.add('open');
-    const restockBox = document.querySelector('#restockModal .modal-box');
-    if (restockBox) restockBox.scrollTop = 0;
+    if (restockBox) restockBox.scrollTop = opts.preserveScroll ? prevScroll : 0;
     if (window.CoachGuide) {
       window.CoachGuide.syncCoach('restock', {
         targetDay,
@@ -1971,6 +2338,9 @@
      ========================================================================== */
   let ready = false;
   let gameMode = 'career'; // career, endless, practice or challenge
+  function cozyActive() {
+    return gameMode === 'career' && profile.settings.cozyMode;
+  }
   let practiceRecipe = null;
   let practiceFromTitle = false;
   let challengeState = null;
@@ -1982,6 +2352,7 @@
   let pendingRestockDay = null;
   let pendingRestockCost = 0;
   let pendingMarketingId = 'none';
+  let restockDraft = null;
   let endlessState = null;
   let order = null;
   let cup = null;
@@ -2770,7 +3141,12 @@
           !d.quests.every(q => q && Number.isFinite(q.progress) && Number.isFinite(q.target) &&
             Number.isFinite(q.rewardCoins) && Number.isFinite(q.rewardStars)) ||
           !d.reviews.every(rv => Number.isInteger(rv.stars) && rv.stars >= 0 && rv.stars <= 3 &&
-            /^assets\/cust_\w+\.(png|svg)$/.test(rv.custExprImg))) return null;
+            typeof rv.custExprImg === 'string' && /^assets\/cust_\w+\.(png|webp|svg)$/.test(rv.custExprImg))) return null;
+      // BP3 saves can travel between the PNG and WebP builds.
+      const rasterExt = CUSTOMERS.find(c => /\.(png|webp)$/.test(c.img)).img.split('.').pop();
+      for (const review of d.reviews) {
+        review.custExprImg = review.custExprImg.replace(/\.(png|webp)$/, '.' + rasterExt);
+      }
       // Older or hand-edited saves may lack waste tracking; never let it turn the day report into NaN.
       d.wasteCost = Number.isFinite(d.wasteCost) && d.wasteCost >= 0 ? d.wasteCost : 0;
       for (const o of d.queue) {
@@ -2829,6 +3205,7 @@
     }
     dayState = endlessState = null;
     pendingRestockDay = null;
+    restockDraft = null;
     comboStreak = 0;
     document.getElementById('gameFrame').classList.add('practicing');
     // Barista Week speed run: keep the 24s countdown bar visible.
@@ -2953,6 +3330,7 @@
     pendingRestockDay = null;
     pendingRestockCost = 0;
     pendingMarketingId = 'none';
+    restockDraft = null;
     comboStreak = 0;
     hideStartScreen();
     closeAllModals();
@@ -3069,6 +3447,7 @@
   function finishChallenge() {
     if (!challenges || !challengeState) return;
     challengeState.active = false;
+    syncDesktopPanels();
     syncGameplay();
     const st = challengeState.stage;
     const evalRes = challenges.evaluateRun(st, challengeState.results, challengeState.trashes);
@@ -3216,6 +3595,7 @@
     pendingRestockCost = 0;
     pendingRestockDay = null;
     pendingMarketingId = 'none';
+    restockDraft = null;
     updateQuestBadgeUI();
     updateDayBuffBar();
 
@@ -3262,6 +3642,7 @@
     pendingRestockDay = null;
     pendingRestockCost = 0;
     pendingMarketingId = 'none';
+    restockDraft = null;
     comboStreak = 0;
     updateDayBuffBar();
     renderSnackTrayBar();
@@ -3455,6 +3836,54 @@
     return shownId;
   }
 
+  // CSS handles pointer and viewport changes, so resizing never needs a render loop.
+  function syncDesktopPanels() {
+    const byId = id => document.getElementById(id);
+    const playing = !onStartScreen && order && isSessionActive();
+    const careerExtras = playing && gameMode === 'career' && dayState.day >= 2;
+    byId('desktopLeft').hidden = !playing;
+    byId('desktopRight').hidden = !careerExtras;
+    byId('desktopHot').hidden = !careerExtras;
+    if (!playing) return;
+
+    const mystery = isMysteryHidden();
+    byId('desktopDrink').textContent = mystery ? t('order.guess') : order.recipe.name;
+    const layers = byId('desktopLayers');
+    layers.replaceChildren();
+    layers.hidden = mystery;
+    byId('desktopExtras').textContent = mystery ? order.recipe.riddle : [
+      order.ice ? t('order.ice', { n: fmt(order.ice) }) : t('order.noIce'),
+      ...order.toppings.map(id => TOPPINGS[id].name)
+    ].join(' · ');
+    if (!mystery) {
+      for (const layer of order.layers) {
+        const item = document.createElement('li');
+        item.textContent = LIQUIDS[layer.liquid].name + ' ' + fmt(Math.round(layer.amount * 100)) + '%';
+        layers.appendChild(item);
+      }
+    }
+    if (!careerExtras) return;
+
+    const hot = dailyHotRecipe();
+    byId('desktopHot').hidden = !hot;
+    byId('desktopHot').textContent = hot ? t('today.hot', { name: hot.name }) : '';
+    const quests = byId('desktopQuests');
+    quests.replaceChildren();
+    for (const q of dayState.quests) {
+      const row = document.createElement('p');
+      row.textContent = shiftTitle(q) + ' · ' + fmt(q.progress) + '/' + fmt(q.target) + (q.claimed ? ' ✓' : '');
+      const bar = document.createElement('progress');
+      bar.max = q.target;
+      bar.value = q.progress;
+      row.appendChild(bar);
+      quests.appendChild(row);
+    }
+    byId('desktopGoal').textContent = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).text;
+    const tomorrow = tomorrowLabel(dayState.day);
+    byId('desktopTomorrow').hidden = !tomorrow;
+    byId('desktopTomorrow').textContent = tomorrow;
+  }
+
   function renderOrderTicket() {
     if (gameMode === 'career' || gameMode === 'endless') {
       if (order.isCustomMix && order.layers.length === 2) {
@@ -3475,6 +3904,7 @@
       order.quote = order.recipe.quote;
     }
     const loyalTag = orderLoyalTag();
+    syncDesktopPanels();
     const inChallenge = gameMode === 'challenge';
 
     if (order.isMystery && !order.mysteryRevealed) {
@@ -3524,13 +3954,15 @@
       gameMode === 'endless' ? `≈${fmt(Math.round(order.price * .65))} 🪙` : `${order.isDailyHot ? '🔥 ' : ''}${fmt(order.price)} 🪙${snackPriceTxt}`;
   }
 
-  // A crowded ticket (long name + many chips) first goes compact; the quote with the customer's notes
-  // is never the part that gets cut.
+  // The checklist can shrink and scroll even when the ticket itself fits.
   function fitOrderTicket() {
     const t = document.getElementById('orderTicket');
     if (!t?.classList || !t.scrollHeight) return;
     t.classList.remove('compact');
-    if (t.scrollHeight > t.clientHeight + 1) t.classList.add('compact');
+    const list = document.getElementById('orderChecklist');
+    if (t.scrollHeight > t.clientHeight || list.scrollHeight > list.clientHeight) {
+      t.classList.add('compact');
+    }
   }
 
   /* ==========================================================================
@@ -3624,6 +4056,7 @@
     }
     if (profile.coins >= 5) addCoins(-5);
     order.mysteryRevealed = true;
+    syncDesktopPanels();
     markShiftGuideSeen('mystery_hint', false);
     saveProfile();
     document.getElementById('orderTicket').classList.remove('mystery-order');
@@ -4537,6 +4970,7 @@
 
   function finishEndlessMode() {
     endlessState.active = false;
+    syncDesktopPanels();
     syncGameplay();
     window.BaristaAudio.playResult(2);
 
@@ -4814,7 +5248,7 @@
     }
 
     const saleEarned = (stars === 1 ? Math.round(order.price * 0.55) : order.price) + snackEarned;
-    const speedBonus = order.patience / order.maxPatience > 0.4 ? 5 : 0;
+    const speedBonus = !cozyActive() && order.patience / order.maxPatience > 0.4 ? 5 : 0;
     const baseTip = stars === 3 ? (10 + speedBonus) : stars === 2 ? (4 + speedBonus) : 0;
     const vipTipMult = order.isVip ? 2 : 1;
     const gradVisitBonus = gameMode === 'career' && graduation ? graduation.visitBonus(order, stars) : 0;
@@ -5095,7 +5529,17 @@
     box.hidden = true;
     const warning = document.getElementById('daySaveWarning');
     warning.hidden = gameMode !== 'career' || !hasSaveWarning(window.SaveManager.getStatus());
-    if (!warning.hidden || gameMode !== 'career' || dayState.day < 2 || !isDailyTabOpen() || !dailyMeta) return;
+    if (!warning.hidden || gameMode !== 'career' || !dailyMeta) return;
+
+    const text = document.getElementById('dayComebackText');
+    const checkin = document.getElementById('btnDayCheckin');
+    if (dayState.day === 1) {
+      text.textContent = t('report.day2Preview', { label: dailyMeta.CHECKIN_REWARDS[0].label });
+      checkin.hidden = true;
+      box.hidden = false;
+      return;
+    }
+    if (dayState.day < 2 || !isDailyTabOpen()) return;
 
     if (!profile.dailyMeta) profile.dailyMeta = dailyMeta.clean();
     const meta = profile.dailyMeta;
@@ -5105,8 +5549,7 @@
     if (!canClaim && (tomorrowShown || (!justClaimed && careerReports < 3 && performance.now() < 8 * 60_000))) return;
 
     const reward = dailyMeta.CHECKIN_REWARDS[meta.checkinStep];
-    const text = document.getElementById('dayComebackText');
-    document.getElementById('btnDayCheckin').hidden = !canClaim;
+    checkin.hidden = !canClaim;
     if (canClaim) {
       text.textContent = t('report.gift', { label: reward.label });
     } else {
@@ -5130,6 +5573,7 @@
   function finishDay() {
     if (!dayState?.active) return;
     dayState.active = false;
+    syncDesktopPanels();
     guidedTutorialActive = false;
     hudCoachShownInShift = false;
     closeAllModals();
@@ -5207,6 +5651,10 @@
       if (latestShift) graduation.recordPostShift(profile, latestShift.day);
     }
     profile.nextWeather = rollNextWeather(dayState.day + 1, dayState.weather);
+    const showCozyHint = gameMode === 'career' && dayState.day >= 2 && dayState.day <= 5
+      && dayState.walkouts >= 2 && !profile.settings.cozyMode && !profile.settings.cozyHintShown;
+    document.getElementById('dayCozyHint').hidden = !showCozyHint;
+    if (showCozyHint) profile.settings.cozyHintShown = true;
     profile.day = dayState.day + 1;
     profile.needsRestock = true;
     profile.career = null;
@@ -5350,7 +5798,7 @@
     const vv = window.visualViewport;
     const vw = Math.floor(vv ? vv.width : window.innerWidth);
     const vh = Math.floor(vv ? vv.height : window.innerHeight);
-    const isPortrait = vh > vw;
+    const isPortrait = vh > vw && !window.matchMedia?.('(min-width: 980px) and (hover: hover) and (pointer: fine)').matches;
 
     if (isPortrait) {
       // ANY portrait screen (360px, 390px, 430px, or even 980px mobile desktop-mode):
@@ -5387,7 +5835,8 @@
     // Allow half a layout pixel for fractional hit-test boundaries. Cap for short desktop windows.
     const size = Math.min(44, Math.ceil(32 / currentFrameScale) + 0.5);
     document.getElementById('gameFrame').style.setProperty('--tap-size', `${size}px`);
-    let edge = actions.getBoundingClientRect().right / currentFrameScale
+    const bounds = actions.getBoundingClientRect();
+    let edge = bounds.right / currentFrameScale
       + parseFloat(getComputedStyle(actions.parentElement).paddingRight);
     for (const button of [...actions.children].reverse()) {
       if (!button.offsetWidth) continue;
@@ -5396,6 +5845,7 @@
       const right = (rect.left + rect.width / 2) / currentFrameScale + width / 2;
       edge = Math.min(edge, right + Math.max(0, size - width) + button.clientLeft);
       button.style.setProperty('--tap-right', `${right - edge - button.clientLeft}px`);
+      button.style.setProperty('--tap-limit', `${Math.max(0, edge - bounds.left / currentFrameScale)}px`);
       edge -= Math.max(size, button.clientWidth);
     }
   }
@@ -6614,9 +7064,17 @@
   let lastCheckpoint = 0;
   let lastTs = performance.now();
   let wasModalOpen = false;
+  const rotateQuery = window.matchMedia?.('(any-pointer: coarse) and (orientation: landscape) and (max-height: 499px)');
+  function handleRotation() {
+    lastTs = performance.now();
+    syncGameplay();
+  }
+  if (rotateQuery?.addEventListener) rotateQuery.addEventListener('change', handleRotation);
+  else rotateQuery?.addListener?.(handleRotation);
+
   function syncGameplay() {
     const coachOpen = !!(window.CoachGuide && window.CoachGuide.isOpen());
-    const paused = onStartScreen || document.hidden || adBusy || coachOpen || !!document.querySelector('.modal-overlay.open');
+    const paused = onStartScreen || document.hidden || rotateQuery?.matches || adBusy || coachOpen || !!document.querySelector('.modal-overlay.open');
     if (ready && !paused && isSessionActive()) window.GameSDK.gameplayStart();
     else window.GameSDK.gameplayStop();
     return paused;
@@ -6715,8 +7173,9 @@
         if (!pouringLiquid && !cup.helperTriggered && getTotalFill() >= getMinServeFill()) maybeTriggerHelperCat();
         // Gentle 0.7x decay only on very first tutorial drink ever so new players can read calmly
         const isFirstEver = gameMode === 'career' && dayState && dayState.day === 1 && dayState.index === 0 && profile.stars === 0;
-        const decayRate = isFirstEver ? 0.7 : 1.0;
-        const gentleDay = gameMode === 'career' && dayState?.day === 1 && !isLegacyPace();
+        const cozy = cozyActive();
+        const decayRate = cozy ? 0.5 : isFirstEver ? 0.7 : 1.0;
+        const gentleDay = cozy || (gameMode === 'career' && dayState?.day === 1 && !isLegacyPace());
         const minPatience = gentleDay ? order.maxPatience * 0.15 : 0;
         order.patience = Math.max(minPatience, order.patience - timerDelta * decayRate);
         if (gameMode === 'career' && ts - lastCheckpoint >= (pouringLiquid ? 750 : 5000)) {
@@ -6726,7 +7185,7 @@
         const pct = (order.patience / order.maxPatience) * 100;
         patienceBar.style.width = Math.round(pct * 10) / 10 + '%';
         patienceBar.style.background = pct > 52 ? '#4ab359' : pct > 30 ? '#f5b324' : '#e05353';
-        const isUrgent = pct > 0 && pct <= 30;
+        const isUrgent = !gentleDay && pct > 0 && pct <= 30;
         patienceWrap?.classList.toggle('urgent', isUrgent);
         if (isUrgent && currentCustomerExpr === 'idle') {
           setCustomerExpression('impatient', true);
@@ -6863,10 +7322,7 @@
       if (KEY_TOPPINGS[i]) btn.dataset.kbd = KEY_TOPPINGS[i];
       btn.title = t('tray.tap', { name: top.name });
       btn.setAttribute('aria-label', top.name);
-      const tray = !isInventoryActive() || getToppingStock(top.id) > 0
-        ? window.DockArt.createToppingTrayHTML(top)
-        : `<div class="tray-wrap tray-placeholder">${top.icon}</div>`;
-      btn.innerHTML = tray
+      btn.innerHTML = window.DockArt.createToppingTrayHTML(top)
         + `<span class="stock-tag">${top.unlimited ? '∞' : '×0'}</span>`;
       btn.onclick = () => addTopping(top.id, false);
       topRow.appendChild(btn);
@@ -7930,6 +8386,7 @@
     challengeState = dayState = endlessState = order = cup = null;
     gameMode = 'career';
     onStartScreen = true;
+    syncDesktopPanels();
     guidedTutorialActive = false;
     hudCoachShownInShift = false;
     closeAllModals();
@@ -7999,6 +8456,7 @@
   }
 
   function refreshSettingsLabels() {
+    refreshCozyLabel();
     resetArmed = false;
     const st = window.SaveManager.getStatus();
     document.getElementById('saveModeText').textContent =
@@ -8174,8 +8632,8 @@
   function gameKeysActive() {
     return ready && !onStartScreen && !adBusy && !document.querySelector('.modal-overlay.open') && !(window.CoachGuide && window.CoachGuide.isOpen());
   }
-  function isFieldKey(e) {
-    return document.activeElement?.closest(fieldSelector) || e.target?.closest?.(fieldSelector);
+  function isFieldKey(e, selector = fieldSelector) {
+    return document.activeElement?.closest(selector) || e.target?.closest?.(selector);
   }
   function keyCode(e) {
     return e.code || (e.key === ' ' ? 'Space' : e.key);
@@ -8184,11 +8642,16 @@
     return code === 'Space' || code?.startsWith('Arrow');
   }
   window.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || isFieldKey(e)) return;
+    if (e.defaultPrevented || isFieldKey(e, 'input, textarea')) return;
     const code = keyCode(e);
     const playing = gameKeysActive();
-    if ((e.ctrlKey || e.metaKey || e.altKey) && !(playing && isScrollKey(code))) return;
-    const focus = document.activeElement;
+    if (isScrollKey(code)) {
+      e.preventDefault();
+      if (!playing && !adBusy && code === 'Space' && !e.repeat) {
+        document.activeElement?.closest('button')?.click();
+      }
+    }
+    if (isFieldKey(e) || ((e.ctrlKey || e.metaKey || e.altKey) && !isScrollKey(code))) return;
     if (code === 'Escape') {
       if (e.repeat || adBusy) return;
       if (window.CoachGuide && window.CoachGuide.isOpen()) {
@@ -8204,10 +8667,6 @@
         close.click();
       }
       return;
-    }
-    if (isScrollKey(code)) {
-      if (!playing && (focus?.closest('button') || e.target?.closest?.('button'))) return;
-      e.preventDefault();
     }
     if (!playing) return;
     const digit = /^(Digit|Numpad)([1-5])$/.exec(code);
@@ -8236,7 +8695,7 @@
     if (handled) e.preventDefault();
   });
   window.addEventListener('keyup', (e) => {
-    if (isScrollKey(keyCode(e)) && !isFieldKey(e) && gameKeysActive()) e.preventDefault();
+    if (isScrollKey(keyCode(e)) && !isFieldKey(e, 'input, textarea')) e.preventDefault();
     if (pouringKey && e.code === pouringKey) stopPouring();
   });
   document.getElementById('btnServe').onclick = serveDrink;
@@ -8348,6 +8807,30 @@
   }
 
   document.getElementById('btnToggleMusic').onclick = toggleMusicSetting;
+  function refreshCozyLabel() {
+    const button = document.getElementById('btnToggleCozy');
+    button.textContent = t(profile.settings.cozyMode ? 'settings.cozyOn' : 'settings.cozyOff');
+    button.setAttribute('aria-pressed', String(profile.settings.cozyMode));
+  }
+
+  function setCozyMode(enabled) {
+    profile.settings.cozyMode = enabled;
+    if (cozyActive()) {
+      document.getElementById('dayCozyHint').hidden = true;
+      patienceWrap?.classList.remove('urgent');
+      if (currentCustomerExpr === 'impatient') setCustomerExpression('idle', false);
+    }
+    refreshCozyLabel();
+    saveProfile();
+    window.BaristaAudio.playPop();
+  }
+
+  document.getElementById('btnToggleCozy').onclick = () => setCozyMode(!profile.settings.cozyMode);
+  document.getElementById('btnEnableCozy').onclick = () => {
+    if (!document.getElementById('dayCozyHint').hidden && document.getElementById('dayModal').classList.contains('open')) {
+      setCozyMode(true);
+    }
+  };
   document.getElementById('btnToggleMotion').onclick = () => {
     const v = profile.settings.reducedMotion;
     profile.settings.reducedMotion = v === 'auto' ? true : v === true ? false : 'auto';
@@ -8623,6 +9106,7 @@
     pendingRestockDay = null;
     pendingRestockCost = 0;
     pendingMarketingId = 'none';
+    restockDraft = null;
     liquidTrayPage = 0;
     toppingTrayPage = 0;
     window.BaristaAudio.setEnabled(profile.settings.sound);
@@ -8646,6 +9130,7 @@
     pendingRestockDay = null;
     pendingRestockCost = 0;
     pendingMarketingId = 'none';
+    restockDraft = null;
     liquidTrayPage = 0;
     toppingTrayPage = 0;
     clearPractice();
@@ -8685,6 +9170,7 @@
   document.getElementById('stockBudget').oninput = renderPlan;
   document.getElementById('btnBuyPlan').onclick = buyPlan;
   document.getElementById('btnCancelPlan').onclick = () => openRestockModal(pendingRestockDay);
+  document.getElementById('btnResetRestockDraft').onclick = resetRestockDraft;
 
   document.getElementById('btnDismissRestockTut').onclick = () => {
     ensureInventoryMaps();
@@ -8698,11 +9184,7 @@
   document.getElementById('btnConfirmOpenDay').onclick = () => {
     if (!pendingRestockDay || !profile.needsRestock) return;
     const targetDay = pendingRestockDay;
-    if (!getUnlockedRecipes().some(canMakeRecipe)) {
-      window.BaristaAudio.playTrash();
-      popFeedback(t('stock.blocked'));
-      return;
-    }
+    if (!commitRestockDraft(targetDay)) return;
     ensureInventoryMaps();
     if (targetDay >= 2) profile.tutorials.restock = true;
     if (targetDay >= 5 && targetDay % 5 === 0) profile.tutorials.rushDay = true;
@@ -8712,6 +9194,7 @@
     hideStartScreen();
     window.scrollTo(0, 0);
     startDay(targetDay);
+    saveProfile(true);
   };
 
   document.getElementById('btnRestockOpenShop').onclick = () => {
@@ -8788,11 +9271,10 @@
     if (window.GameSDK.getPlatform() !== 'poki') overlay.classList.add('open');
     let timer;
     try {
+      const ad = rewarded ? window.GameSDK.showRewardedAd() : window.GameSDK.showCommercialBreak();
+      if (window.GameSDK.getPlatform() === 'poki') return await ad;
       const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(false), 90000); });
-      return await Promise.race([
-        rewarded ? window.GameSDK.showRewardedAd() : window.GameSDK.showCommercialBreak(),
-        timeout
-      ]);
+      return await Promise.race([ad, timeout]);
     } catch (err) {
       console.warn('Quảng cáo không khả dụng', err);
       return false;
@@ -8830,6 +9312,19 @@
     openShopModal(currentShopTab);
   };
 
+  async function waitForTitleImages() {
+    const images = [...document.querySelectorAll('#startScreen img')];
+    let timer;
+    try {
+      await Promise.race([
+        Promise.allSettled(images.map(async img => img.decode?.())),
+        new Promise(resolve => { timer = setTimeout(resolve, 1500); })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   document.getElementById('startScreen').inert = true;
   window.GameSDK.init().then(async () => {
     profile = await window.SaveManager.init();
@@ -8845,6 +9340,7 @@
     window.BaristaAudio.setEnabled(profile.settings.sound);
     window.BaristaAudio.setMusicEnabled(profile.settings.music !== false);
     window.BaristaAudio.setMasterMuted(document.hidden);
+    await waitForTitleImages();
     ready = true;
     document.getElementById('startScreen').inert = false;
     fitGameFrame();
