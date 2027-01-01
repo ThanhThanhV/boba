@@ -48,6 +48,12 @@ window.BaristaFriendship = (() => {
       get 2() { return t('story.capybara.2'); },
       get 3() { return t('story.capybara.3'); },
       get 4() { return t('story.capybara.4'); }
+    },
+    platypus: {
+      get 1() { return t('story.platypus.1'); },
+      get 2() { return t('story.platypus.2'); },
+      get 3() { return t('story.platypus.3'); },
+      get 4() { return t('story.platypus.4'); }
     }
   };
 
@@ -57,7 +63,8 @@ window.BaristaFriendship = (() => {
     fox:      { id: 'fox',      icon: '👓', get name() { return t('mascot.fox'); } },
     bunny:    { id: 'bunny',    icon: '🖼️', get name() { return t('mascot.bunny'); } },
     corgi:    { id: 'corgi',    icon: '🏆', get name() { return t('mascot.corgi'); } },
-    capybara: { id: 'capybara', icon: '🍊', get name() { return t('mascot.capybara'); } }
+    capybara: { id: 'capybara', icon: '🍊', get name() { return t('mascot.capybara'); } },
+    platypus: { id: 'platypus', icon: '👑', get name() { return t('mascot.platypus'); } }
   };
 
   function getTier(hearts) {

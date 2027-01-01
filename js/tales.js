@@ -15,7 +15,8 @@ window.BaristaTales = (() => {
     bunny: story('bunny','🎨',['#b34973','#674a8e'],['good','excellent','served']),
     capybara: story('capybara','📚',['#277170','#935934'],['excellent','served','good']),
     bear: story('bear','🍵',['#387c62','#b76e46'],['good','served','excellent']),
-    corgi: story('corgi','⚽',['#bf592e','#3562a3'],['served','excellent','good'])
+    corgi: story('corgi','⚽',['#bf592e','#3562a3'],['served','excellent','good']),
+    platypus: story('platypus','👑',['#d49b24','#3b82a6'],['good','excellent','served'])
   };
   const levels=[1,25,32];
   // [name, target]; the name is a live getter so destructuring follows the language.

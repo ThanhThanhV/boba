@@ -1,0 +1,21 @@
+Bạn là game designer cấp cao + chuyên gia UX người chơi mới, phản biện độc lập cho web game "Boba Paws Barista" (vanilla JS, không build; phát hành trên Poki; bản Poki tạo bằng scripts/build-poki.cjs). Giai đoạn 15 và 16 đã commit (xem docs/giai-doan-15-tong-quan.md, docs/agent/plan.md là plan GĐ16 kèm "Ghi chú kết quả", khảo sát lần 12 và 13 ở cuối docs/agent/research.md). Code chính: js/game.js (lõi), js/coach.js (hướng dẫn), js/daily-meta.js, js/goals.js, js/journey*.js, js/tales*.js, js/friendship.js, js/decor-studio.js, js/workshop.js, js/projects.js, js/challenges.js, js/graduation.js, js/journal*.js, js/barista-xp.js, js/recipes.js, js/liquid-physics.js, js/i18n.js, index.html, style.css.
+
+KHÔNG chạy bất kỳ lệnh terminal/Bash/PowerShell nào (sẽ bị từ chối và phiên bị hủy). Chỉ dùng công cụ đọc file, liệt kê thư mục, tìm kiếm. KHÔNG sửa/tạo/xóa file. Trả lời tiếng Việt, dẫn file:dòng; chỗ nào là phán đoán (chưa có dữ liệu người chơi) ghi rõ "phán đoán".
+
+Mục tiêu giai đoạn 17: kiểm tra lại TOÀN BỘ chức năng hiện tại xem đã hợp lý chưa, có thân thiện người mới không; mục tiêu là GÂY ẤN TƯỢNG trong phiên đầu và KÍCH THÍCH chơi thêm ("thêm 1 ngày nữa", quay lại hôm sau). Dựa theo đối thủ cùng thể loại (Papa's Freezeria/Papa's Bakeria, Good Pizza Great Pizza, Cooking Fever, Cooking Mama, Boba Story, Bear's Restaurant, các game barista/boba/café trên Poki và CrazyGames) để cải thiện.
+
+Ràng buộc: người viết code (Codex) không có mạng, không có họa sĩ — art mới chỉ là SVG/CSS/canvas vẽ bằng code, Python PIL, hoặc tái dùng PNG có sẵn trong assets/. Không có server (không leaderboard online). Không phá kinh tế đã cân bằng (docs/journey-balance.cjs, docs/economy*.cjs, PACE.v2) trừ khi nêu rõ lý do và cách đo lại. Không thêm hệ thống meta mới lớn — GĐ15 đã kết luận game có quá nhiều hệ thống chồng lên lõi ít thay đổi.
+
+Hãy trả lời 6 mục, ngắn gọn, ưu tiên bằng chứng trong code:
+
+1. KIỂM KÊ CHỨC NĂNG: liệt kê mọi hệ thống/màn hình người chơi gặp theo thứ tự thời gian (phút 0–1, 1–5, ngày 1–3, ngày 4–10, Lv.15–25, sau Lv.30). Với mỗi cái: HỢP LÝ / THỪA-RỐI / THIẾU-YẾU, lý do ngắn, file:dòng. Chỉ ra chỗ nào mở khóa dồn dập, popup chồng nhau, chữ quá dài, hoặc người mới không hiểu vì sao phải làm.
+
+2. PHIÊN ĐẦU & ẤN TƯỢNG (so với đối thủ): 30 giây đầu và 5 phút đầu người chơi thấy, nghe, làm gì? Khoảnh khắc "wow" nào đã có, khoảnh khắc nào còn thiếu so với Good Pizza (khách có cá tính, thoại), Papa's (chấm điểm từng bước, khách ruột), game Poki cùng loại (juice, hiệu ứng, tiếng)? Đề xuất tối đa 4 cải tiến "juice"/ấn tượng làm được bằng code (animation, particle, âm thanh WebAudio, phản ứng khách, chấm điểm ly), chỉ rõ chỗ cắm trong code.
+
+3. THÂN THIỆN NGƯỜI MỚI: các điểm ma sát cụ thể (hướng dẫn chặn tay, chữ khó hiểu, nút khó thấy, thất bại đầu tiên quá gắt, thông tin quá tải ở HUD/báo cáo ngày, nhập kho). Với mỗi điểm: mức độ (cao/vừa/thấp), cách sửa cụ thể, file:dòng.
+
+4. ĐỘNG LỰC CHƠI THÊM: (a) vòng "thêm 1 ngày nữa" cuối mỗi ca — báo cáo ngày đang cho người chơi mục tiêu kế tiếp rõ chưa, có "cliffhanger" (món/khách/đồ sắp mở, thanh tiến độ gần đầy) chưa? (b) lý do quay lại ngày mai; (c) nguy cơ nhàm quanh Lv.15–25 do thao tác lặp — có cách tạo biến thể trong lõi (khách đặc biệt, yêu cầu lạ, combo, sự kiện ngắn trong ca) mà KHÔNG thêm hệ thống meta mới không? So sánh với cách đối thủ làm.
+
+5. LỖI/BẤT HỢP LÝ: bất kỳ logic sai, số liệu lệch, chữ i18n sai/thiếu (vi/en), tính năng bị ẩn không bao giờ tới được, hoặc trạng thái kẹt bạn thấy khi đọc code. Dẫn file:dòng.
+
+6. ĐỀ XUẤT ƯU TIÊN: bảng tối đa 8 việc, mỗi việc: tên ngắn, tác động (ấn tượng / người mới / giữ chân), công sức (S/M/L), rủi ro kinh tế/test, file chính. Sắp theo tỉ lệ tác động/công sức. Nêu rõ 3 việc KHÔNG nên làm dù đối thủ có.

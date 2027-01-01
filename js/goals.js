@@ -15,6 +15,23 @@ window.BaristaGoals = (() => {
     const openOk = (key) => !pace || pace.isOpen(key);
     const dailyOk = () => !pace || !pace.dailyOpen || pace.dailyOpen();
 
+    // Daily Meta (Pending real-day check-in or completed daily quest)
+    const dailyMetaMod = window.BaristaDailyMeta;
+    if (dailyMetaMod && profile.dailyMeta && dailyOk()) {
+      const now = new Date();
+      const isoToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      if (dailyMetaMod.hasPendingClaims(profile.dailyMeta, isoToday)) {
+        return {
+          id: 'daily_meta',
+          text: t('goal.daily'),
+          shortLabel: t('goal.claim'),
+          pct: 100,
+          ready: true,
+          action: { type: 'quests', tab: 'daily' }
+        };
+      }
+    }
+
     // 1. Next Branch
     const nextBranch = BRANCHES[profile.branch + 1];
     let curRank = SHOP_RANKS[0];
@@ -149,23 +166,6 @@ window.BaristaGoals = (() => {
           pct: pctOf(profile.coins, missingSkin.price),
           ready: profile.coins >= missingSkin.price,
           action: { type: 'shop', tab: 'decors' }
-        };
-      }
-    }
-
-    // 5.5 Daily Meta (Pending real-day check-in or completed daily quest)
-    const dailyMetaMod = window.BaristaDailyMeta;
-    if (dailyMetaMod && profile.dailyMeta && dailyOk()) {
-      const now = new Date();
-      const isoToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      if (dailyMetaMod.hasPendingClaims(profile.dailyMeta, isoToday)) {
-        return {
-          id: 'daily_meta',
-          text: t('goal.daily'),
-          shortLabel: t('goal.claim'),
-          pct: 100,
-          ready: true,
-          action: { type: 'quests', tab: 'daily' }
         };
       }
     }

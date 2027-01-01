@@ -34,6 +34,11 @@ test('day 1 previews the configured check-in reward and daily hot drink in both 
   assert.equal(load('?lang=en').t('report.day2Preview', reward), '🎁 Day 2: check in for +73 🪙 · Daily Hot Drink');
 });
 
+test('set bonus and signature badges use translations', () => {
+  const game = fs.readFileSync('js/game.js', 'utf8');
+  assert.doesNotMatch(game, /Set Bonus|⭐ SIG/);
+});
+
 test('guest help follows the active VIP and mystery unlock days in both languages', () => {
   const game = fs.readFileSync('js/game.js', 'utf8');
   const pace = game.match(/const PACE = [\s\S]*?const paceDay = [^;]+;/)[0];
@@ -99,6 +104,21 @@ function loadCatalog() {
   vm.runInNewContext(fs.readFileSync('js/recipes.js', 'utf8'), { window });
   return window;
 }
+
+test('each customer has two short reactions per star rating in both languages', () => {
+  const { CUSTOMERS } = loadCatalog().BARISTA_DATA;
+  const { vi, en } = load().tables;
+  for (const { id } of CUSTOMERS) {
+    for (const stars of [1, 2, 3]) {
+      const key = `voice.${id}.${stars}`;
+      for (const table of [vi, en]) {
+        const lines = [table[key + '.0'], table[key + '.1']];
+        assert.notEqual(...lines, key);
+        for (const line of lines) assert.ok(line?.trim() && line.trim().split(/\s+/).length <= 6, key);
+      }
+    }
+  }
+});
 
 test('catalog copy follows language changes on existing references and defaults to vi', () => {
   const window = loadCatalog();
@@ -167,6 +187,9 @@ test('meta catalogs, saved daily quests and errors follow live language changes'
   const stage = challenges.STAGES[0], item = studio.ITEMS[0];
   const guest = friends.getTier(10);
   const profile = db.createDefaultState();
+  const now = new Date();
+  profile.dailyMeta.lastCheckinDate = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(part => String(part).padStart(2, '0')).join('-');
   const goal = () => goals.getNextGoal(profile, data).shortLabel;
   const before = JSON.stringify(saved);
   assert.equal(I18N.lang, 'vi');

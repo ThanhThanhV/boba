@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 
 const env = require('./vi-context.cjs')();
-for (const file of ['journal', 'friendship', 'barista-xp', 'goals', 'recipes', 'decor-studio', 'graduation']) {
+for (const file of ['daily-meta', 'journal', 'friendship', 'barista-xp', 'goals', 'recipes', 'decor-studio', 'graduation']) {
   vm.runInNewContext(fs.readFileSync('js/' + file + '.js', 'utf8'), env);
 }
 const F = env.window.BaristaFriendship;
@@ -88,8 +88,8 @@ test('Barista XP curve 1..50, pour FX unlocks, Master gate & legacy estimation',
   assert.equal(est, 100 * 14 + 50 * 6 + 2 * 80);
 });
 
-test('All 6 character recipes sum to 1.0 liquid and map to real customers', () => {
-  assert.equal(D.CHARACTER_RECIPES.length, 6);
+test('All 7 character recipes sum to 1.0 liquid and map to real customers', () => {
+  assert.equal(D.CHARACTER_RECIPES.length, 7);
   const custIds = new Set(D.CUSTOMERS.map(c => c.id));
   for (const r of D.CHARACTER_RECIPES) {
     assert.ok(custIds.has(r.ownerCustId), r.id);
@@ -141,4 +141,23 @@ test('Barista level milestones: label and progress target agree for every level,
   }
   assert.equal(XP.nextMilestone(XP.MAX_LEVEL), null);
   assert.ok(XP.nextMilestoneReward(XP.MAX_LEVEL).includes('Lv.50'));
+});
+
+test('Claimable check-in and daily quests precede shop goals only while available', () => {
+  const daily = env.window.BaristaDailyMeta;
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth()+1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  const meta = daily.clean();
+  daily.syncDate(meta, today);
+  const p = { branch: 0, stars: 0, coins: 0, dailyMeta: meta };
+  const goal = () => env.window.BaristaGoals.getNextGoal(p, D);
+  assert.equal(goal().id, 'daily_meta');
+  daily.claimCheckin(meta, today);
+  assert.equal(goal().id, 'branch');
+  const quest = meta.quests[0];
+  quest.progress = quest.target;
+  assert.equal(goal().id, 'daily_meta');
+  assert.equal(goal().action.tab, 'daily');
+  daily.claimQuest(meta, quest.id);
+  assert.equal(goal().id, 'branch');
 });

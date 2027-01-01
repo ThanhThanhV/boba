@@ -86,15 +86,15 @@ test('malformed and incomplete state cannot select an unknown story',()=>{
   }
   assert.ok(data.CUSTOMERS.every(c=>data.CHARACTER_RECIPES.some(r=>r.ownerCustId===c.id)));
 });
-test('TalesView hides unmet customers (Corgi/Capybara) until required stars or record exist',()=>{
+test('TalesView hides unmet customers (Corgi/Capybara/Platypus) until required stars or record exist',()=>{
   vm.runInNewContext(fs.readFileSync('js/tales-view.js','utf8'),env);
   const V=env.window.TalesView;
   const visibleText=html=>html.replace(/<[^>]*>/g,' ');
   const imgSrcs=html=>[...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']*)["']/gi)].map(m=>m[1]).join(' ');
-  const p={day:4,coins:100,stars:0,baristaXp:0,hearts:{cat:0,bear:0,fox:0,bunny:0,corgi:0,capybara:0},tales:T.clean()};
+  const p={day:4,coins:100,stars:0,baristaXp:0,hearts:{cat:0,bear:0,fox:0,bunny:0,corgi:0,capybara:0,platypus:0},tales:T.clean()};
   const lockedHtml=V.list(p);
-  assert.doesNotMatch(visibleText(lockedHtml),/Corgi|Capybara/i);
-  assert.doesNotMatch(imgSrcs(lockedHtml),/cust_corgi|cust_capybara|corgi|capybara/i);
+  assert.doesNotMatch(visibleText(lockedHtml),/Corgi|Capybara|Mỏ Vịt/i);
+  assert.doesNotMatch(imgSrcs(lockedHtml),/cust_corgi|cust_capybara|cust_platypus|corgi|capybara|platypus/i);
   assert.match(lockedHtml,/class="tale-cover locked" disabled/);
   const detailLocked=V.detail(p,'corgi');
   assert.doesNotMatch(visibleText(detailLocked),/Corgi/i);
@@ -104,10 +104,16 @@ test('TalesView hides unmet customers (Corgi/Capybara) until required stars or r
   const list15=V.list(p);
   assert.match(visibleText(list15),/Corgi/);
   assert.match(imgSrcs(list15),/cust_corgi/i);
-  assert.doesNotMatch(visibleText(list15),/Capybara/i);
-  assert.doesNotMatch(imgSrcs(list15),/cust_capybara|capybara/i);
+  assert.doesNotMatch(visibleText(list15),/Capybara|Mỏ Vịt/i);
+  assert.doesNotMatch(imgSrcs(list15),/cust_capybara|cust_platypus|capybara|platypus/i);
   p.stars=35;
   const list35=V.list(p);
   assert.match(visibleText(list35),/Capybara/);
   assert.match(imgSrcs(list35),/cust_capybara/i);
+  assert.doesNotMatch(visibleText(list35),/Mỏ Vịt/i);
+  assert.doesNotMatch(imgSrcs(list35),/cust_platypus|platypus/i);
+  p.stars=65;
+  const list65=V.list(p);
+  assert.match(visibleText(list65),/Mỏ Vịt/);
+  assert.match(imgSrcs(list65),/cust_platypus/i);
 });

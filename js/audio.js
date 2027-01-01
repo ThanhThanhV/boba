@@ -330,6 +330,37 @@ window.BaristaAudio = (() => {
     o.start(t); o.stop(t + 0.08);
   }
 
+  function playLidSnap() {
+    const c = ensureSfxCtx();
+    if (!c) return;
+    const t = c.currentTime;
+    const buf = c.createBuffer(1, Math.ceil(c.sampleRate * 0.035), c.sampleRate);
+    const samples = buf.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const snap = c.createBufferSource();
+    snap.buffer = buf;
+    const click = c.createGain();
+    click.gain.setValueAtTime(0.16, t);
+    click.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+    snap.connect(click);
+    click.connect(c.destination);
+    snap.start(t);
+
+    const hit = t + 0.105;
+    const straw = c.createOscillator();
+    straw.type = 'sine';
+    straw.frequency.setValueAtTime(330, hit);
+    straw.frequency.exponentialRampToValueAtTime(86, hit + 0.085);
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0, hit);
+    gain.gain.linearRampToValueAtTime(0.18, hit + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.001, hit + 0.11);
+    straw.connect(gain);
+    gain.connect(c.destination);
+    straw.start(hit);
+    straw.stop(hit + 0.115);
+  }
+
   function playPerfect() {
     const c = ensureSfxCtx();
     if (!c) return;
@@ -438,6 +469,24 @@ window.BaristaAudio = (() => {
       o.connect(g); g.connect(c.destination);
       o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.3);
     });
+  }
+
+  function playFlawless() {
+    const c = ensureSfxCtx();
+    if (!c) return;
+    const t = c.currentTime;
+    for (const frequency of [1046.5, 1318.51, 1567.98, 2093]) {
+      const tone = c.createOscillator();
+      const gain = c.createGain();
+      tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.045, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+      tone.connect(gain);
+      gain.connect(c.destination);
+      tone.start(t);
+      tone.stop(t + 0.33);
+    }
   }
 
   function playShake() {
@@ -566,11 +615,13 @@ window.BaristaAudio = (() => {
     playBobaDrop,
     playCreamSpray,
     playPop,
+    playLidSnap,
     playPerfect,
     playBell,
     playDoorEnter,
     playDoorExit,
     playResult,
+    playFlawless,
     playShake,
     playFever,
     playSip,

@@ -34,7 +34,7 @@ test('startup loads only owned jars, stocked trays, ice and unlocked portraits',
 
   profile.stars = 15;
   context.preloadCustomerExpressions();
-  assert.equal(urls.at(-1), 'assets/cust_corgi.svg');
+  assert.equal(urls.at(-1), 'assets/cust_corgi.png');
   for (const html of [
     DockArt.createLiquidDispenserHTML(BARISTA_DATA.LIQUIDS.strawberry),
     DockArt.createToppingTrayHTML(BARISTA_DATA.TOPPINGS.berry)

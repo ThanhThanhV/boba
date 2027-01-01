@@ -733,12 +733,17 @@
     return added;
   }
 
+  function cupDebits() {
+    return cup.debits ??= { liquids: [], toppings: [], snack: null };
+  }
+
   function consumeSnack(snackId) {
     if (!isInventoryActive()) return true;
     ensureInventoryMaps();
     const cur = getSnackStock(snackId);
     if (cur <= 0) return false;
     profile.snackStock[snackId] = cur - 1;
+    if (currentShiftDay() === 1) cupDebits().snack = snackId;
     return true;
   }
 
@@ -914,6 +919,13 @@
 
     for (let i = 0; i < batches.length && remaining > 1e-8; i++) {
       const take = Math.min(batches[i].amount, remaining);
+      if (currentShiftDay() === 1 && take > 0) {
+        const { daysLeft } = batches[i];
+        const { liquids } = cupDebits();
+        const used = liquids.find(b => b.id === liquidId && b.daysLeft === daysLeft);
+        if (used) used.amount += take;
+        else liquids.push({ id: liquidId, daysLeft, amount: take });
+      }
       batches[i].amount -= take;
       remaining -= take;
       consumed += take;
@@ -944,6 +956,7 @@
     const cur = getToppingStock(topId);
     if (cur <= 0) return false;
     profile.toppingStock[topId] = cur - 1;
+    if (currentShiftDay() === 1) cupDebits().toppings.push(topId);
     return true;
   }
 
@@ -1202,22 +1215,27 @@
       btn.classList.toggle('out-of-stock', isEmpty);
     });
 
+    let unlocked;
     document.querySelectorAll('.top-btn').forEach((btn) => {
       const id = btn.dataset.top;
       const tag = btn.querySelector('.stock-tag');
-      if (!active || TOPPINGS[id]?.unlimited) {
+      const unlimited = !active || TOPPINGS[id].unlimited;
+      const count = unlimited ? Infinity : getToppingStock(id);
+      if (count === 0) unlocked ??= getUnlockedRecipes();
+      const locked = count === 0 && !unlocked.some(r => r.toppings.includes(id));
+      const name = TOPPINGS[id].name;
+      btn.title = t(locked ? 'tray.locked' : 'tray.tap', { name });
+      btn.setAttribute('aria-label', locked ? btn.title : name);
+      if (unlimited) {
         if (tag) { tag.textContent = '∞'; tag.className = 'stock-tag unlimited'; }
         btn.classList.remove('out-of-stock');
         return;
       }
-      const count = getToppingStock(id);
       const isEmpty = count <= 0;
       const isLow = count === 1;
-      // Toppings are never locked, so an empty bin is only an alarm when the current order asks for it.
-      // Otherwise it reads as a calm "0" and new players don't think the shop is already broken.
-      const neededNow = !!order && !order.serving && order.toppings.includes(id);
+      const neededNow = !locked && !!order && !order.serving && order.toppings.includes(id);
       if (tag) {
-        tag.textContent = isEmpty ? (neededNow ? t('play.out') : '0') : `×${fmt(count)}`;
+        tag.textContent = isEmpty ? (neededNow ? t('play.out') : locked ? '🔒' : '0') : `×${fmt(count)}`;
         tag.className = 'stock-tag' + (isEmpty ? (neededNow ? ' empty' : ' idle') : isLow ? ' low' : '');
       }
       btn.classList.toggle('out-of-stock', isEmpty);
@@ -1820,6 +1838,10 @@
     fc.style.display = fc.innerHTML ? '' : 'none';
 
     const tutBox = document.getElementById('restockTutBox');
+    const compact = !isLegacyPace() && (targetDay === 2 || targetDay === 3);
+    const rules = tutBox.querySelector('.restock-tut-line');
+    rules.dataset.i18n = compact ? 'stock.summaryShort' : 'stock.summary';
+    rules.textContent = t(rules.dataset.i18n);
     tutBox.style.display = !profile.tutorials.restock ? 'block' : 'none';
 
     document.getElementById('restockCoins').textContent = profile.coins;
@@ -1869,8 +1891,9 @@
       bailoutEl.style.display = 'none';
     }
 
-    const list = document.getElementById('restockList');
-    list.innerHTML = '';
+    const listRoot = document.getElementById('restockList');
+    const keepManualOpen = opts.preserveScroll && listRoot.querySelector('details')?.open;
+    listRoot.replaceChildren();
 
     // Show quick Machine Maintenance box if durability < 70%
     const maintBox = document.getElementById('restockMaintBox');
@@ -1884,7 +1907,25 @@
       }
     }
 
-    list.appendChild(createQuickRestockCard(targetDay));
+    const openButton = document.getElementById('btnConfirmOpenDay');
+    const quick = createQuickRestockCard(targetDay);
+    restockBox.classList.toggle('compact-restock', compact);
+    restockBox.querySelector(':scope > .quick-restock')?.remove();
+    let list = listRoot;
+    if (compact) {
+      fc.before(quick, openButton);
+      const manual = document.createElement('details');
+      manual.open = !!keepManualOpen;
+      const label = document.createElement('summary');
+      label.textContent = t('stock.manual');
+      list = document.createElement('div');
+      list.className = 'restock-manual-items';
+      manual.append(label, list);
+      listRoot.appendChild(manual);
+    } else {
+      listRoot.after(openButton);
+      listRoot.appendChild(quick);
+    }
 
     const lockedMessages = [];
 
@@ -2098,7 +2139,6 @@
     hint.textContent = t('stock.draftHint');
     list.appendChild(hint);
 
-    const openButton = document.getElementById('btnConfirmOpenDay');
     const canMakeAny = getUnlockedRecipes().some(canMakeRecipeWithDraft);
     openButton.disabled = summary.overBudget || !canMakeAny;
     if (summary.overBudget) {
@@ -2330,6 +2370,9 @@
 
     const goal = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA);
     goalText.textContent = goal.text;
+    if (!document.getElementById('desktopRight').hidden) {
+      document.getElementById('desktopGoal').textContent = goal.text;
+    }
     goalFill.style.width = `${goal.pct}%`;
   }
 
@@ -2400,6 +2443,7 @@
       splashEnergy: 0, // dynamic wave surge when ice/boba drops in
       squashAnim: 0,   // elastic cup bounce on ingredient impact
       lidClosed: false,
+      lidAnim: 0,
       helperTriggered: false
     };
   }
@@ -2838,7 +2882,9 @@
   function buildDayQueue(dayNum, weatherId = 'sunny', marketingId = 'none', hotTrend = false, sampleRandom = null) {
     const random = sampleRandom || Math.random;
     const unlocked = getUnlockedRecipes();
-    const openingOrders = dayNum === 1 ? Math.min(isLegacyPace() ? 3 : 4, unlocked.length) : 0;
+    const opening = dayNum !== 1 ? [] : isLegacyPace() ? unlocked.slice(0, 3)
+      : ['boba_milk', 'iced_coffee', 'bac_xiu', 'matcha_cream']
+        .map(id => unlocked.find(r => r.id === id)).filter(Boolean);
     const branch = getCurrentBranch();
     const weather = WEATHERS[weatherId] || WEATHERS.sunny;
     const marketing = MARKETING_PACKS.find((m) => m.id === marketingId) || MARKETING_PACKS[0];
@@ -2931,8 +2977,8 @@
       let baseRecipe;
       if (isFavGuaranteed) {
         baseRecipe = favRecipe;
-      } else if (i < openingOrders) {
-        baseRecipe = unlocked[i];
+      } else if (i < opening.length) {
+        baseRecipe = opening[i];
       } else if (!isMystery && !isCritic && profile.ownedLiquids.length >= 2 && random() < customMixChance) {
         baseRecipe = generateCustomMixRecipe(random) || unlocked[0];
       } else {
@@ -3011,7 +3057,7 @@
         const onlyViable = viable.length === 1 ? viable[0] : null;
         const slots = queue.map((_, i) => i).filter(i => {
           const o = queue[i];
-          return i !== favSlot && i >= openingOrders &&
+          return i !== favSlot && i >= opening.length &&
             (o !== onlyViable || canMakeRecipe(hot)) &&
             !o.isVip && !o.isMystery && !o.isCritic && !o.isHouseSignature && !o.isGradPartner;
         });
@@ -3148,6 +3194,7 @@
         review.custExprImg = review.custExprImg.replace(/\.(png|webp)$/, '.' + rasterExt);
       }
       // Older or hand-edited saves may lack waste tracking; never let it turn the day report into NaN.
+      if (!Number.isInteger(d.patienceWalkouts) || d.patienceWalkouts < 0 || d.patienceWalkouts > d.walkouts) d.patienceWalkouts = 0;
       d.wasteCost = Number.isFinite(d.wasteCost) && d.wasteCost >= 0 ? d.wasteCost : 0;
       for (const o of d.queue) {
         o.customer = CUSTOMERS.find(c => c.id === o.customerId);
@@ -3579,6 +3626,7 @@
       restockCost: pendingRestockCost,
       wasteCost: 0,
       walkouts: 0,
+      patienceWalkouts: 0,
       starsSum: 0,
       servedCount: 0,
       reviews: [],
@@ -3745,6 +3793,7 @@
   }
 
   function loadNextCustomer(restoredCup = null) {
+    document.getElementById('customerVoice')?.remove();
     lastTs = performance.now();
     serveSeqId++;
     if (gameMode === 'practice') {
@@ -3853,8 +3902,10 @@
     layers.hidden = mystery;
     byId('desktopExtras').textContent = mystery ? order.recipe.riddle : [
       order.ice ? t('order.ice', { n: fmt(order.ice) }) : t('order.noIce'),
-      ...order.toppings.map(id => TOPPINGS[id].name)
-    ].join(' · ');
+      ...order.toppings.map(id => TOPPINGS[id].name),
+      order.needsShake && t('desktop.shake'),
+      order.snack && SNACKS[order.snack].name
+    ].filter(Boolean).join(' · ');
     if (!mystery) {
       for (const layer of order.layers) {
         const item = document.createElement('li');
@@ -4748,15 +4799,33 @@
     updateServeButton();
   }
 
+  function refundCupIngredients() {
+    const { liquids, toppings, snack } = cupDebits();
+    // Preserve FIFO expiry and sub-centilitre pours without purchase rounding.
+    for (const { id, daysLeft, amount } of liquids) {
+      const batches = profile.liquidBatches[id];
+      const batch = batches.find(b => b.daysLeft === daysLeft);
+      if (batch) batch.amount += amount;
+      else {
+        batches.push({ daysLeft, amount });
+        batches.sort((a, b) => a.daysLeft - b.daysLeft);
+      }
+    }
+    for (const id of toppings) addToppingStock(id, 1);
+    if (snack) addSnackStock(snack, 1);
+  }
+
   function resetCurrentCup() {
-    if (!order || order.serving) return;
+    if (!order || order.serving || !cup || cup.lidClosed) return;
     stopPouring();
+    const refund = currentShiftDay() === 1;
+    if (refund) refundCupIngredients();
     const hadContent = getTotalFill() > 0.01 || cup.ice.length > 0 || cup.boba.length > 0 || cup.cream || cup.berry || cup.citrus || !!cup.snack;
     if (hadContent && gameMode === 'challenge' && challengeState) {
       challengeState.trashes++;
       popFeedback(challengeState.stage.zeroWaste ? t('play.waste') : t('play.new'));
     } else if (hadContent && gameMode === 'career') {
-      popFeedback(t('play.discard'));
+      popFeedback(t(refund ? 'play.refunded' : 'play.discard'));
       if (profile.day >= 2) markShiftGuideSeen('trash', false);
     } else {
       popFeedback(t('play.new'));
@@ -4786,7 +4855,7 @@
 
     const padX = 22;
     const sx = Math.max(0, Math.floor((g.cx - g.topHalfW - padX) * dpr));
-    const sy = Math.max(0, Math.floor((g.topY - 46) * dpr));
+    const sy = Math.max(0, Math.floor((g.topY - g.topHalfW * 1.25) * dpr));
     const maxBottom = Math.min(canvas.height, Math.ceil((g.bottomY + 14) * dpr));
     const sw = Math.min(canvas.width - sx, Math.floor((g.topHalfW * 2 + padX * 2) * dpr));
     const sh = Math.max(1, maxBottom - sy);
@@ -4809,6 +4878,20 @@
     cup.hiddenOnBench = prevHidden;
     drawCupScene(0);
     return result;
+  }
+
+  function showCustomerVoice(stars) {
+    const variant = Math.floor(Math.random() * 2);
+    const bubble = document.createElement('div');
+    bubble.id = 'customerVoice';
+    bubble.textContent = t(`voice.${order.customer.id}.${stars}.${variant}`);
+    // Practice covers the counter. Keep the line with the result so buttons stay put.
+    if (gameMode === 'practice') {
+      document.getElementById('practiceDetails').prepend(bubble);
+      return;
+    }
+    document.getElementById('customerBox').after(bubble);
+    setTimeout(() => bubble.remove(), 1600);
   }
 
   function spawnCustomerReactions(stars) {
@@ -4895,6 +4978,7 @@
     comboStreak = 0;
     updateComboUI();
     dayState.walkouts++;
+    dayState.patienceWalkouts++;
 
     const ptr = document.getElementById('tutPointer');
     if (ptr) ptr.style.display = 'none';
@@ -5053,7 +5137,9 @@
     document.getElementById('fillPctText').textContent = t('tray.fill');
     document.getElementById('iceCountText').textContent = t('tray.ice');
     cup.lidClosed = true;
-    window.BaristaAudio.playPop();
+    cup.lidStarted = performance.now();
+    cup.lidAnim = motionCalm ? 1 : 0;
+    window.BaristaAudio.playLidSnap();
     updateServeButton();
     document.querySelector('.patience-wrap')?.classList.remove('urgent');
     document.getElementById('customerBox')?.classList.remove('impatient');
@@ -5112,6 +5198,7 @@
       document.getElementById('practiceScore').textContent = '⭐'.repeat(stars) + '  ' + fmt(totalScore) + '/100';
       const details = document.getElementById('practiceDetails');
       details.textContent = t('practice.points', { pour: fmt(liquidScore), ice: fmt(iceScore), other: fmt(toppingScore) });
+      showCustomerVoice(stars);
       for (const note of notes.length ? notes : [advice]) {
         const p = document.createElement('p');
         p.textContent = note;
@@ -5173,7 +5260,13 @@
         row.appendChild(chip);
       }
       report.appendChild(row);
-      if (flawless) report.append(t('score.flawless'));
+      if (flawless) {
+        const stamp = document.createElement('span');
+        stamp.className = 'score-stamp';
+        stamp.textContent = t('score.flawless');
+        report.appendChild(stamp);
+        window.BaristaAudio.playFlawless();
+      }
       if (notes.length) report.append((flawless ? '\n' : '') + advice);
       report.append(bonus);
       report.hidden = false;
@@ -5186,12 +5279,22 @@
       challengeState.results.push({ stars, walkout: false });
       challengeState.index++;
       showCupReport();
+      showCustomerVoice(stars);
       const chSeq = ++serveSeqId;
-      setTimeout(() => {
-        if (chSeq === serveSeqId && gameMode === 'challenge' && challengeState?.active) {
-          loadNextCustomer();
+      function advance(event) {
+        if (event && (event.target.closest('.hud-btn') || document.querySelector('.modal-overlay.open'))) return;
+        clearTimeout(timer);
+        document.removeEventListener('click', advance, true);
+        if (chSeq !== serveSeqId || gameMode !== 'challenge' || !challengeState?.active) return;
+        // Consume the tap before it can add ingredients to the next cup.
+        if (event) {
+          event.preventDefault();
+          event.stopPropagation();
         }
-      }, 420);
+        loadNextCustomer();
+      }
+      const timer = setTimeout(advance, 1100);
+      document.addEventListener('click', advance, true);
       return;
     }
 
@@ -5321,8 +5424,11 @@
 
     // STEP 1: Lift the EXACT mixed glass straight off the coaster and glide it onto the customer's counter!
     const mySeq = ++serveSeqId;
+    const liftDelay = motionCalm ? 45 : LID_DURATION;
+    const flightTime = 405 - liftDelay; // Keep the original sip, score and next customer timings.
     setTimeout(() => {
       if (mySeq !== serveSeqId) return;
+      cup.lidAnim = 1; // The last animation frame may have been skipped.
       const snap = captureCupSnapshot();
       const fx = document.getElementById('fxOverlay');
       const frameEl = document.getElementById('gameFrame');
@@ -5344,6 +5450,7 @@
         flyingImg = document.createElement('img');
         flyingImg.src = snap.url;
         flyingImg.className = 'served-cup-fly';
+        flyingImg.style.transitionDuration = `${flightTime}ms, ${flightTime}ms, ${flightTime}ms, ${flightTime}ms, 250ms`;
         flyingImg.style.left = `${startX}px`;
         flyingImg.style.top = `${startY}px`;
         flyingImg.style.width = `${snap.w}px`;
@@ -5373,11 +5480,12 @@
         box.classList.add('sipping');
         window.BaristaAudio.playSip();
 
-        // STEP 3: Customer reacts purely through expression + floating icons & coins -> move swiftly to next order!
+        // STEP 3: React after the sip, before the customer leaves.
         setTimeout(() => {
           if (mySeq !== serveSeqId) return;
           box.classList.remove('sipping');
           setCustomerExpression(exprKey, true);
+          showCustomerVoice(stars);
           window.BaristaAudio.playResult(stars);
 
           if (stars >= 2) box.classList.add('happy');
@@ -5429,8 +5537,8 @@
             }
           }, 1520);
         }, 420);
-      }, 360);
-    }, 45);
+      }, flightTime);
+    }, liftDelay);
   }
 
   function goalLabel(goal) {
@@ -5497,7 +5605,36 @@
   }
 
   let careerReports = 0;
-  let tomorrowShown = false;
+  let lastReminderReport = -Infinity;
+
+  function reportTomorrow(day) {
+    const items = tomorrowItems(day).slice(0, 2);
+    if (!items.length && day + 1 >= paceDay('weather')) {
+      const weather = WEATHERS[profile.nextWeather];
+      items.push(weather.icon + ' ' + weather.name);
+    }
+    if (items.length === 2) return t('start.tomorrow', { items: items.join(' · ') });
+    let closest;
+    for (const customer of CUSTOMERS) {
+      const hearts = profile.hearts?.[customer.id] || 0;
+      if (!hearts || profile.stars < (customer.reqStars || 0)) continue;
+      const tier = friendship?.getNextTier(hearts);
+      if (!tier) continue;
+      const n = tier.minHearts - hearts;
+      if (!closest || n < closest.n) closest = { n, name: customer.name, tier: tier.name };
+    }
+    if (closest) items.push(t('report.hearts', closest));
+    return items.length ? t('start.tomorrow', { items: items.join(' · ') }) : '';
+  }
+
+  function renderReportGoal() {
+    const button = document.getElementById('btnDayNextGoal');
+    const goal = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA);
+    button.textContent = t(goal.ready ? 'report.ready' : 'report.next', { goal: goalLabel(goal) });
+    button.classList.toggle('ready', goal.ready);
+    button.style.setProperty('--goal-progress', goal.pct + '%');
+    button.style.display = 'block';
+  }
 
   function hasSaveWarning(status) {
     return status.mode === 'memory' || status.localError;
@@ -5524,7 +5661,7 @@
     button.scrollIntoView({ block: 'center' });
   }
 
-  function renderDayComeback(justClaimed = false) {
+  function renderDayComeback() {
     const box = document.getElementById('dayComeback');
     box.hidden = true;
     const warning = document.getElementById('daySaveWarning');
@@ -5546,14 +5683,15 @@
     const today = todayIsoDate();
     dailyMeta.syncDate(meta, today);
     const canClaim = dailyMeta.canCheckin(meta, today);
-    if (!canClaim && (tomorrowShown || (!justClaimed && careerReports < 3 && performance.now() < 8 * 60_000))) return;
+    const sinceReminder = careerReports - lastReminderReport;
+    if (!canClaim && sinceReminder > 0 && sinceReminder < 3) return;
 
     const reward = dailyMeta.CHECKIN_REWARDS[meta.checkinStep];
     checkin.hidden = !canClaim;
     if (canClaim) {
       text.textContent = t('report.gift', { label: reward.label });
     } else {
-      tomorrowShown = true;
+      lastReminderReport = careerReports;
       const regular = CUSTOMERS.find(c => profile.hearts?.[c.id] >= 3);
       const saveForStudio = reward.tickets && !onSale('studio', !!profile.decorStudio?.owned?.length);
       const label = reward.label + (saveForStudio ? ' ' + t('report.studio') : '');
@@ -5567,7 +5705,10 @@
   document.getElementById('btnDayCheckin').onclick = (event) => {
     if (gameMode !== 'career' || event.currentTarget.hidden || document.getElementById('dayComeback').hidden
         || !document.getElementById('dayModal').classList.contains('open')) return;
-    if (claimDailyCheckin()) renderDayComeback(true);
+    if (claimDailyCheckin()) {
+      renderDayComeback();
+      renderReportGoal();
+    }
   };
 
   function finishDay() {
@@ -5652,7 +5793,7 @@
     }
     profile.nextWeather = rollNextWeather(dayState.day + 1, dayState.weather);
     const showCozyHint = gameMode === 'career' && dayState.day >= 2 && dayState.day <= 5
-      && dayState.walkouts >= 2 && !profile.settings.cozyMode && !profile.settings.cozyHintShown;
+      && dayState.patienceWalkouts >= 2 && !profile.settings.cozyMode && !profile.settings.cozyHintShown;
     document.getElementById('dayCozyHint').hidden = !showCozyHint;
     if (showCozyHint) profile.settings.cozyHintShown = true;
     profile.day = dayState.day + 1;
@@ -5691,12 +5832,7 @@
     updateWorkshopReport();
     updateGraduationReport();
     updateProjectReport();
-    const nextGoalBtn = document.getElementById('btnDayNextGoal');
-    if (nextGoalBtn && window.BaristaGoals) {
-      const ng = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA);
-      nextGoalBtn.textContent = t('report.next', { goal: goalLabel(ng) });
-      nextGoalBtn.style.display = 'block';
-    }
+    renderReportGoal();
     document.getElementById('btnDayJournal').textContent = eventBonus
       ? t('report.won')
       : `📊 ${t('gate.journal')} · ${event.icon} ${event.title} ${Math.min(event.target, event.progress)}/${event.target}`;
@@ -5763,7 +5899,7 @@
     syncRewardButtons();
 
     const news = document.getElementById('dayUnlockNews');
-    news.textContent = tomorrowLabel(dayState.day);
+    news.textContent = reportTomorrow(dayState.day);
     news.hidden = !news.textContent;
     renderFriendMoments();
     if (gameMode === 'career') careerReports++;
@@ -5775,7 +5911,7 @@
     if (dayLevels.graduated || taleResult?.chapter) applyBranchTheme();
     const body = notice.parentElement;
     const board = body.querySelector('#dayJourney .trip-board');
-    if (!notice.hidden && board && body.scrollHeight > body.clientHeight) {
+    if (board && body.scrollHeight > body.clientHeight) {
       const choices = document.createElement('details');
       const heading = document.createElement('summary');
       heading.textContent = t('journal.journey');
@@ -6032,6 +6168,64 @@
   function clipCupInterior(g) {
     traceCupBodyPath(g, 3.8);
     ctx.clip();
+  }
+
+  const LID_DURATION = 220;
+  function drawLid(g) {
+    if (cup.lidAnim < 1) {
+      cup.lidAnim = motionCalm ? 1 : Math.min(1, (performance.now() - cup.lidStarted) / LID_DURATION);
+    }
+    const drop = Math.min(1, cup.lidAnim / 0.55);
+    const insert = Math.max(0, (cup.lidAnim - 0.55) / 0.45);
+    ctx.save();
+    ctx.translate(g.cx, g.topY);
+    // Use a 100-unit rim and leave room above the straw on short canvases.
+    ctx.scale(g.topHalfW / 50, Math.min(g.topHalfW / 50, g.topY / 62));
+    ctx.translate(0, -22 * (1 - drop * drop));
+    ctx.globalAlpha = Math.min(1, drop * 3);
+    if (insert > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, insert * 3);
+      ctx.translate(12, -22);
+      ctx.rotate(0.38);
+      ctx.translate(0, -24 * (1 - insert) ** 2);
+      ctx.fillStyle = '#fff6e6';
+      ctx.fillRect(-5, -37, 10, 60);
+      ctx.fillStyle = '#ed5270';
+      for (let y = -37; y < 18; y += 12) {
+        ctx.beginPath();
+        ctx.moveTo(-5, y);
+        ctx.lineTo(5, y + 4);
+        ctx.lineTo(5, y + 10);
+        ctx.lineTo(-5, y + 6);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#993950';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-5, -37, 10, 60);
+      ctx.beginPath();
+      ctx.ellipse(0, -37, 5, 1.8, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#832d49';
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 51, 25, 0, Math.PI, 2 * Math.PI);
+    ctx.ellipse(0, 0, 51, 8, 0, 0, Math.PI);
+    ctx.fillStyle = 'rgba(217,248,255,.28)';
+    ctx.strokeStyle = 'rgba(255,255,255,.82)';
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 54, 9, 0, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 43, 20, 0, 1.17 * Math.PI, 1.39 * Math.PI);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawCupScene(dt, opts = {}) {
@@ -6915,6 +7109,7 @@
     ctx.restore();
 
     if (profile.journey.label) tripView.draw(ctx,g,profile.journey.label);
+    if (cup.lidClosed) drawLid(g);
     ctx.restore(); // End shake wobble & squash transform
 
     if (cupOnly) return;
@@ -7087,7 +7282,7 @@
     lastTs = ts;
     // Track visible time separately from active career pours.
     if (ready && !document.hidden && !adBusy) {
-      sessionBuffer += elapsed;
+      sessionBuffer += timerDelta;
       if (sessionBuffer >= 1) {
         const whole = Math.floor(sessionBuffer);
         profile.journey.metrics.sessionSec += whole;
@@ -7157,8 +7352,9 @@
       }
 
       if (gameMode === 'practice' && privateOrder?.speedSec) {
+        const secondsLeft = Math.ceil(order.patience);
         order.patience = Math.max(0, order.patience - timerDelta);
-        updateTopResources();
+        if (Math.ceil(order.patience) !== secondsLeft) updateTopResources();
         if (order.patience <= 0) {
           order.serving = true;
           stopPouring();
@@ -7320,8 +7516,6 @@
       btn.className = 'top-btn';
       btn.dataset.top = top.id;
       if (KEY_TOPPINGS[i]) btn.dataset.kbd = KEY_TOPPINGS[i];
-      btn.title = t('tray.tap', { name: top.name });
-      btn.setAttribute('aria-label', top.name);
       btn.innerHTML = window.DockArt.createToppingTrayHTML(top)
         + `<span class="stock-tag">${top.unlimited ? '∞' : '×0'}</span>`;
       btn.onclick = () => addTopping(top.id, false);
@@ -7812,7 +8006,7 @@
         if (setBonus) {
           const sb = document.createElement('div');
           sb.className = 'studio-set-banner';
-          sb.textContent = `✨ Set Bonus ${setBonus.set.icon} ${setBonus.set.name} (${setBonus.count}/6): +8% Barista XP!`;
+          sb.textContent = t('studio.setBonus', { icon: setBonus.set.icon, name: setBonus.set.name, count: setBonus.count });
           list.appendChild(sb);
         }
 
@@ -8065,7 +8259,7 @@
           ? `<span class="triple-badge">${t('order.triple')}</span>`
           : r.isCharacterRecipe
             ? `<span class="char-badge">${t('order.friend')}</span>`
-            : r.isSignature ? '<span class="sig-badge">⭐ SIG</span>' : '';
+            : r.isSignature ? `<span class="sig-badge">${t('order.signatureBadge')}</span>` : '';
         const row = document.createElement('div');
         row.className = 'recipe-item' + (unlocked ? '' : ' locked');
         row.innerHTML = `
@@ -8177,7 +8371,7 @@
         row.innerHTML = `
           <img src="${s.img}" alt="${found ? s.name : t('lab.secret')}"/>
           <div class="shop-info">
-            <div class="t">${found ? `<span class="sig-badge">⭐ SIG</span>${s.name} (${s.basePrice}🪙)` : t('lab.number', { n: idx + 1 })}</div>
+            <div class="t">${found ? `<span class="sig-badge">${t('order.signatureBadge')}</span>${s.name} (${s.basePrice}🪙)` : t('lab.number', { n: idx + 1 })}</div>
             <div class="d">${found
               ? s.reqLiquids.map((l) => `${LIQUIDS[l].icon} ${LIQUIDS[l].short}`).join(' + ')
               : t('lab.hint', { items: s.reqLiquids.map((l) => LIQUIDS[l].icon).join(' + ') })}</div>

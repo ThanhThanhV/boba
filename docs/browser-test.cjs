@@ -3,6 +3,11 @@
 // TQ_TOUCH_ONLY=1 runs just the touch targets, festival board and (at 320x568) rotation checks.
 // TQ_ADS_ONLY=1 runs just sponsored supplies and race revival.
 // P16_CSS_ONLY=1 checks the crowded order ticket and side controls.
+// P17_OPEN_ONLY=1 checks the opening menu, trays and discard rules.
+// P17_LID_ONLY=1 checks the served PNG, reduced motion and serving times.
+// P17_SCORE_ONLY=1 checks score animations, challenge timing and tap to advance.
+// P17_CLIFF_ONLY=1 checks day report previews, progress and reminders.
+// P17_VOICE_ONLY=1 checks customer speech after serving.
 // P16_FIX15_ONLY=1 with VIEWPORT=320,568 checks day 1, HUD bounds and rotation.
 // P16_DESKTOP_ONLY=1 checks side panels and frame bounds on desktop and phones.
 // VIEWPORT=390,844 (default) | 320,568 | 360,800 | 412,915 phones, 1366,768 desktop. PROBE_RETENTION=1 for the
@@ -28,6 +33,11 @@ const page = path.join(dir, 'index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', `<body>
   <pre hidden id="result">WAIT</pre><script>
   window.touchOnly = ${process.env.TQ_TOUCH_ONLY === '1'};
+  window.openOnly = ${process.env.P17_OPEN_ONLY === '1'};
+  window.lidOnly = ${process.env.P17_LID_ONLY === '1'};
+  window.scoreOnly = ${process.env.P17_SCORE_ONLY === '1'};
+  window.cliffOnly = ${process.env.P17_CLIFF_ONLY === '1'};
+  window.voiceOnly = ${process.env.P17_VOICE_ONLY === '1'};
   window.cssOnly = ${process.env.P16_CSS_ONLY === '1'};
   window.desktopOnly = ${process.env.P16_DESKTOP_ONLY === '1'};
   window.fix15Only = ${process.env.P16_FIX15_ONLY === '1'};
@@ -76,8 +86,14 @@ async function runInChrome() {
     await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
     let seq = 0;
     const pending = new Map();
+    const lidOnly = process.env.P17_LID_ONLY === '1';
+    const errors = [];
     ws.onmessage = (m) => {
       const msg = JSON.parse(m.data);
+      if (lidOnly && msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.text);
+      if (lidOnly && msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
+      }
       if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
     };
     const send = (method, params = {}) => new Promise((resolve, reject) => {
@@ -86,9 +102,11 @@ async function runInChrome() {
       ws.send(JSON.stringify({ id, method, params }));
     });
     await send('Page.enable');
+    if (lidOnly) await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: phone ? 2 : 1, mobile: phone });
     await send('Emulation.setTouchEmulationEnabled', { enabled: phone, maxTouchPoints: phone ? 5 : 1 });
     await send('Emulation.setEmulatedMedia', { features: [
+      ...(lidOnly || process.env.P17_SCORE_ONLY === '1' || process.env.P17_VOICE_ONLY === '1' ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : []),
       { name: 'hover', value: phone ? 'none' : 'hover' }, { name: 'pointer', value: phone ? 'coarse' : 'fine' }] });
     // Same fast-forwarded clock as the old --virtual-time-budget=95000 run.
     await send('Emulation.setVirtualTimePolicy', { policy: 'pause' });
@@ -115,7 +133,8 @@ async function runInChrome() {
       if (!hidden.result.value) return 'ERROR panels visible on wide touch screen';
       text += ', wide touch screen';
     }
-    if (vw === 320 && vh === 568 && text.startsWith('PASS')) {
+    if (lidOnly && errors.length) return 'ERROR ' + errors.join(', ');
+    if (!lidOnly && process.env.P17_CLIFF_ONLY !== '1' && process.env.P17_VOICE_ONLY !== '1' && vw === 320 && vh === 568 && text.startsWith('PASS')) {
       await send('Emulation.setDeviceMetricsOverride', { width: 568, height: 320, deviceScaleFactor: 2, mobile: true });
       const promptVisible = async () => (await send('Runtime.evaluate', {
         expression: `innerWidth === 568 && innerHeight === 320 &&
@@ -188,7 +207,7 @@ async function browserTests() {
   function checkFlawless(mode) {
     const report = el('cupReport');
     const chips = [...report.querySelectorAll('.score-chips span')];
-    check(shown('cupReport') && report.textContent.includes('💎 Hoàn Mỹ!')
+    check(shown('cupReport') && report.querySelector('.score-stamp')?.textContent === t('score.flawless')
       && chips.map(c => c.textContent).join('|') === '💧 50/50|🧊 25/25|✨ 25/25'
       && chips.every(c => !c.classList.contains('partial')), mode + ' flawless chips');
     const ticket = el('orderTicket');
@@ -521,10 +540,18 @@ async function browserTests() {
     cards[1].click();
     check([...el('recipesList').querySelectorAll('.friend-story')].some(s => s.textContent.includes(t('story.cat.1'))),
       'first story in customer tab');
-    profile.hearts = { corgi: 3 };
-    renderFriendMoments();
-    check(el('dayFriends').querySelector('img').getAttribute('src') === CUSTOMERS.find(c => c.id === 'corgi').img,
-      'default portrait without star3');
+    const customer = CUSTOMERS.find(c => c.expressions?.star3);
+    profile.hearts = { [customer.id]: 3 };
+    const expressions = customer.expressions;
+    try {
+      customer.expressions = { ...expressions };
+      delete customer.expressions.star3;
+      renderFriendMoments();
+      check(el('dayFriends').querySelector('img').getAttribute('src') === customer.img,
+        'default portrait without star3');
+    } finally {
+      customer.expressions = expressions;
+    }
     closeAllModals();
     showStartScreen();
   }
@@ -603,11 +630,19 @@ async function browserTests() {
     click('btnToggleLang');
     check(title.textContent !== before && el('desktopDrink').textContent === order.recipe.name &&
       el('desktopQuests').textContent.includes(shiftTitle(q)), 'translated panels');
+    el('desktopGoal').textContent = '';
+    updateTopResources();
+    check(el('desktopGoal').textContent === window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).text,
+      'desktop goal refreshes with resources');
     order.ice = 2;
     order.toppings = ['boba'];
+    order.needsShake = true;
+    order.snack = 'croissant';
     renderOrderTicket();
     check(el('desktopExtras').textContent.includes(t('order.ice', { n: fmt(2) })) &&
       el('desktopExtras').textContent.includes(TOPPINGS.boba.name) &&
+      el('desktopExtras').textContent.includes(t('desktop.shake')) &&
+      el('desktopExtras').textContent.includes(SNACKS.croissant.name) &&
       el('desktopLayers').textContent.includes(LIQUIDS[order.layers[0].liquid].name), 'custom recipe');
     order.isMystery = true;
     renderOrderTicket();
@@ -636,7 +671,28 @@ async function browserTests() {
     profile.tutorials.pace = 'v2';
     profile.tutorials.c_quests = profile.tutorials.c_shop = profile.tutorials.c_recipes = true;
     startDay(2);
-    dayState.walkouts = 2;
+    for (let i = 0; i < 2; i++) {
+      for (const layer of order.layers) profile.liquidBatches[layer.liquid] = [];
+      refuseOutOfStockOrder();
+      dayState.index++;
+      loadNextCustomer();
+    }
+    check(dayState.walkouts === 2 && dayState.patienceWalkouts === 0, 'refusals count only in total walkouts');
+    finishDay();
+    check(gone('dayCozyHint') && !saved().settings.cozyHintShown, 'no Cozy hint for stock shortages');
+
+    profile = SaveManager.reset();
+    profile.tutorials.pace = 'v2';
+    profile.tutorials.c_quests = profile.tutorials.c_shop = profile.tutorials.c_recipes = true;
+    startDay(2);
+    handleCareerWalkout();
+    const legacy = structuredClone(profile.career);
+    delete legacy.patienceWalkouts;
+    check(restoreCareer(legacy)?.patienceWalkouts === 0, 'old shift defaults to zero patience walkouts');
+    dayState.index++;
+    loadNextCustomer();
+    handleCareerWalkout();
+    check(restoreCareer(profile.career)?.patienceWalkouts === 2, 'patience walkouts survive resume');
     finishDay();
     el('dayModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
     const body = el('dayCozyHint').parentElement;
@@ -659,7 +715,7 @@ async function browserTests() {
     click('btnToggleCozy');
     check(!saved().settings.cozyMode, 'disable Cozy in settings');
     closeAllModals();
-    dayState.walkouts = 2;
+    dayState.walkouts = dayState.patienceWalkouts = 2;
     finishDay();
     check(gone('dayCozyHint'), 'Cozy hint never repeats');
     startDay(4);
@@ -682,16 +738,25 @@ async function browserTests() {
       startDay(day);
       finishDay();
       el('dayModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
+      const button = el('btnDayNextGoal');
+      const goal = BaristaGoals.getNextGoal(profile, BARISTA_DATA);
+      const bar = getComputedStyle(button, '::after');
+      check(button.style.getPropertyValue('--goal-progress') === goal.pct + '%' &&
+        parseFloat(bar.height) > 0 && bar.backgroundImage !== 'none', 'goal progress day ' + day);
+      check(button.classList.contains('ready') === goal.ready &&
+        button.textContent === t(goal.ready ? 'report.ready' : 'report.next', { goal: goalLabel(goal) }), 'report goal label');
       check(!body.scrollTop && body.scrollHeight <= body.clientHeight && reachable('btnStartNextDay'),
         'report fits day ' + day + ' (' + body.scrollHeight + '/' + body.clientHeight + ')');
     }
     profile = SaveManager.reset();
     profile.tutorials.pace = 'v2';
     careerReports = 0;
-    tomorrowShown = false;
+    lastReminderReport = -Infinity;
     report(1);
+    check(el('dayUnlockNews').textContent === t('start.tomorrow', { items: tomorrowItems(1).slice(0, 2).join(' · ') }),
+      'report prioritizes at most two opening milestones');
     const preview = el('dayComebackText');
-    check(row.checkVisibility() && gone('btnDayCheckin') && !tomorrowShown &&
+    check(row.checkVisibility() && gone('btnDayCheckin') && lastReminderReport === -Infinity &&
       preview.textContent === t('report.day2Preview', { label: dailyMeta.CHECKIN_REWARDS[0].label }),
       'day 1 previews the first gift without a claim button');
     check(preview.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(preview).lineHeight)) &&
@@ -699,28 +764,38 @@ async function browserTests() {
     report(2);
     check(row.checkVisibility() && reachable('btnDayCheckin') &&
       row.textContent.includes(dailyMeta.CHECKIN_REWARDS[0].label), 'day 2 gift');
+    // Isolate check-in from any quest completed by finishing the shift.
+    for (const quest of profile.dailyMeta.quests) quest.progress = 0;
     const coins = profile.coins;
     click('btnDayCheckin');
     click('btnDayCheckin');
     check(profile.coins === coins + 40 && saved().dailyMeta.checkinStep === 1, 'one claim on day 2');
-    check(row.checkVisibility() && gone('btnDayCheckin') && tomorrowShown &&
+    check(row.checkVisibility() && gone('btnDayCheckin') && lastReminderReport === careerReports &&
       row.textContent.includes(dailyMeta.CHECKIN_REWARDS[1].label), 'day 2 claim immediately previews tomorrow');
+    check(!el('btnDayNextGoal').textContent.includes(t('goal.claim')), 'goal refreshes after check-in');
     report(3);
     check(gone('dayComeback'), 'day 2 claim counts as the session reminder');
 
     // New session with today's gift already claimed.
     careerReports = 0;
-    tomorrowShown = false;
-    report(1);
-    report(2);
-    check(gone('dayComeback'), 'no automatic reminder before threshold');
+    lastReminderReport = -Infinity;
     profile.hearts[CUSTOMERS[0].id] = 3;
     report(3);
     check(row.checkVisibility() && gone('btnDayCheckin') && row.textContent.includes(CUSTOMERS[0].name)
       && row.textContent.includes(t('report.studio')) && row.textContent.includes(dailyMeta.CHECKIN_REWARDS[1].label)
-      && row.textContent.includes(t('report.hot')), 'third report previews Studio ticket and hot drink with regular');
+      && row.textContent.includes(t('report.hot')), 'first report previews tomorrow with regular');
     report(4);
-    check(gone('dayComeback'), 'only one reminder per session');
+    check(gone('dayComeback'), 'skip second report');
+    report(5);
+    check(gone('dayComeback'), 'skip third report');
+    profile.hearts[CUSTOMERS[1].id] = 24;
+    profile.stars = 100;
+    report(16);
+    check(row.checkVisibility(), 'repeat on fourth report');
+    const news = el('dayUnlockNews').textContent;
+    check(news.includes(WEATHERS[profile.nextWeather].name) && news.includes(t('report.hearts', {
+      n: 1, name: CUSTOMERS[1].name, tier: friendship.getNextTier(24).name
+    })), 'late report previews rolled weather and nearest friend');
     showStartScreen();
     check(shown('startToday') && !el('btnStartCheckin'), 'title reflects claim');
     openQuestsModal('daily');
@@ -729,7 +804,7 @@ async function browserTests() {
     profile = SaveManager.reset();
     profile.tutorials.pace = 'v2';
     careerReports = 0;
-    tomorrowShown = false;
+    lastReminderReport = -Infinity;
     report(2);
     for (const mode of ['practice', 'endless', 'challenge']) {
       gameMode = mode;
@@ -743,15 +818,8 @@ async function browserTests() {
       'report initializes missing daily data for today');
     claimDailyCheckin();
     renderDayComeback();
-    check(gone('dayComeback'), 'claim outside report waits for reminder threshold');
-    performance.now = () => 480000;
-    try {
-      renderDayComeback();
-      check(row.checkVisibility() && gone('btnDayCheckin') && row.textContent.includes(t('report.studio')),
-        'automatic reminder at eight minutes');
-    } finally {
-      delete performance.now;
-    }
+    check(row.checkVisibility() && gone('btnDayCheckin') && row.textContent.includes(t('report.studio')),
+      'first report can show reminder after claim');
     profile.dailyMeta.lastCheckinDate = '';
     report(3);
     report(4);
@@ -861,8 +929,8 @@ async function browserTests() {
       if (i === challengeState.queue.length - 1) {
         click('btnSettings');
         check(onlyModal('settingsModal'), 'settings open before stage ends');
-      }
-      await delay(500);
+        await delay(1150);
+      } else click('cupReport');
     }
     check(onlyModal('challengeResultModal'), 'stage result replaces settings');
     check(el('btnExitChallengeResult').textContent === '🏠 Thoát Thử Thách', 'challenge exit label');
@@ -1406,7 +1474,7 @@ async function browserTests() {
       const id=c.id, other=CUSTOMERS[(i+1)%CUSTOMERS.length].id;
       profile.hearts[id]=49;
       openJournal('tales');
-      check(book.querySelectorAll('.tale-cover').length===6,'six covers');
+      check(book.querySelectorAll('.tale-cover').length===CUSTOMERS.length,'one tale cover per customer');
       view(id);
       check(!book.querySelector('[data-op="style"]'),'locked at 49');
       click('btnCloseJournal');
@@ -1503,6 +1571,214 @@ async function browserTests() {
     check(profile.tales.records.bear.chapter===2 && getTotalFill()===.35,'BP3 story recovery');
   }
 
+  async function testVoice() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    click('btnStartPlay');
+    for (const reduced of [false, true]) {
+      profile.settings.reducedMotion = reduced ? 'auto' : false;
+      applyMotionPreference();
+      const key = 'voice.' + order.customer.id + '.3.';
+      cup.layers = structuredClone(order.layers);
+      cup.iceScoops = order.ice;
+      order.toppings.forEach(id => addTopping(id));
+      updateServeButton();
+      click('btnServe');
+      await delay(500);
+      check(currentCustomerExpr === 'sip' && !el('customerVoice'), 'silent during sip');
+      await delay(500);
+      const bubble = el('customerVoice');
+      check(currentCustomerExpr === 'star3' && bubble && [t(key + 0), t(key + 1)].includes(bubble.textContent),
+        'matching customer and star reaction');
+      const css = getComputedStyle(bubble);
+      check(css.pointerEvents === 'none' && css.animationName === (reduced ? 'none' : 'voice-fade'),
+        'speech respects motion and passes taps through');
+      const r = bubble.getBoundingClientRect();
+      check(r.width && r.height && +css.opacity > 0 && r.left >= 0 && r.right <= innerWidth &&
+        r.top >= 0 && r.bottom <= innerHeight, 'visible speech inside viewport');
+      for (const id of ['btnServe', 'btnShake', 'orderTicket']) {
+        const b = el(id).getBoundingClientRect();
+        check(r.bottom <= b.top || r.top >= b.bottom || r.right <= b.left || r.left >= b.right, 'speech clear of ' + id);
+      }
+      await delay(1400);
+      check(!el('customerVoice'), 'no stale speech for next customer');
+    }
+    profile.day = 4;
+    startPractice(RECIPES[0]);
+    cup.layers = structuredClone(order.layers);
+    cup.iceScoops = order.ice;
+    serveDrink();
+    check(el('practiceDetails').contains(el('customerVoice')), 'practice speech visible in results');
+    exitPractice();
+    startChallenge(1);
+    cup.layers = [{ liquid: 'milk', amount: 1 }];
+    serveDrink();
+    const key = 'voice.' + order.customer.id + '.' + challengeState.results[0].stars + '.';
+    check([t(key + 0), t(key + 1)].includes(el('customerVoice').textContent), 'challenge reaction matches grade');
+    click('cupReport');
+    check(!el('customerVoice'), 'challenge tap clears speech immediately');
+  }
+
+  async function testScore() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    profile.day = 4;
+    let chords = 0;
+    const playFlawless = BaristaAudio.playFlawless;
+    BaristaAudio.playFlawless = () => { chords++; playFlawless(); };
+    startChallenge(1);
+    const first = order;
+    profile.settings.reducedMotion = false;
+    applyMotionPreference();
+    cup.layers = structuredClone(order.layers);
+    cup.iceScoops = order.ice;
+    updateServeButton();
+    click('btnServe');
+    checkFlawless('challenge');
+    const report = el('cupReport');
+    const chips = [...report.querySelectorAll('.score-chips span')];
+    check(chips.every((chip, i) => {
+      const css = getComputedStyle(chip);
+      return css.animationName === 'score-pop' && parseFloat(css.animationDelay) === i * .11;
+    }), 'chip stagger');
+    check(getComputedStyle(report.querySelector('.score-stamp')).animationName === 'score-stamp', 'stamp pop');
+    await delay(1050);
+    check(order === first && shown('cupReport'), 'score still visible before 1100ms');
+    await delay(100);
+    check(order !== first && gone('cupReport'), 'next customer after 1100ms');
+    profile.settings.reducedMotion = 'auto';
+    applyMotionPreference();
+    cup.layers = structuredClone(order.layers);
+    cup.iceScoops = order.ice;
+    order.toppings.forEach(tp => addTopping(tp));
+    if (order.needsShake) cup.shakes = 3;
+    serveDrink();
+    checkFlawless('challenge');
+    check([...report.querySelectorAll('span')].every(s => getComputedStyle(s).animationName === 'none'),
+      'reduced motion shows chips and stamp immediately');
+    click('cupReport');
+    check(el('challengeResultModal').classList.contains('open') && profile.challenges.stars[1] === 3,
+      'tap finishes stage immediately with three stars');
+    startChallenge(1);
+    cup.layers = [{ liquid: 'milk', amount: 1 }];
+    serveDrink();
+    check(report.querySelector('.score-chips .partial') && !report.querySelector('.score-stamp'), 'deduction without stamp');
+    click('cupReport');
+    const second = order;
+    await delay(1150);
+    check(second === challengeState.queue[1] && order === second && challengeState.results.length === 1,
+      'tap advances exactly once');
+    check(chords === 2, 'one chord per flawless cup only');
+    cup.layers = structuredClone(order.layers);
+    serveDrink();
+    click('btnSettings');
+    check(el('settingsModal').classList.contains('open'), 'settings available during score');
+    await delay(1150);
+    check(el('challengeResultModal').classList.contains('open'), 'stage finishes over settings');
+  }
+
+  async function testLid() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    click('btnStartPlay');
+    resizeCanvas();
+    for (const reduced of [false, true]) {
+      profile.settings.reducedMotion = reduced ? 'auto' : false;
+      applyMotionPreference();
+      const served = cup;
+      cup.layers = structuredClone(order.layers);
+      cup.iceScoops = order.ice;
+      order.toppings.forEach(id => addTopping(id));
+      serveDrink();
+      check(cup.lidClosed && cup.lidAnim === Number(reduced), 'lid starts ' + reduced);
+      await delay(110);
+      drawCupScene(0);
+      if (!reduced) check(cup.lidAnim > 0 && cup.lidAnim < 1 && !cup.hiddenOnBench, 'lid descending');
+      await delay(130);
+      const img = document.querySelector('.served-cup-fly');
+      check(cup.hiddenOnBench && cup.lidAnim === 1 && img, 'finished lid before lift');
+      // PNG decoding can advance Chrome's virtual clock. Check deadlines first.
+      await delay(210);
+      check(el('customerBox').classList.contains('sipping') && !el('cupReport').hidden, 'sip and score by 450ms');
+      await delay(1950);
+      check(cup !== served && !cup.lidClosed, 'fresh cup by 2400ms');
+      await img.decode();
+      const tmp = document.createElement('canvas');
+      tmp.width = img.naturalWidth;
+      tmp.height = img.naturalHeight;
+      const pixels = tmp.getContext('2d');
+      pixels.drawImage(img, 0, 0);
+      const g = getCupGeom(), dpr = Math.min(devicePixelRatio, 2);
+      const rim = Math.min(g.topY, g.topHalfW * 1.25);
+      const unit = Math.min(g.topHalfW / 50, g.topY / 62);
+      const pixel = (x, y) => pixels.getImageData(tmp.width / 2 + x * g.topHalfW / 50 * dpr,
+        (rim + y * unit) * dpr, 1, 1).data;
+      const [r, green,, alpha] = pixel(23, -50);
+      check(r > green + 50 && alpha > 200, 'striped straw in flying PNG');
+      check(pixel(-24, -14)[3] > 0 && pixel(-24, -34)[3] === 0, 'clear dome in flying PNG');
+    }
+  }
+
+  function testOpening() {
+    showStartScreen();
+    window.paceV2 = false;
+    profile = SaveManager.reset();
+    check(buildDayQueue(1).queue.slice(0, 3).map(o => o.recipe.id).join(',') === 'iced_coffee,bac_xiu,matcha_cream',
+      'legacy opening preserved');
+    window.paceV2 = true;
+    profile = SaveManager.reset();
+    showStartScreen();
+    const title = el('startScreen');
+    const hero = title.querySelectorAll('.hero-cups img');
+    check(hero.length === 3 && hero[1].src.endsWith('/cup_boba_milk.png') && hero[1].alt, 'boba title cup');
+    click('btnStartPlay');
+    check(dayState.queue.map(o => o.recipe.id).join(',') === 'boba_milk,iced_coffee,bac_xiu,matcha_cream'
+      && order.recipe.id === 'boba_milk' && profile.toppingStock.boba === 3, 'first day menu and boba stock');
+    const berry = document.querySelector('.top-btn[data-top="berry"]');
+    check(berry.querySelector('.stock-tag').textContent === '🔒' && berry.title === berry.getAttribute('aria-label'),
+      'unused tray lock');
+    const initialMilk = profile.liquidBatches.milk;
+    profile.liquidBatches.milk = [{ amount: .003, daysLeft: 1 }, { amount: 2, daysLeft: 3 }];
+    profile.snackStock.mochi = 1;
+    const initialBoba = profile.toppingStock.boba;
+    cup.layers = [{ liquid: 'milk', amount: consumeLiquid('milk', .127) }];
+    addTopping('boba');
+    addSnackToCup('mochi');
+    check(profile.toppingStock.boba === initialBoba - 1 && !profile.snackStock.mochi, 'day 1 debits stock');
+    const midway = SaveManager.migrateAndSanitize(saved());
+    const altered = structuredClone(midway);
+    altered.career.cup.debits.toppings.push('boba', 'cream');
+    altered.career.cup.debits.liquids[0].amount = 5;
+    const clean = SaveManager.migrateAndSanitize(altered).career.cup.debits;
+    check(clean.toppings.join() === 'boba' && clean.liquids.reduce((n, b) => n + b.amount, 0) <= .127,
+      'import cannot refund duplicate toppings or excess liquid');
+    cup = restoreCareer(midway.career).cup;
+    resetCurrentCup();
+    resetCurrentCup();
+    check(saved().toppingStock.boba === initialBoba && profile.snackStock.mochi === 1
+      && profile.liquidBatches.milk[0].amount === .003 && profile.liquidBatches.milk[0].daysLeft === 1
+      && profile.liquidBatches.milk[1].amount === 2, 'day 1 discard refunds exact batches, boba and snack once');
+    profile.liquidBatches.milk = initialMilk;
+    profile.snackStock.mochi = 0;
+    profile.toppingStock.boba = 0;
+    refreshDispenserStockBadges();
+    const boba = document.querySelector('.top-btn[data-top="boba"]');
+    check(boba.querySelector('.stock-tag.empty')?.textContent === t('play.out'), 'required unlocked boba is sold out');
+    profile.toppingStock.boba = initialBoba;
+    cup.layers = structuredClone(order.layers);
+    addTopping('boba');
+    serveDrink();
+    resetCurrentCup();
+    check(order.serving && profile.toppingStock.boba === initialBoba - 1, 'served cup stays charged');
+    startDay(2);
+    const dayTwoBoba = profile.toppingStock.boba;
+    addTopping('boba');
+    resetCurrentCup();
+    check(dayTwoBoba > 0 && saved().toppingStock.boba === dayTwoBoba - 1, 'day 2 discard costs boba');
+    showStartScreen();
+    window.paceV2 = false;
+  }
+
   // New-player onboarding: progressive unlocks, opening-week rent, special-customer pacing, step guide,
   // first-encounter notes, unlock glow, save migration and the one-tap restock.
   async function testOnboarding() {
@@ -1512,7 +1788,10 @@ async function browserTests() {
     const title = el('startScreen');
     check(getComputedStyle(title).visibility === 'visible', 'title visible before play');
     click('btnStartPlay');
-    await delay(450);
+    const fadeDeadline = performance.now() + 1500;
+    while (getComputedStyle(title).visibility !== 'hidden' && performance.now() < fadeDeadline) {
+      await delay(25);
+    }
     check(getComputedStyle(title).visibility === 'hidden' &&
       getComputedStyle(el('btnStartPlay')).animationPlayState === 'paused', 'title hidden and paused after fade');
     for (let i = 0; i <= order.maxPatience / 0.7; i++) tick(lastTs + 1000);
@@ -1603,14 +1882,19 @@ async function browserTests() {
       await delay(1650); // Let the level notice finish before testing unrelated lock messages.
       profile.hearts.cat = 50; renderJournal('week');
       check(!document.querySelector('[data-journal="tales"]').hidden, '50 hearts reveals tales tab');
-      // Tales view hides unmet Corgi & Capybara (stars < reqStars)
-      profile.stars = 0; renderJournal('tales');
-      const talesHtml = el('journalContent').innerHTML;
-      check(!/Corgi|Capybara|cust_corgi|cust_capybara/i.test(talesHtml)
-        && el('journalContent').querySelectorAll('.tale-cover.locked:disabled').length === 2, 'tales hides unmet Corgi and Capybara');
-      profile.stars = 35; renderJournal('tales');
-      check(el('journalContent').textContent.includes('Corgi') && el('journalContent').textContent.includes('Capybara')
-        && el('journalContent').querySelectorAll('.tale-cover.locked').length === 0, 'tales reveals Corgi and Capybara when met');
+      const gated = CUSTOMERS.filter(c => c.reqStars > 0);
+      const album = el('journalContent');
+      for (const stars of [0, ...gated.map(c => c.reqStars)]) {
+        profile.stars = stars; renderJournal('tales');
+        const hidden = gated.filter(c => stars < c.reqStars);
+        check(album.querySelectorAll('.tale-cover.locked:disabled').length === hidden.length
+          && hidden.every(c => !album.innerHTML.includes(c.name) && !album.innerHTML.includes(c.img)),
+          'tales hides unmet customers at ' + stars + ' stars');
+        for (const c of gated.filter(c => stars >= c.reqStars)) {
+          const cover = album.querySelector('.tale-cover[data-tale="' + c.id + '"]');
+          check(cover?.textContent.includes(c.name) && !cover.disabled, 'tales reveals ' + c.id + ' at ' + stars + ' stars');
+        }
+      }
       // Existing data keeps late-game tabs visible even at Lv.1 / 0 hearts
       profile.baristaXp = 0; profile.hearts.cat = 0; profile.stars = 0;
       profile.journey.stamps = 1;
@@ -1669,7 +1953,7 @@ async function browserTests() {
     check(d13.some(o => o.isCritic), 'day 13 brings critics');
     check(buildDayQueue(2, 'sunny', 'ads', false).queue.some(o => o.isVip), 'a bought VIP still arrives on day 2');
 
-    // Step guide on the first order (iced coffee: one layer + ice)
+    // Step guide on the opening menu
     el('btnStartPlay').focus();
     check(keyPrevented('ArrowDown') && keyPrevented('Space') && keyPrevented('Space', 'keyup')
       && !onStartScreen, 'title blocks scrolling and Space starts the game');
@@ -1682,8 +1966,9 @@ async function browserTests() {
     }), 'day 1 shows five lazy, asynchronously decoded tray images');
     const emptyTrays = dayOneTrays.filter(btn => btn.classList.contains('out-of-stock'));
     check(emptyTrays.length === 2 && emptyTrays.every(btn =>
-      getComputedStyle(btn).filter.includes('grayscale') && btn.querySelector('.stock-tag.idle')?.textContent === '0'
-    ), 'day 1 unused empty trays are gray and show an idle zero');
+      getComputedStyle(btn).filter.includes('grayscale') && btn.querySelector('.stock-tag.idle')?.textContent === '🔒'
+      && btn.title === t('tray.locked', { name: TOPPINGS[btn.dataset.top].name }) && btn.getAttribute('aria-label') === btn.title
+    ), 'day 1 unused empty trays explain the lock');
     document.activeElement.blur();
     check(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].every(code => keyPrevented(code)), 'game keys prevent page scroll');
     el('btnSettings').focus();
@@ -1755,6 +2040,10 @@ async function browserTests() {
       noLock(() => click('btnSettings'), 'btnSettings');
       closeAllModals();
     }
+    check(dayState.queue.map(o => o.recipe.id).join(',') === 'boba_milk,iced_coffee,bac_xiu,matcha_cream'
+      && order.recipe.id === 'boba_milk' && profile.toppingStock.boba === 3, 'first day menu and boba stock');
+    dayState.index = 1;
+    loadNextCustomer();
     const guide = () => el('pourGuide').textContent;
     cup.layers = [{ liquid: 'coffee', amount: 0.92 }];
     updateChecklistAndHints(); updateServeButton();
@@ -1779,13 +2068,11 @@ async function browserTests() {
     order.needsShake = needsShake;
     ice.blur();
 
-    check(dayState.queue.map(o => o.recipe.id).join(',') === 'iced_coffee,bac_xiu,matcha_cream,boba_milk'
-      && order.recipe.id === 'iced_coffee' && profile.toppingStock.boba === 3, 'first day menu and boba stock');
     check(window.SaveManager.migrateAndSanitize({ day: 12, toppingStock: { boba: 0 } }).toppingStock.boba === 0,
       'existing save gets no free boba');
 
-    // Second order (two layers): after a short first layer the guide asks for the second liquid, not serve
-    dayState.index = 1;
+    // Third order (two layers): after a short first layer the guide asks for the second liquid, not serve
+    dayState.index = 2;
     loadNextCustomer();
     check(order.layers.length === 2 && orderNewsLine().includes('Mới!'), 'first layered order shows a new note');
     {
@@ -1805,7 +2092,7 @@ async function browserTests() {
     order.toppings.forEach(t => addTopping(t));
     serveDrink();
     check(profile.tutorials.layer === true, 'serving marks the layered note as learned');
-    dayState.index = 3;
+    dayState.index = 0;
     loadNextCustomer();
     check(order.recipe.id === 'boba_milk' && !order.isMystery && !order.isCritic && !order.isCustomMix, 'regular boba order');
     cup.layers = [{ liquid: 'milk', amount: consumeLiquid('milk', 1) }];
@@ -1819,6 +2106,8 @@ async function browserTests() {
     const starsBeforeBoba = profile.stars;
     click('btnServe');
     check(saved().stars === starsBeforeBoba + 3 && saved().toppingStock.boba === 2, 'three-star boba milk');
+    resetCurrentCup();
+    check(profile.toppingStock.boba === 2, 'served boba cannot be refunded');
     showStartScreen();
 
     // Unlock glow from the opening day until first use
@@ -1849,6 +2138,7 @@ async function browserTests() {
     await testShiftGuides();
     await testPace();
     window.paceV2 = false;
+    testOpening();
   }
 
   function bubbleVisible(id) {
@@ -1890,18 +2180,21 @@ async function browserTests() {
     check(profile.tutorials.c_quick_restock === true && saved().tutorials.c_quick_restock === true, 'clicking quick restock marks coach seen');
     el('restockModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
     CoachGuide.positionCoach();
-    check(bubbleVisible('restock_shop')
-      && el('btnRestockOpenShop').classList.contains('coach-target') && reachable('btnConfirmOpenDay'),
-      'quick restock queues restock_shop coach without covering open button');
-    click('btnCoachOk');
-    check(profile.tutorials.c_restock_shop === true && el('coachBubble').hidden, 'dismissing restock_shop hides bubble');
+    const manual = () => el('restockList').querySelector('details');
+    const rules = () => el('restockTutBox').querySelector('.restock-tut-line').textContent;
+    check(el('coachBubble').hidden && !profile.tutorials.c_restock_shop && reachable('btnConfirmOpenDay')
+      && !el('restockModal').querySelector('.modal-box').scrollTop, 'day 2 ready to open without scrolling or shop coach');
+    check(!manual().open && manual().querySelector('summary').textContent === t('stock.manual')
+      && rules() === t('stock.summaryShort'), 'day 2 compact rules and collapsed manual list');
 
     // Stepper +/- and reset tests (draft-only until confirming open day)
     el('btnResetRestockDraft').click();
     check(getRestockDraftSummary().totalCost === 0 && el('btnResetRestockDraft').hidden, 'reset clears draft cart');
     const clickStep = (kind, id, dir) => el('restockList')
       .querySelector(`[data-restock-kind="${kind}"][data-restock-id="${id}"][data-restock-dir="${dir}"]`).click();
+    manual().querySelector('summary').click();
     clickStep('liquid', 'coffee', 1);
+    check(manual().open, 'manual list stays open after editing');
     check(getDraftLiquidQty('coffee') === 2 && getRestockDraftSummary().totalCost === 7 && profile.coins === before,
       'liquid + adds 2 cups (7 coins) in draft only');
     clickStep('topping', 'boba', 1);
@@ -1930,6 +2223,7 @@ async function browserTests() {
     openRestockModal(4);
     el('restockModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
     CoachGuide.positionCoach();
+    check(!manual() && rules() === t('stock.summary'), 'day 4 restores full restock');
     check(!el('btnForecast').hidden && bubbleVisible('forecast') && el('coachIcon').textContent === '📊'
       && el('btnForecast').classList.contains('coach-target'), 'day 4 shows forecast button and coach');
     check(reachable('btnConfirmOpenDay'), 'forecast coach never covers open button');
@@ -1945,7 +2239,7 @@ async function browserTests() {
     const keepV2 = profile;
     profile = SaveManager.migrateAndSanitize({ day: 2, coins: 44, needsRestock: true, liquidBatches: {} });
     openRestockModal(2);
-    check(!el('btnForecast').hidden && el('coachBubble').hidden, 'legacy day 2 sees forecast and no coach');
+    check(!manual() && !el('btnForecast').hidden && el('coachBubble').hidden, 'legacy day 2 sees forecast and no coach');
     closeAllModals();
     openJournal('week');
     check([...document.querySelectorAll('#journalModal [data-journal]')].every(b => !b.hidden), 'legacy journal keeps all 9 tabs');
@@ -1959,7 +2253,7 @@ async function browserTests() {
     profile.coins = 0; profile.liquidBatches = { coffee: [], milk: [], matcha: [] };
     profile.toppingStock = { boba: 0, cream: 0, berry: 0, citrus: 0 };
     openRestockModal(2);
-    check(!el('restockList').textContent.includes('Kho đủ') && !el('restockList').textContent.includes('Ví chưa đủ'),
+    check(!el('restockModal').textContent.includes('Kho đủ') && !el('restockModal').textContent.includes('Ví chưa đủ'),
       'zero coins and empty stock prints no quick-restock note');
     profile.coins = 500;
     openRestockModal(8);
@@ -1967,7 +2261,8 @@ async function browserTests() {
     profile.liquidBatches = {}; profile.toppingStock = { boba: 0, cream: 0, berry: 0, citrus: 0 }; profile.coins = 60;
     pendingRestockCost = 0;
     openRestockModal(3);
-    if (el('btnQuickRestock')) el('btnQuickRestock').click();
+    check(!manual().open && reachable('btnQuickRestock') && reachable('btnConfirmOpenDay'), 'day 3 compact restock');
+    el('btnQuickRestock').click();
     check(getRestockDraftSummary().remainingCoins >= getDailyRent(3), 'quick restock keeps the day 3 rent');
     closeAllModals();
     showStartScreen();
@@ -1980,7 +2275,7 @@ async function browserTests() {
       CoachGuide.positionCoach();
     };
 
-    // 1. Start screen: Day 1 has no coach; Day 2 shows checkin then queues settings, keeping Play reachable
+    // 1. Start screen: Day 1 has no coach; Day 2 shows checkin without settings coach, keeping Play reachable
     profile = SaveManager.reset();
     showStartScreen();
     check(el('coachBubble').hidden && !profile.tutorials.c_settings, 'day 1 start screen shows no coach');
@@ -1991,14 +2286,13 @@ async function browserTests() {
       && reachable('btnStartPlay'), 'day 2 start screen shows checkin coach and keeps play reachable');
     el('btnStartCheckin').click();
     settleCoach();
-    check(profile.tutorials.c_checkin === true && bubbleVisible('settings')
-      && el('btnStartSettings').classList.contains('coach-target') && reachable('btnStartPlay'),
-      'claiming checkin queues settings coach and keeps play reachable');
+    check(profile.tutorials.c_checkin === true && el('coachBubble').hidden
+      && !profile.tutorials.c_settings && reachable('btnStartPlay'), 'checkin ends without settings coach');
     click('btnStartSettings');
     settleCoach('settingsModal');
-    check(profile.tutorials.c_settings === true && el('settingsModal').classList.contains('open')
+    check(el('settingsModal').classList.contains('open')
       && bubbleVisible('backup') && el('btnExportSave').classList.contains('coach-target'),
-      'clicking start settings dismisses settings coach and shows backup coach');
+      'opening settings still shows backup coach');
     closeAllModals();
 
     // 2. End of Day 1 report: shop coach on #btnDayOpenShop, next-day button reachable compact & expanded
@@ -2157,18 +2451,27 @@ async function browserTests() {
     showStartScreen();
 
     profile = SaveManager.reset();
-    profile.day = 2; profile.needsRestock = false;
+    profile.day = 2; profile.needsRestock = true;
+    profile.coins = 60;
+    profile.liquidBatches = {};
     seenMechanics();
     showStartScreen();
     click('btnStartPlay');
+    settleCoach('restockModal');
+    check(reachable('btnQuickRestock'), 'day 2 suggested cart is ready');
+    click('btnQuickRestock');
+    const cost = getRestockDraftSummary().totalCost;
+    check(cost > 0 && profile.coins === 60 && reachable('btnConfirmOpenDay'), 'day 2 first tap only fills cart');
+    click('btnConfirmOpenDay');
+    check(dayState.active && dayState.day === 2 && profile.coins === 60 - cost, 'second tap pays and starts day 2');
     settleCoach();
     check(bubbleVisible('quests') && el('btnQuests').classList.contains('coach-target')
       && !shown('tutPointer') && reachable('btnServe'), 'day 2 shift start shows quests HUD coach without hand or covering serve');
     const pat0 = order.patience;
     tick(lastTs + 5000);
     check(order.patience === pat0, 'customer patience pauses while HUD coach bubble is open');
-    click('btnCoachOk');
-    check(profile.tutorials.c_quests === true && el('coachBubble').hidden, 'dismissing quests HUD coach hides bubble');
+    document.body.click();
+    check(profile.tutorials.c_quests === true && el('coachBubble').hidden, 'any click dismisses HUD coach');
     tick(lastTs + 100);
     check(Math.abs(order.patience - (pat0 - 0.1)) < 1e-6, 'dismissing HUD coach resets lastTs without accumulated decay');
 
@@ -2202,8 +2505,8 @@ async function browserTests() {
     settleCoach();
     check(bubbleVisible('recipes') && el('btnRecipes').classList.contains('coach-target')
       && reachable('btnServe'), 'day 3 shift start shows recipes HUD coach');
-    click('btnCoachOk');
-    check(profile.tutorials.c_recipes === true && el('coachBubble').hidden, 'dismissing recipes HUD coach');
+    await delay(5100);
+    check(profile.tutorials.c_recipes === true && el('coachBubble').hidden, 'HUD coach expires after five seconds');
 
     // Lv.15 swap_goal HUD coach when a journey goal is pinned
     profile = SaveManager.reset();
@@ -2610,6 +2913,9 @@ async function browserTests() {
     profile.day = 2; profile.coins = 5000;
     gameMode = 'career';
     updateTopResources();
+    check(BaristaGoals.getNextGoal(profile, BARISTA_DATA).id === 'daily_meta', 'day 2 offers check-in before flavors');
+    profile.dailyMeta.lastCheckinDate = todayIsoDate();
+    updateTopResources();
     const hud = el('goalText').textContent;
     check(hud.includes('Sữa Dâu') && !hud.includes('Chi nhánh') && el('goalFill').style.width === '100%',
       'day 2 HUD points to strawberry');
@@ -2782,7 +3088,7 @@ async function browserTests() {
         order.toppings.forEach(tp => addTopping(tp));
         if (order.needsShake) cup.shakes = 3;
         serveDrink();
-        await delay(500);
+        click('cupReport');
       }
     };
     const tickets0 = profile.dailyMeta.tickets, xp0 = profile.baristaXp;
@@ -2914,6 +3220,8 @@ async function browserTests() {
     const initial=order.patience;
     pin.click();
     tick(lastTs+2100);
+    check(profile.journey.metrics.sessionSec===viewTime+1, 'session time caps a long frame at one second');
+    tick(lastTs+1000);
     check(profile.journey.metrics.sessionSec>=viewTime+2 && profile.journal.metrics.playSec===playTime &&
       initial===order.patience,'visible session time excludes modal from pours');
     check(el('journalContent').querySelectorAll('[data-trip]').length===3,'three journey offers');
@@ -3243,9 +3551,12 @@ async function browserTests() {
     profile.stars = 160;
     profile.branch = 2;
     profile.unlockedSignatures = ['sig_royal_matcha'];
-    profile.journal.cards = ['cat','fox','bunny','corgi','capybara'];
+    const previousCheckinDate = profile.dailyMeta.lastCheckinDate;
+    profile.dailyMeta.lastCheckinDate = todayIsoDate();
+    profile.journal.cards = CUSTOMERS.map(c => c.id).filter(id => id !== 'bear');
     updateTopResources();
     check(el('goalText').textContent.includes('Gấu Bơ'), 'next goal points to missing bear postcard');
+    profile.dailyMeta.lastCheckinDate = previousCheckinDate;
     openJournal('cards');
     const invBtn = el('journalContent').querySelector('[data-invite="bear"]');
     check(!!invBtn && !invBtn.disabled, 'bear invite button available');
@@ -3358,7 +3669,7 @@ async function browserTests() {
       if (req.toppings.includes('berry')) cup.berry = true;
       if (req.toppings.includes('citrus')) cup.citrus = true;
       serveDrink();
-      await delay(500);
+      click('cupReport');
     }
     check(active('challengeResultModal'), 'challenge result modal opened');
     check(profile.challenges.stars['1'] === 3 && profile.coins > careerCoinsBefore, 'stage 1 cleared 3 stars with first-clear coins');
@@ -3374,7 +3685,7 @@ async function browserTests() {
       if (req.needsShake) cup.shakes = 3;
       if (req.toppings.includes('cream')) cup.cream = true;
       serveDrink();
-      await delay(500);
+      click('cupReport');
     }
     check(profile.coins === coinsAfterClear1, 'replaying challenge grants no duplicate rewards');
     const pausedCareer = JSON.stringify(profile.career);
@@ -3393,7 +3704,7 @@ async function browserTests() {
         cup.shakes = req.needsShake ? 3 : 0;
         for (const top of req.toppings) cup[top] = top === 'boba' ? Array(16).fill({}) : true;
         serveDrink();
-        await delay(500);
+        click('cupReport');
       }
       check(active('challengeResultModal') && profile.challenges.stars[stage.id] === 3, 'clear ' + stage.id);
     }
@@ -3758,6 +4069,34 @@ async function browserTests() {
   }
 
   try {
+    if (window.cliffOnly) {
+      hideStartScreen();
+      testComeback();
+      testProjectReport();
+      await testLevelNotice();
+      el('result').textContent = 'PASS cliff ' + checks.length;
+      return;
+    }
+    if (window.voiceOnly) {
+      await testVoice();
+      el('result').textContent = 'PASS voice ' + checks.length;
+      return;
+    }
+    if (window.scoreOnly) {
+      await testScore();
+      el('result').textContent = 'PASS score ' + checks.length;
+      return;
+    }
+    if (window.lidOnly) {
+      await testLid();
+      el('result').textContent = 'PASS lid ' + checks.length;
+      return;
+    }
+    if (window.openOnly) {
+      testOpening();
+      el('result').textContent = 'PASS opening ' + checks.length;
+      return;
+    }
     if (window.desktopOnly) {
       testDesktopPanels();
       el('result').textContent = 'PASS ' + checks.join(', ');
@@ -4252,7 +4591,8 @@ async function browserTests() {
       // The 430px design frame must fit the screen width exactly on phones (no side overflow).
       if (phoneView) check(Math.abs(el('gameFrame').getBoundingClientRect().width - ew) < 1.5 && document.documentElement.scrollWidth <= ew, 'frame fills phone width');
     }
-    check(dayState.queue.length === 4 && order.recipe.id === 'iced_coffee', 'first day');
+    check(dayState.queue.length === 4 && order.recipe.id === 'iced_coffee'
+      && dayState.queue.slice(0, 3).map(o => o.recipe.id).join(',') === 'iced_coffee,bac_xiu,matcha_cream', 'legacy first day');
     check(['gradTrophy','projectShowcase','workshopShowcase','dayWorkshop','dayGraduation'].every(gone), 'Lv.1 hides late-game counter items');
     {
       // ft-motion: auto -> reduced -> full -> auto; reduced mode spawns no particles.

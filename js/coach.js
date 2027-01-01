@@ -20,7 +20,7 @@ window.CoachGuide = (() => {
       when: (ctx) => !ctx || typeof ctx.targetDay !== 'number' || typeof ctx.snacksDay !== 'number' || ctx.targetDay >= ctx.snacksDay },
     { id: 'marketing', icon: '📢', day: 8, scope: 'restock', target: '.marketing-grid .mkt-card:nth-child(2)', priority: 75, textKey: 'coach.marketing',
       when: (ctx) => !ctx || typeof ctx.targetDay !== 'number' || typeof ctx.marketingDay !== 'number' || ctx.targetDay >= ctx.marketingDay },
-    { id: 'restock_shop', icon: '🏪', day: 2, scope: 'restock', target: '#btnRestockOpenShop', priority: 60, textKey: 'coach.restock_shop' },
+    { id: 'restock_shop', enabled: false, icon: '🏪', day: 2, scope: 'restock', target: '#btnRestockOpenShop', priority: 60, textKey: 'coach.restock_shop' },
 
     // Day report, Shop, Quests, Start (activated in hd-coach-a)
     { id: 'shop', icon: '🏪', day: 2, scope: ['day_report', 'hud'], target: { day_report: '#btnDayOpenShop', hud: '#btnShop' }, priority: 90, textKey: 'coach.shop' },
@@ -40,7 +40,7 @@ window.CoachGuide = (() => {
       when: (ctx) => !ctx || !ctx.tab || ctx.tab === 'daily' },
     { id: 'daily_tab', icon: '📅', day: 2, scope: 'quests', target: '.shop-tab[data-quest-tab="daily"]', priority: 85, textKey: 'coach.daily_tab' },
     { id: 'checkin', icon: '🎁', day: 2, scope: 'start', target: '#btnStartCheckin', priority: 100, textKey: 'coach.checkin' },
-    { id: 'settings', icon: '⚙️', day: 2, scope: 'start', target: '#btnStartSettings', priority: 50, textKey: 'coach.settings',
+    { id: 'settings', enabled: false, icon: '⚙️', day: 2, scope: 'start', target: '#btnStartSettings', priority: 50, textKey: 'coach.settings',
       when: (ctx, p) => (p ? p.day : 1) >= 2 },
 
     // Recipe book, Journal, Modes, Settings, HUD (activated in hd-coach-b)
@@ -156,8 +156,8 @@ window.CoachGuide = (() => {
     return Array.isArray(mark.scope) ? mark.scope.includes(scope) : mark.scope === scope;
   }
 
-  function isElementVisible(el) {
-    if (!el || el.hidden || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+  function isElementVisible(el, includeDisabled = false) {
+    if (!el || el.hidden || (!includeDisabled && (el.disabled || el.getAttribute('aria-disabled') === 'true'))) return false;
     if (el.closest('.start-screen.hidden')) return false;
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
@@ -300,7 +300,7 @@ window.CoachGuide = (() => {
     const protectedRects = [];
     for (const pid of PROTECTED_IDS) {
       const pel = document.getElementById(pid);
-      if (pel && pel !== activeTarget && isElementVisible(pel)) {
+      if (pel && pel !== activeTarget && isElementVisible(pel, true)) {
         protectedRects.push(toLocal(pel.getBoundingClientRect()));
       }
     }
@@ -398,6 +398,10 @@ window.CoachGuide = (() => {
     bubble.hidden = false;
 
     const onTargetInteract = () => dismissCoach(picked.id);
+    // HUD keeps the existing full shift pause until the first input or five seconds.
+    const dismissEvents = scope === 'hud' ? ['pointerdown', 'click', 'keydown'] : [];
+    for (const event of dismissEvents) document.addEventListener(event, onTargetInteract, true);
+    const timeout = scope === 'hud' ? setTimeout(onTargetInteract, 5000) : null;
     targetEl.addEventListener('click', onTargetInteract, true);
     const isRange = targetEl.tagName === 'INPUT' && targetEl.type === 'range';
     if (isRange) {
@@ -405,6 +409,8 @@ window.CoachGuide = (() => {
       targetEl.addEventListener('change', onTargetInteract, { once: true });
     }
     targetCleanup = () => {
+      clearTimeout(timeout);
+      for (const event of dismissEvents) document.removeEventListener(event, onTargetInteract, true);
       targetEl.removeEventListener('click', onTargetInteract, true);
       if (isRange) {
         targetEl.removeEventListener('input', onTargetInteract);

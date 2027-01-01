@@ -76,7 +76,7 @@ window.BARISTA_DATA = {
 
   CUSTOMERS: [
     {
-      id: 'cat', name: 'Mèo Mochi', name_en: 'Mochi the Cat', img: 'assets/cust_cat.png', fav: 'Cà Phê Đá & Bạc Xỉu', fav_en: 'Cà Phê Đá & Bạc Xỉu',
+      id: 'cat', name: 'Mèo Mochi', name_en: 'Mochi the Cat', img: 'assets/cust_cat.png', fav: 'Cà Phê Đá & Bạc Xỉu', fav_en: 'Iced Coffee & Sweet Milk Coffee',
       expressions: {
         idle: 'assets/cust_cat.png',
         sip: 'assets/cust_cat_sip.png',
@@ -124,14 +124,43 @@ window.BARISTA_DATA = {
       }
     },
     {
-      id: 'corgi', name: 'Corgi Phô Mai', name_en: 'Cheddar the Corgi', img: 'assets/cust_corgi.svg', fav: 'Sữa Tươi, Đào Cam & Signature', fav_en: 'Milk, peach orange tea & Signatures',
+      id: 'corgi', name: 'Corgi Phô Mai', name_en: 'Cheddar the Corgi', img: 'assets/cust_corgi.png', fav: 'Sữa Tươi, Đào Cam & Signature', fav_en: 'Milk, peach orange tea & Signatures',
       reqStars: 15, tipBonus: 0.12, patienceMult: 1.0,
-      expressions: { idle: 'assets/cust_corgi.svg' }
+      expressions: {
+        idle: 'assets/cust_corgi.png',
+        sip: 'assets/cust_corgi_sip.png',
+        star3: 'assets/cust_corgi_star3.png',
+        star2: 'assets/cust_corgi_star2.png',
+        star1: 'assets/cust_corgi_star1.png',
+        angry: 'assets/cust_corgi_angry.png',
+        impatient: 'assets/cust_corgi_impatient.png'
+      }
     },
     {
-      id: 'capybara', name: 'Capybara Thư Giãn', name_en: 'Chill Capybara', img: 'assets/cust_capybara.svg', fav: 'Matcha, Khoai Môn & Bánh Ngọt', fav_en: 'Matcha, taro & pastries',
+      id: 'capybara', name: 'Capybara Thư Giãn', name_en: 'Chill Capybara', img: 'assets/cust_capybara.png', fav: 'Matcha, Khoai Môn & Bánh Ngọt', fav_en: 'Matcha, taro & pastries',
       reqStars: 35, tipBonus: 0.18, patienceMult: 1.25,
-      expressions: { idle: 'assets/cust_capybara.svg' }
+      expressions: {
+        idle: 'assets/cust_capybara.png',
+        sip: 'assets/cust_capybara_sip.png',
+        star3: 'assets/cust_capybara_star3.png',
+        star2: 'assets/cust_capybara_star2.png',
+        star1: 'assets/cust_capybara_star1.png',
+        angry: 'assets/cust_capybara_angry.png',
+        impatient: 'assets/cust_capybara_impatient.png'
+      }
+    },
+    {
+      id: 'platypus', name: 'Mỏ Vịt Kem', name_en: 'Pip the Platypus', img: 'assets/cust_platypus.png', fav: 'Soda Biển, Trân Châu & Món 3 Tầng', fav_en: 'Ocean soda, boba & triple-layer drinks',
+      reqStars: 65, tipBonus: 0.22, patienceMult: 0.92,
+      expressions: {
+        idle: 'assets/cust_platypus.png',
+        sip: 'assets/cust_platypus_sip.png',
+        star3: 'assets/cust_platypus_star3.png',
+        star2: 'assets/cust_platypus_star2.png',
+        star1: 'assets/cust_platypus_star1.png',
+        angry: 'assets/cust_platypus_angry.png',
+        impatient: 'assets/cust_platypus_impatient.png'
+      }
     }
   ],
 
@@ -567,6 +596,15 @@ window.BARISTA_DATA = {
       riddle: 'Món độc quyền của Capybara: Matcha đào cam thanh mát!',
       riddle_en: 'Capy likes 55% green tea, then orange tea. Shake and add 2 scoops of ice and citrus!',
       layers: [{ liquid: 'matcha', amount: 0.55 }, { liquid: 'mango', amount: 0.45 }], ice: 2, toppings: ['citrus']
+    },
+    {
+      id: 'char_platypus_fizz', ownerCustId: 'platypus', name: 'Soda Mây Sữa Mỏ Vịt', name_en: 'Pip’s Cloud Fizz', img: 'assets/cup_soda.png',
+      reqLiquids: ['milk', 'soda'], basePrice: 96, needsShake: false, isCharacterRecipe: true,
+      quote: 'Món Bạn Thân Mỏ Vịt Kem: 2 tầng Sữa & Soda Biển, 3 đá, trân châu & kem tươi!',
+      quote_en: 'Pip’s special, please! Ocean soda over milk with boba and cream.',
+      riddle: 'Món độc quyền của Mỏ Vịt Kem: 2 tầng SỮA TRẮNG dưới + SODA XANH trên, 3 đá, TRÂN CHÂU & KEM TƯƠI!',
+      riddle_en: 'Pip likes equal layers of white milk and blue fizz, white first. Add 3 scoops of ice, boba and cream.',
+      layers: [{ liquid: 'milk', amount: 0.50 }, { liquid: 'soda', amount: 0.50 }], ice: 3, toppings: ['boba', 'cream']
     }
   ],
 

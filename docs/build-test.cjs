@@ -53,7 +53,7 @@ test('Poki ships only the SDK and hashed bundle, with all images resolved', () =
   assert.doesNotMatch(built.game, /DockArt\??\.preload/);
   const title = new Set(['index.html', ...CUSTOMERS.map(c => c.img)]);
   for (const [, url] of html.matchAll(/(?:src|href)="(?!#)([^"]+)"/g)) title.add(url);
-  assert.ok(title.size <= 15, Array.from(title).join(', '));
+  assert.ok(title.size <= 16, Array.from(title).join(', '));
   const files = fs.readdirSync(dir, { recursive: true }).filter(f => fs.statSync(dir + f).isFile());
   assert.deepEqual(files.filter(f => f.endsWith('.png')).map(f => f.split(/[\\/]/).pop()), ['favicon-32.png']);
   assert.ok(files.reduce((sum, f) => sum + fs.statSync(dir + f).size, 0) <= 1800000);
@@ -83,7 +83,7 @@ test('BP3 resumes a shift across PNG and WebP builds in either direction', () =>
     index: 2, queue: [order, order, order],
     quests: Array(3).fill({ progress: 0, target: 1, rewardCoins: 1, rewardStars: 0 }),
     reviews: [{ stars: 3, custExprImg: 'assets/cust_cat_star3.png' },
-      { stars: 2, custExprImg: 'assets/cust_corgi.svg' }] };
+      { stars: 2, custExprImg: 'assets/cust_corgi.png' }] };
   function transfer(from, to, ext) {
     const code = from.SaveManager.exportCode(state);
     assert.match(code, /^BP3\./);
@@ -91,11 +91,14 @@ test('BP3 resumes a shift across PNG and WebP builds in either direction', () =>
     assert.ok(result.ok, result.error);
     const shift = to.restoreCareer(result.state.career, state.day);
     assert.equal(shift.reviews[0].custExprImg, 'assets/cust_cat_star3.' + ext);
-    assert.equal(shift.reviews[1].custExprImg, 'assets/cust_corgi.svg');
+    assert.equal(shift.reviews[1].custExprImg, 'assets/cust_corgi.' + ext);
     state.career.reviews = shift.reviews;
   }
   transfer(png, webp, 'webp');
   transfer(webp, png, 'png');
+  // Legacy SVG paths are valid in saves and must bypass raster conversion.
+  state.career.reviews[1].custExprImg = 'assets/cust_legacy.svg';
+  assert.equal(webp.restoreCareer(state.career, state.day).reviews[1].custExprImg, 'assets/cust_legacy.svg');
   state.career.reviews[0].custExprImg = 'assets/cust_cat.webp"';
   assert.equal(webp.restoreCareer(state.career, state.day), null);
 });

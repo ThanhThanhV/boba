@@ -1,167 +1,179 @@
-# Giai đoạn 16: Hoàn thiện để phát hành Poki và giữ chân người chơi
+# Giai đoạn 17: Ấn tượng phiên đầu, thân thiện người mới, lý do chơi thêm
 
-Nguồn: khảo sát lần 13 của Gemini trong [research.md](research.md) và [../giai-doan-15-tong-quan.md](../giai-doan-15-tong-quan.md). Plan giai đoạn 15 lưu tại [plan-gd15.md](plan-gd15.md).
+Nguồn: khảo sát lần 14 của Gemini trong [research.md](research.md) (câu hỏi ở [agy-gd17.txt](agy-gd17.txt)). Tech lead đã kiểm chứng các nhận định chính trên code. Plan giai đoạn 16 lưu tại [plan-gd16.md](plan-gd16.md).
 
 Nhánh gốc `nguoi-moi-onboarding`, làm thẳng trên nhánh. Không tạo nhánh, không tạo worktree.
 
-Thứ tự làm: nhóm A (sửa ngay) → nhóm B (Poki) → nhóm C (giữ chân).
+Thứ tự làm: nhóm A (ấn tượng) → nhóm B (người mới, sửa lỗi) → nhóm C (chơi thêm).
 
 ## Phân vai
 
 - **Codex viết code.** Mỗi lần chỉ làm một task.
   - **Chỉ chạy test liên quan đến task. KHÔNG chạy toàn bộ bộ test.**
   - **KHÔNG `git commit`, `git push`, `git add`. Không đổi hay tạo nhánh. Không hoàn tác file ngoài phạm vi task.**
-  - Sandbox không có mạng. Dùng được Node 22 và Python PIL 13 (có WebP). Cần thư viện khác thì dừng lại và ghi rõ.
+  - Sandbox không có mạng. Dùng được Node 22 và Python PIL 13. Cần thư viện khác thì dừng lại và ghi rõ.
 - **Tech lead (Claude)** review diff và chạy test liên quan sau mỗi task, sửa tối đa 2 vòng. **Việc chạy đủ bộ test là của tech lead**, chạy một lần ở cuối giai đoạn.
 
 ## Ràng buộc chung
 
-- Ở 320×568, 390×844 và 1366×768: không vỡ bố cục. Báo cáo ngày không phải cuộn.
-- Chuỗi mới phải có đủ vi và en.
-- **Phiên bản cache `?v=` không bao giờ giảm.** File nào sửa thì đặt `barista79`.
+- Ở 320×568, 390×844 và 1366×768: không vỡ bố cục. Báo cáo ngày không phải cuộn ở 390×844. Ở 320×568 không làm báo cáo cao hơn hiện tại.
+- Chuỗi mới phải có đủ vi và en. Bản vi thuần Việt (chuỗi mới không dùng "Shop", "SFX").
+- **Phiên bản cache `?v=` không bao giờ giảm.** File nào sửa thì đặt `barista80`.
 - Không để lại `console.log`.
 - Trường save mới phải có mặc định, được làm sạch trong `save-manager.js`, và có test. Save cũ không bị đổi tiền, kho hay tiến độ.
-- Không đổi XP, giá, tiền thuê, lịch `PACE.v2`. Khi tắt các tính năng mới, `journey-balance.cjs`, `audit.cjs` và `economy.cjs` phải cho kết quả như cũ.
+- **Không đổi XP, giá, tiền thuê, ngưỡng sao, lịch `PACE.v2`.** `journey-balance.cjs`, `audit.cjs` và `economy.cjs` phải cho kết quả như giai đoạn 16 (stamps 103.45, xpPercent 7.68; career 486→492/phút; endless 581→418).
+- Hiệu ứng mới phải tôn trọng `prefers-reduced-motion` và không chặn thao tác (bấm tiếp vẫn được).
+
+## Đánh giá tổng quan (tech lead)
+
+- **Đã mạnh:** vào chơi trong 2 giây, cảm giác rót và âm thanh, ly thật bay lên quầy, mỗi ngày mở một thứ mới, báo cáo ngày gọn, Chế độ Thư giãn, điểm danh không mất chuỗi.
+- **Yếu nhất lúc này:** (1) 30 giây đầu chưa có trân châu, món đầu là cà phê đen; (2) lúc giao ly thiếu cao trào (không nắp, không ống hút, điểm hiện một lần cả cục); (3) khách nói câu giống nhau, không có cá tính; (4) nhập kho Ngày 2 và chuỗi coach dày đặc Ngày 2–3; (5) báo cáo ngày ít hé lộ ngày mai sau khi PACE hết mốc (sau Ngày 14).
+- **Không mở rộng meta.** Mọi việc dưới đây cải thiện cảm giác và độ rõ ràng, không thêm tab, không thêm tiền tệ.
 
 ## Quyết định của tech lead (đồng ý / không đồng ý với Gemini)
 
-**Đồng ý:**
-- Đưa khay topping hết hàng về lại ảnh khay xám. `.tray-placeholder` không có CSS, emoji trôi lơ lửng.
-- Tạo ảnh ly riêng cho `boba_milk` từ `cup_taro.png` bằng PIL.
-- Sửa nút Lắc tràn khung. Thẻ đơn cắt dòng làm `fitOrderTicket()` không bật chế độ thu gọn.
-- Các lỗi giai đoạn 15 để lại: nhắc xoay dọc không dừng ca và dùng cú pháp `height < 500px` (không chạy trên Safari < 16.4); thanh kiên nhẫn ngày 1 vẫn nháy đỏ mãi; vùng bấm HUD có thể đè sang cụm xu/sao; `unlockAudio` gỡ listener quá sớm.
-- Build Poki: ảnh WebP (chỉ trong `dist/poki`), gộp JS theo thứ tự `index.html`, tên file có hash, kiểm tra đường dẫn. Regex `custExprImg` ([game.js:2773](../../js/game.js)) phải nhận `.webp`, nếu không save giữa ca trên Poki sẽ bị từ chối.
-- Poki SDK: timeout khi khởi tạo SDK, bỏ timeout 90 giây của QC trên Poki (nhạc phát đè lên quảng cáo), phím mũi tên không cuộn trang, backup phụ có tiền tố `poki_ignore_`.
-- Giữ chân: hé lộ quà điểm danh ở báo cáo Ngày 1, Chế độ Thư giãn, bố cục desktop hai cột phụ.
-- Không làm: hũ tiền boa offline, động tác pha mới, biểu cảm SVG, tiếng kêu tổng hợp.
+**Đồng ý (đã kiểm chứng trên code):**
+- Ngày 1 phục vụ theo `unlocked[i]` ([game.js:2934](../../js/game.js)) nên ly trân châu tới khách thứ 4. Đưa `boba_milk` lên khách #1, đặt `cup_boba_milk.png` ở màn tiêu đề.
+- `cup.lidClosed = true` ([game.js:5055](../../js/game.js)) không vẽ gì. Thêm nắp vòm, ống hút, tiếng "tách–phập".
+- Thẻ điểm hiện cùng lúc ([game.js:5160](../../js/game.js)). Cho 3 chip bật lần lượt, đóng mộc khi 100/100.
+- Chế độ Thử thách xóa thẻ điểm sau 420 ms ([game.js:5194](../../js/game.js)), không kịp đọc.
+- Khách nói cùng một câu theo công thức. Thêm câu phản ứng ngắn theo tính cách sau khi uống. Corgi/Capybara (chỉ có 1 SVG) thêm huy hiệu biểu cảm.
+- `refuseOutOfStockOrder()` cộng `walkouts` ([game.js:1253](../../js/game.js)) nên gợi ý Chế độ Thư giãn bật nhầm khi người chơi quên nhập kho.
+- Panel desktop thiếu yêu cầu Lắc và Bánh ([game.js:3854](../../js/game.js)).
+- Lỗi chữ: "Set Bonus … Barista XP!" và "⭐ SIG" viết cứng ([game.js:7815, 8068, 8180](../../js/game.js)); `SHAKEN PERFECT!` trong bản vi; `🎟️` bản en lẫn "stamps"/"tickets"; chữ chỉ dẫn gọi nút nhập kho bằng tên cũ; coach còn nói "trả tiền ngay" dù giờ là giỏ nháp.
+- Nhập kho Ngày 2–3 quá nhiều thứ. Làm nổi thẻ "⚡ Điền gợi ý vào giỏ", thu gọn danh sách nhập tay, bỏ coach hiển nhiên.
+- Báo cáo ngày: thanh tiến độ cho mục tiêu kế tiếp, thời tiết ngày mai (đã roll sẵn ở [game.js:5653](../../js/game.js) nhưng chỉ hiện sáng hôm sau), khách sắp lên mốc tim.
+- Ngày 1 đổ bỏ ly vẫn trừ kho (chỉ có 3 trân châu, 3 kem). Hoàn kho khi đổ bỏ ở Ngày 1.
 
-**Không đồng ý:**
-- Nâng cache `sdk.js` vì `happyTime`: giai đoạn 15 không sửa `sdk.js`, hàm này đã có từ trước.
-- Cho thử lại hồi sinh khi QC lỗi: Poki trả `false` cho cả bỏ qua lẫn không có QC nên không phân biệt được. Giữ một lần, khớp với test hiện có.
-- Cozy giảm FEVER xuống ×1,25: quá phức tạp. Chỉ bỏ thưởng tốc độ là đủ cân bằng.
-- `gameLoadingFinished` chờ ảnh: chỉ chờ tối đa 1,5 giây để không kéo dài màn tải.
-
----
-
-## Nhóm A · Sửa ngay
-
-### `p16-tray`: khay topping hết hàng hiện lại ảnh
-
-**File:** `js/game.js`, `js/dock-art.js`, `docs/browser-test.cjs`, `docs/sdk-test.cjs` (nếu đang kiểm tra placeholder), `index.html` (cache).
-
-1. Bỏ nhánh `tray-placeholder` (~`game.js:6868` và ~`1211`). Khay luôn dùng `DockArt.createToppingTrayHTML`, trạng thái hết hàng dùng `.out-of-stock` xám và nhãn HẾT như trước giai đoạn 15.
-2. Giữ `DockArt.preload(profile)` có chọn lọc. Thêm `loading="lazy"` và `decoding="async"` cho `img.tray-img`.
-3. Sửa test đang dựa vào placeholder.
-
-**Tiêu chí xong:** Ngày 1, cả 5 khay là ảnh. Khay hết hàng có màu xám và nhãn HẾT. Grep `tray-placeholder` không còn trong `js/` và `style.css`.
-**Kiểm tra:** `node --test docs/sdk-test.cjs`, `node docs/browser-test.cjs`
-
-### `p16-cup`: ảnh ly Sữa Tươi Trân Châu
-
-**File:** `scripts/make-cup-boba-milk.py` (mới), `assets/cup_boba_milk.png` (mới, sinh từ script), `js/recipes.js`, `index.html` (cache).
-
-1. Script Python PIL đọc `assets/cup_taro.png` và đổi các pixel tông tím (không đụng pixel tối của hạt trân châu và viền) sang tông sữa kem ấm (~`#f5ead6`). Giữ alpha. Lưu thành `assets/cup_boba_milk.png`, cùng kích thước.
-2. `boba_milk.img = 'assets/cup_boba_milk.png'`.
-3. Chạy script một lần để sinh ảnh. Ghi trong đầu file script cách chạy lại.
-
-**Tiêu chí xong:** Có file ảnh. Ly nhìn trắng sữa, có hạt đen ở đáy (tech lead sẽ xem ảnh). Test progression qua.
-**Kiểm tra:** `python scripts/make-cup-boba-milk.py`, `node --test docs/progression-test.cjs`
-
-### `p16-css`: nút Lắc và thẻ đơn
-
-**File:** `style.css`, `js/game.js` (`fitOrderTicket`), `docs/browser-test.cjs`, `index.html` (cache).
-
-1. `.shake-btn`: `width: 100%; min-width: 0`, padding/font vừa khung `.side-controls`. `.out-stock-btn` rộng 100% cột nút.
-2. `.order-ticket > .checklist`: không cắt mất chip. Dùng `overflow-y: auto` có thanh cuộn mảnh. `fitOrderTicket()` bật `.compact` khi ticket **hoặc** checklist tràn. Khi `.compact`, câu thoại (không phải câu đố Ẩn Ý) cắt tối đa 2 dòng.
-3. browser-test: đơn nhiều thành phần nhất (3 tầng + đá + 2 topping + bánh) ở 320×568 thì mọi chip đều nằm trong vùng thấy được của ticket, hoặc cuộn tới được. Nút Lắc không tràn `.side-controls`.
-
-**Tiêu chí xong:** Như trên, ở cả 3 kích thước.
-**Kiểm tra:** `node docs/browser-test.cjs` ở 320,568 và 390,844
-
-### `p16-fix15`: lỗi giai đoạn 15 để lại
-
-**File:** `style.css`, `js/game.js`, `js/audio.js`, `docs/browser-test.cjs`, `docs/sdk-test.cjs`, `index.html` (cache).
-
-1. Nhắc xoay dọc: media query dùng `(max-height: 499px)`. Khi lời nhắc đang hiện (cùng điều kiện qua `matchMedia`, nghe sự kiện `change`), `syncGameplay()` coi là tạm dừng: kiên nhẫn không tụt, gọi `gameplayStop`. Xoay lại thì chơi tiếp.
-2. Ngày 1 (đang ở sàn 15%): không bật `.urgent` nhấp nháy, không đổi mặt khách sang `impatient`.
-3. `fitHudTargets`: vùng bấm nới ra không được vượt mép trái `.hud-actions` (không đè cụm xu/sao). Test đo ở 320×568, kể cả khi đang ở chế độ Đua.
-4. `unlockAudio`: nghe thêm `touchend`. Chỉ gỡ listener khi `ctx.state === 'running'` (kiểm tra trong `.then` của `resume()`).
-
-**Tiêu chí xong:** Có test cho các ý 1–3. Ý 4 có test SDK/audio giả lập nếu làm được.
-**Kiểm tra:** `node --test docs/sdk-test.cjs`, `node docs/browser-test.cjs` ở 320,568
+**Không đồng ý / để sau:**
+- **Siết 3⭐ (bắt buộc lắc từ Ngày 6, ngưỡng 92 cho khách chốt ca):** đổi ngưỡng sao làm lệch kinh tế và test. Thay bằng phần thưởng cảm giác cho 100/100, không cộng XP/xu.
+- **Chặn +4 XP rót PERFECT ở Đua/Thử thách:** thiết kế có chủ đích, `journey-balance` đã tính. Không đổi.
+- **Cho tiêu 🎟️ sớm:** giai đoạn 15 đã quyết định không làm, đổi mốc Studio ảnh hưởng kinh tế. Để sau khi có dữ liệu.
+- **Đơn "đảo tầng 70/30", khách chốt ca khó tính:** thay đổi lõi cỡ M, cần cân lại kinh tế. Để giai đoạn 18 nếu dữ liệu cho thấy người chơi bỏ ở Lv.15–25.
+- **Truyền callback mute vào `commercialBreak`:** tắt tiếng sớm vài trăm ms khi không có QC là vô hại và an toàn hơn với yêu cầu Poki. Không đổi.
+- **Hai panel ở màn tiêu đề desktop:** màn tiêu đề chỉ cần một lần bấm, thêm nội dung làm loãng. Không làm.
+- **Khay dâu/cam ở Ngày 1:** không ẩn khay (người chơi cần biết thứ sắp tới), chỉ thay số "0" bằng dấu khóa nhỏ khi chưa có món nào đã mở cần tới.
 
 ---
 
-## Nhóm B · Phát hành Poki
+## Nhóm A · Ấn tượng phiên đầu
 
-### `p16-bundle`: build Poki nhẹ
+### `p17-open`: trân châu ngay ly đầu tiên
 
-**File:** `scripts/build-poki.cjs`, `scripts/png-to-webp.py` (mới), `js/game.js` (regex `custExprImg` nhận `png|webp|svg`; chuẩn hóa ảnh review khi khôi phục), `docs/sdk-test.cjs` (hoặc `docs/build-test.cjs` mới).
+**File:** `js/game.js`, `js/i18n.js`, `index.html`, `style.css` (nếu cần), `docs/browser-test.cjs`.
 
-1. Ảnh: trong `dist/poki/assets`, đổi mọi `.png` (trừ `favicon-32.png`) sang `.webp` bằng PIL (quality 82, method 6). Thu nhỏ `cust_*` về tối đa 320 px, `jar_*`, `tray_*`, `cup_*` về tối đa 256 px (chỉ khi ảnh gốc lớn hơn). Xóa PNG đã chuyển **trong dist**. Thư mục gốc giữ nguyên PNG.
-2. JS: đọc thứ tự `<script src="js/...">` từ `index.html`, áp các transform hiện có (bỏ CrazyGames), nối bằng `;\n` thành `app.<hash8>.js`. Kiểm tra cú pháp bằng `new vm.Script`. Thay các thẻ script trong `dist/poki/index.html` bằng SDK Poki và bundle. Không chép thư mục `js/`.
-3. CSS: chép thành `style.<hash8>.css` (chỉ bỏ comment nếu làm an toàn).
-4. Đổi đường dẫn `assets/*.png` → `.webp` trong HTML, bundle JS và CSS của dist (kể cả `` `assets/jar_${id}.png?v=` `` trong dock-art và `cup_coffee.png` trong `generateCustomMixRecipe`). **Không** đụng `toDataURL('image/png')`.
-5. Cuối build: mọi chuỗi `assets/...(png|webp|svg)` trong dist đều trỏ tới file có thật. Không còn `crazygames`. In tổng dung lượng và số file.
-6. Save: mã `BP3.` tạo từ bản PNG nhập vào bản WebP vẫn khôi phục được ca (ảnh review đổi đuôi theo bản đang chạy).
-7. Test build: chạy build, parse bundle, kiểm tra đường dẫn, kiểm tra regex nhận `.webp`.
+1. Ngày 1 (không phải legacy pace): thứ tự 4 khách mở màn là `boba_milk`, `iced_coffee`, `bac_xiu`, `matcha_cream` (chỉ lấy món đã mở; legacy giữ nguyên). Không đổi thứ tự `RECIPES` trong `recipes.js`.
+2. Màn tiêu đề: thay ly giữa của `.hero-cups` bằng `assets/cup_boba_milk.png` (giữ 3 ly).
+3. Ngày 1 chế độ career: `resetCurrentCup()` hoàn lại chất lỏng, topping, bánh đã trừ cho ly bị đổ vào kho (chỉ Ngày 1, chỉ khi ly chưa giao). Ghi lượng đã trừ trên `cup` để hoàn đúng, không hoàn quá lượng đã trừ.
+4. Khay topping ở dock: khi không có món nào đã mở dùng topping đó và tồn kho bằng 0, hiện 🔒 nhỏ thay số "0"/HẾT (ảnh khay giữ nguyên, có `title`/`aria-label` i18n giải thích). Khay hết hàng thật vẫn như cũ.
+5. Đặt `?v=barista80` cho mọi file sửa ở task này.
+6. Sửa assert thứ tự Ngày 1 ở `browser-test.cjs` (~dòng 1782 và 4255). Thêm assert: đổ bỏ ly Ngày 1 không làm giảm `toppingStock.boba`; Ngày 2 đổ bỏ vẫn trừ như cũ.
 
-**Tiêu chí xong:** `dist/poki` ≤ 1,8 MB chưa nén, ≤ 15 file tải lúc vào màn tiêu đề. Test qua.
-**Kiểm tra:** `node scripts/build-poki.cjs`, test build mới, `node --test docs/sdk-test.cjs docs/save-test.cjs`
+**Tiêu chí xong:** khách đầu tiên của hồ sơ mới gọi Sữa Tươi Trân Châu; màn tiêu đề có ly trân châu; đổ bỏ ở Ngày 1 không mất kho.
+**Kiểm tra:** `node docs/browser-test.cjs`, `node --test docs/progression-test.cjs docs/save-test.cjs`
 
-### `p16-poki`: đạt yêu cầu SDK Poki
+### `p17-lid`: nắp, ống hút và tiếng "tách–phập" khi giao ly
 
-**File:** `js/sdk.js`, `js/game.js`, `js/save-manager.js`, `docs/sdk-test.cjs`, `docs/save-test.cjs`, `index.html` (cache).
+**File:** `js/game.js`, `js/audio.js`, `index.html` (cache), `docs/browser-test.cjs`.
 
-1. `GameSDK.init()`: hết 6 giây mà SDK chưa sẵn sàng thì coi như bị chặn QC (`adBlocked = true`) và vẫn vào được game.
-2. `gameLoadingFinished()`: gọi sau khi ảnh màn tiêu đề decode xong, tối đa 1,5 giây.
-3. `runAd`: trên Poki không dùng timeout 90 giây, tin Promise của SDK. Các nền tảng khác giữ timeout. Chỉ bật lại âm thanh sau khi Promise xong.
-4. Phím: luôn `preventDefault` cho phím mũi tên và Space khi không focus vào `input`/`textarea`, để trang Poki không cuộn. Space vẫn kích được nút đang focus khi không chơi.
-5. Các khóa backup phụ (`_pre_v9`, `_pre_journal`, `_before_import`…) đổi sang tiền tố `poki_ignore_`, có migrate đọc khóa cũ.
+1. Khi giao ly (`cup.lidClosed = true`): thêm `cup.lidAnim` chạy 0→1 trong khoảng 220 ms. Trong hàm vẽ ly (canvas), vẽ nắp vòm trong suốt (viền trắng mờ, vệt sáng) hạ xuống miệng ly rồi ống hút to có sọc cắm chéo. Tỉ lệ theo kích thước ly hiện tại, không dùng ảnh mới.
+2. `audio.js`: thêm `playLidSnap()` tổng hợp bằng WebAudio (tiếng "tách" noise ngắn + "phập" sine hạ cao độ), tôn trọng mute/âm lượng SFX. Dùng thay `playPop()` ở chỗ giao ly.
+3. Dời thời điểm chụp ly bay lên quầy để ảnh có nắp và ống hút (chờ animation xong, tối đa khoảng 240 ms). Không đổi logic chấm điểm.
+4. `prefers-reduced-motion`: vẽ nắp ngay, không animation.
 
-**Tiêu chí xong:** Có test cho ý 1, 3, 4, 5.
-**Kiểm tra:** `node --test docs/sdk-test.cjs docs/save-test.cjs`, `node docs/browser-test.cjs`
+**Tiêu chí xong:** ly giao có nắp và ống hút trong ảnh bay lên quầy; không lỗi console; test timing giao ly vẫn đạt.
+**Kiểm tra:** `node docs/browser-test.cjs`, `node --test docs/sdk-test.cjs`
+
+### `p17-score`: thẻ điểm bật nhịp và đóng mộc 100/100
+
+**File:** `js/game.js`, `style.css`, `js/audio.js`, `js/i18n.js`, `index.html` (cache), `docs/browser-test.cjs`.
+
+1. `showCupReport()`: 3 chip 💧/🧊/✨ hiện lần lượt (CSS `animation-delay` 0/110/220 ms, pop nhẹ). Chip mất điểm giữ class `partial`.
+2. 100/100 (`flawless`): thêm dấu mộc "💎 HOÀN MỸ" / "💎 FLAWLESS" (i18n) bật `scale(1.8)→1` và một hợp âm lấp lánh ngắn (hàm mới trong `audio.js`, không sửa `playResult`). Không cộng XP/xu.
+3. Chế độ Thử thách: giữ thẻ điểm 1100 ms thay vì 420 ms; chạm màn hình thì qua khách tiếp ngay. Không đổi kết quả thử thách.
+4. `prefers-reduced-motion`: hiện ngay, không animation.
+
+**Tiêu chí xong:** chip hiện lần lượt; 100/100 có mộc; thử thách đọc kịp điểm.
+**Kiểm tra:** `node docs/browser-test.cjs`, `node --test docs/challenges-test.cjs docs/i18n-test.cjs`
+
+### `p17-voice`: khách có cá tính
+
+**File:** `js/game.js`, `js/i18n.js`, `style.css`, `index.html` (cache), `docs/i18n-test.cjs`, `docs/browser-test.cjs`.
+
+1. Thêm câu phản ứng ngắn (tối đa khoảng 6 từ) theo tính cách cho 7 khách (kể cả `platypus`) × 3 mức sao, mỗi mức 2 biến thể, đủ vi và en. Tính cách: Mèo Mochi điệu đà, Gấu Bơ hiền và ham ngọt, Cáo Kính kỹ tính, Thỏ Bông hồn nhiên, Corgi hăng hái, Capybara chậm rãi. Nếu đã có khóa i18n theo khách thì mở rộng, không tạo hệ thống mới.
+2. Sau khi khách uống (lúc đổi biểu cảm theo sao), hiện bong bóng thoại nhỏ cạnh khách khoảng 1,6 s rồi mờ đi. Không che nút Giao/Lắc, không chặn bấm (`pointer-events: none`). Chọn biến thể bằng RNG mà code đang dùng ở chỗ đó.
+3. ~~Huy hiệu emoji cho Corgi/Capybara~~ **Bỏ**: phiên song song đã thêm đủ bộ PNG biểu cảm (`cust_corgi_*.png`, `cust_capybara_*.png`, `cust_platypus_*.png`). Thay vào đó: câu phản ứng phủ cả 7 khách (gồm `platypus`, tính cách kiêu sa, vương giả nhẹ nhàng).
+4. Reduced-motion: bong bóng vẫn hiện nhưng không animation.
+5. Test: i18n đủ khóa vi/en cho mọi khách trong `CUSTOMERS` × 3 mức; browser test kiểm tra bong bóng xuất hiện sau khi giao ly và không đè `#btnServe`.
+
+**Tiêu chí xong:** mỗi lần giao ly có một câu đúng tính cách khách; không vỡ bố cục ở 320×568.
+**Kiểm tra:** `node --test docs/i18n-test.cjs`, `node docs/vi-context.cjs`, `node docs/browser-test.cjs`
 
 ---
 
-## Nhóm C · Giữ chân
+## Nhóm B · Người mới và sửa lỗi
 
-### `p16-d1`: hé lộ quà ngày mai ở báo cáo Ngày 1
+### `p17-restock`: nhập kho Ngày 2–3 gọn, ít coach hơn
 
-**File:** `js/game.js` (`renderDayComeback`), `js/i18n.js`, `docs/browser-test.cjs`, `docs/i18n-test.cjs`.
+**File:** `js/game.js`, `js/coach.js`, `js/i18n.js`, `style.css`, `index.html` (cache), `docs/browser-test.cjs`, `docs/save-test.cjs` (nếu kiểm tra coach).
 
-1. Báo cáo Ngày 1 (khi không có cảnh báo save): hiện một dòng, ví dụ "🎁 Ngày 2: quà điểm danh +40 🪙 và Món Hot mỗi ngày". Số xu lấy từ `CHECKIN_REWARDS[0]`. Không có nút nhận, không có QC.
-2. Từ Ngày 2 giữ nguyên hành vi cũ.
+1. Ngày nhập kho 2 và 3 (không phải legacy): thẻ "⚡ Điền gợi ý vào giỏ" và nút Mở Quán nằm trên cùng, nổi bật. Danh sách nhập tay đặt trong `<details>` tiêu đề "Tự chọn từng món" (i18n), mặc định đóng. Hộp quy tắc kho (`stock.summary`) rút còn 1 câu ngắn ở Ngày 2–3. Từ Ngày 4 giữ nguyên.
+2. `coach.js`: tắt (`enabled: false`) coach `restock_shop` và `settings`. Không xóa cờ coach trong save.
+3. HUD coach (`syncHudCoach`): trong lúc bong bóng coach hiện, kiên nhẫn của khách không giảm (nếu hiện đang pause cả ca thì giữ pause; nếu không thì thêm chặn giảm kiên nhẫn). Bong bóng tự ẩn sau khi người chơi bấm bất kỳ hoặc sau 5 s. Ghi lại cách đã chọn.
+4. Sửa chuỗi chỉ dẫn cho đúng hành vi giỏ nháp: `coach.quick_restock`, `coach.marketing`, `report.rentTomorrow` (gọi đúng tên nút `plan.quick`), cả vi và en.
 
-**Tiêu chí xong:** Báo cáo Ngày 1 có dòng này và không phải cuộn ở 320×568. Không đổi kinh tế.
-**Kiểm tra:** `node --test docs/i18n-test.cjs`, `node docs/browser-test.cjs` ở 320,568
+**Tiêu chí xong:** Ngày 2 nhập kho chỉ cần 2 lần bấm (Điền gợi ý → Mở Quán), cả hai thấy được trên 320×568 không cần cuộn; coach `restock_shop`/`settings` không còn hiện; chuỗi không còn nói "trả tiền ngay".
+**Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs`, `node --test docs/save-test.cjs docs/i18n-test.cjs`
 
-### `p16-cozy`: Chế độ Thư giãn
+### `p17-fix`: lỗi logic, desktop và chữ
 
-**File:** `js/save-manager.js`, `js/game.js`, `js/i18n.js`, `index.html`, `style.css`, `docs/save-test.cjs`, `docs/i18n-test.cjs`, `docs/browser-test.cjs`.
+**File:** `js/game.js`, `js/i18n.js`, `js/recipes.js` (chỉ `fav_en`), `index.html` (cache), `docs/browser-test.cjs`, `docs/i18n-test.cjs`.
 
-1. `settings.cozyMode` mặc định `false`, làm sạch về boolean.
-2. Nút bật/tắt "🌿 Chế độ Thư giãn" trong Cài đặt, kèm một dòng giải thích (khách kiên nhẫn hơn, không có thưởng tốc độ).
-3. Khi bật, chỉ áp cho career (không áp cho Đua, Thử thách, Tập pha): kiên nhẫn tụt 0,5×, dừng ở sàn 15%, không nháy đỏ, khách không bỏ về. Thưởng tốc độ = 0.
-4. Gợi ý một lần: nếu Ngày 2–5 có ít nhất 2 khách bỏ về trong một ca và đang tắt Cozy, báo cáo ngày hiện một dòng gợi ý kèm nút bật. Lưu cờ đã gợi ý.
-5. Tắt Cozy (mặc định) thì kinh tế không đổi.
+1. Gợi ý Chế độ Thư giãn chỉ đếm khách bỏ về vì hết kiên nhẫn: thêm `dayState.patienceWalkouts` (tăng trong `handleCareerWalkout`, không tăng trong `refuseOutOfStockOrder`). Điều kiện gợi ý dùng biến mới. `walkouts` và báo cáo giữ nguyên. Save giữa ca cũ thiếu trường này thì mặc định 0 (xem chỗ validate `dayState` ~`game.js:3136`).
+2. Panel desktop `desktopExtras`: thêm "Lắc" khi `order.needsShake` và tên bánh khi `order.snack`. `desktopGoal` cập nhật cả trong `updateTopResources()` khi panel desktop đang hiện.
+3. i18n: "Set Bonus …" và "⭐ SIG" chuyển sang khóa i18n; bản vi `combo.shaken` thuần Việt; `hud.goal` tĩnh không ghi số cũ; bản en thống nhất `🎟️` là "tickets" (không dùng "stamps" cho 🎟️ vì trùng dấu Hành trình 🐾); `CUSTOMERS[0].fav_en` dịch sang tiếng Anh.
+4. Luyện tập có giới hạn giây (`privateOrder.speedSec`): chỉ gọi `updateTopResources()` khi số giây nguyên thay đổi, không gọi mỗi frame.
+5. Thời gian phiên (`sessionBuffer`) cộng `elapsed` đã chặn trần như `timerDelta`, không cộng thời gian máy ngủ.
+6. Test: cozy hint không bật khi chỉ có 2 khách bị từ chối vì hết hàng; bật khi 2 khách bỏ về vì hết kiên nhẫn (Ngày 2–5). i18n-test bắt "Set Bonus" và "⭐ SIG" không còn viết cứng trong `game.js`.
 
-**Tiêu chí xong:** Có test cho save, cho việc khách không bỏ về khi bật, và cho Đua vẫn mất mạng khi bật. Nút gợi ý chỉ hiện một lần.
-**Kiểm tra:** `node --test docs/save-test.cjs docs/i18n-test.cjs`, `node docs/journey-balance.cjs`, `node docs/browser-test.cjs`
+**Tiêu chí xong:** các lỗi trên hết, không đổi kinh tế; `vi-context` không báo chữ tiếng Anh mới.
+**Kiểm tra:** `node --test docs/i18n-test.cjs docs/save-test.cjs`, `node docs/vi-context.cjs`, `VIEWPORT=1366,768 node docs/browser-test.cjs`
 
-### `p16-desktop`: desktop có hai cột phụ
+---
 
-**File:** `index.html`, `style.css`, `js/game.js` (`syncDesktopPanels()`), `js/i18n.js`, `docs/browser-test.cjs`.
+## Nhóm C · Lý do chơi thêm
 
-1. Chỉ khi `(min-width: 980px) and (hover: hover) and (pointer: fine)`: hai panel 220–240 px hai bên `#gameFrame`. Mobile và tablet chạm: `display: none`, bố cục 430 px giữ nguyên, canvas và tọa độ bàn tay hướng dẫn không đổi.
-2. Panel trái: phím tắt (`1–5`, `Q–T`, Space, Enter), công thức của đơn hiện tại (tên, tầng, đá, topping). Từ Ngày 2 thêm Món Hot hôm nay.
-3. Panel phải: tiến độ nhiệm vụ ca (đọc `dayState.quests`, chỉ hiển thị, nhận thưởng vẫn trong modal), mục tiêu kế tiếp và "Ngày mai mở…".
-4. Nền ngoài khung: họa tiết CSS nhẹ theo tông chi nhánh, không dùng ảnh.
-5. `syncDesktopPanels()` chỉ gọi khi đổi khách, nhiệm vụ, ngày hay ngôn ngữ, không gọi trong vòng lặp 60 FPS. Ẩn các phần chưa mở theo `PACE` (ngày 1 chỉ có phím tắt và công thức).
-6. Nếu panel làm `#gameFrame` nhỏ đi ở 1366×768 thì co panel lại chứ không co khung game.
+### `p17-cliff`: báo cáo ngày hé lộ ngày mai
 
-**Tiêu chí xong:** Ở 1366×768, hai panel hiện, không tràn, `#gameFrame` giữ kích thước như trước. Ở 320×568 và 390×844, panel ẩn và test mobile qua.
-**Kiểm tra:** `node docs/browser-test.cjs` ở 1366,768, 390,844 và 320,568
+**File:** `js/game.js`, `js/goals.js`, `js/i18n.js`, `style.css`, `index.html`, `docs/browser-test.cjs`, `docs/progression-test.cjs` (nếu kiểm tra goals).
+
+1. `#btnDayNextGoal`: thêm thanh tiến độ mảnh dùng `goal.pct` có sẵn. Khi `goal.ready`, nút đổi màu nổi, nhãn "Sẵn sàng!" (i18n), pulse nhẹ (tắt khi reduced-motion).
+2. Dòng hé lộ ngày mai (dùng `#dayUnlockNews` hoặc một dòng mới, tối đa 2 mục trên một dòng): ưu tiên (a) mốc PACE ngày mai nếu có; nếu không thì (b) thời tiết ngày mai từ `profile.nextWeather` khi đã tới mốc thời tiết, dùng tên/mô tả thời tiết có sẵn; và (c) khách gần mốc tim kế tiếp nhất ("Còn 1❤️ nữa Mèo Mochi lên Bạn thân"), dùng dữ liệu friendship có sẵn.
+3. Lời hẹn ngày mai (~[game.js:5549](../../js/game.js)): bỏ giới hạn `careerReports < 3 && 8 phút`; thay bằng hiện tối đa 1 lần mỗi 3 báo cáo trong phiên (báo cáo đầu tiên của phiên luôn được hiện nếu có quà ngày mai).
+4. `goals.js`: khi có quà điểm danh hoặc nhiệm vụ ngày **nhận được ngay**, đưa mục `daily_meta` lên trước các mục Shop. Khi chưa nhận được thì giữ thứ tự cũ.
+5. Test: báo cáo có thanh tiến độ; hé lộ thời tiết ngày mai khớp `profile.nextWeather`; báo cáo ở 390×844 không phải cuộn; goals ưu tiên quà nhận được.
+
+**Tiêu chí xong:** sau mỗi ca người chơi thấy một mục tiêu có thanh tiến độ và ít nhất một điều sắp tới của ngày mai, kể cả sau Ngày 14.
+**Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs`, `node --test docs/progression-test.cjs docs/daily-meta-test.cjs`
+
+---
+
+## Nhóm D · Hoàn tất phần việc ngoài plan
+
+### `p17-platypus`: đồng bộ khách Mỏ Vịt Kem với test
+
+Bối cảnh: trong lúc chờ duyệt plan, một phiên khác (không phải Codex hay tech lead) đã thêm khách thứ 7 `platypus` (Mỏ Vịt Kem, 65⭐, món Bạn thân `char_platypus_fizz`, chương Tri kỷ, 7 SVG `assets/cust_platypus*.svg`) và sửa `recipes.js`, `tales.js`, `friendship.js`, `journal*.js`, `graduation.js`, `challenges.js`, một số test. Phần này chưa xong: `browser-test.cjs` vẫn giả định 6 khách (ví dụ check `six covers` trong `testTales`).
+
+**File:** chỉ những chỗ cần để nhất quán: `docs/browser-test.cjs` và các file `js/` đang có thay đổi platypus (không tạo tính năng mới).
+
+1. **Không đổi thiết kế** của platypus (mốc sao, giá, công thức, truyện). Chỉ sửa chỗ còn giả định 6 khách (test đếm cứng, vòng lặp, chuỗi i18n thiếu vi/en, ảnh biểu cảm không tồn tại, v.v.).
+2. Ưu tiên sửa test theo dữ liệu (`CUSTOMERS.length`, danh sách truyện thật) thay vì số cứng.
+3. Nếu thấy lỗi thiết kế thật (ví dụ thiếu chuỗi truyện, số liệu phá kinh tế) thì **không tự sửa**, ghi rõ vào báo cáo cuối để tech lead hỏi người dùng.
+
+Bổ sung (vòng 2, sau khi phiên song song dừng): phiên đó đã xóa `assets/cust_corgi.svg`, `assets/cust_capybara.svg`, các `cust_platypus*.svg` và thay bằng bộ PNG đủ biểu cảm; `recipes.js` đã trỏ sang PNG. Cập nhật test còn giả định cũ: check `default portrait without star3` trong `browser-test.cjs` (Corgi giờ có `star3`; chọn cách kiểm tra theo dữ liệu, ví dụ tạm xóa `expressions.star3` của một khách trong test, hoặc bỏ nếu không còn khách nào thiếu), và `docs/build-test.cjs` dòng ~86/94 đang dùng `cust_corgi.svg` (đổi sang một đường dẫn `.png` còn tồn tại, vẫn giữ ý kiểm tra regex chấp nhận `.svg`). Kiểm tra không còn tham chiếu tới SVG đã xóa trong `js/`, `index.html`, `style.css`, `scripts/`, `docs/*.cjs`.
+
+**Tiêu chí xong:** `node docs/browser-test.cjs` không còn fail do số khách hay ảnh biểu cảm; `node --test docs/build-test.cjs` đạt; `node --test docs/tales-test.cjs docs/journal-test.cjs docs/graduation-test.cjs docs/i18n-test.cjs` đạt.
+**Kiểm tra:** như tiêu chí.
 
 ---
 
@@ -171,6 +183,7 @@ Thứ tự làm: nhóm A (sửa ngay) → nhóm B (Poki) → nhóm C (giữ châ
 
 ## Ghi chú kết quả
 
-- Cả 9 task đều do Codex làm, tech lead review. p16-tray mất 3 vòng (vòng 3 chỉ sửa 1 dòng để khôi phục `t('play.out')` + `fmt(count)`). p16-cup mất 1 vòng sửa (bọt và trân châu bị tím). Các task còn lại đạt ngay từ lần đầu.
-- Bộ test đầy đủ: unit 151 (150 pass, 1 skip, 0 fail). audit PASS. journey-balance, economy, vi-context exit 0. build 1.483.851 byte / 54 file (trước đó 3,83 MB). browser PASS ở 390×844 (1335), 320×568 (1337), 1366×768 (1334).
-- Chưa chụp được ảnh in-game desktop và bản dist/poki (script CDP bị treo nên đã dừng). Cần xem thủ công.
+- Codex làm cả 8 task (7 task đã duyệt + `p17-platypus`). Số vòng sửa: `p17-score` 1 vòng (test màn tiêu đề phụ thuộc thời gian); `p17-platypus` 2 lượt (lượt 2 sau khi phiên song song đổi SVG sang PNG); `p17-cliff` 2 vòng (stub `style.setProperty` trong `docs/game-document.cjs`; setup i18n-test, audit và rò `lastCheckinDate` trong browser-test). `p17-open`, `p17-lid`, `p17-voice`, `p17-restock`, `p17-fix` đạt ngay từ lần đầu.
+- `p17-voice` bỏ phần huy hiệu emoji vì phiên song song đã thêm đủ PNG biểu cảm cho Corgi, Capybara và Mỏ Vịt.
+- Bộ test đầy đủ: unit 155 (154 pass, 1 skip, 0 fail); audit PASS; journey-balance exit 0 (stamps **103.10**, giai đoạn 16 là 103.45: do khách thứ 7 và món mở màn đổi, Codex đã đối chứng; xpPercent 7.68); economy như cũ (career 486→492/phút, endless 581→418); vi-context exit 0; build Poki 1.758.951 byte / 73 file (tăng từ 1,48 MB do 21 PNG biểu cảm mới); browser PASS 1439 (390×844), 1441 (320×568), 1438 (1366×768).
+- Test `title hidden and paused after fade` từng fail lúc có lúc không tùy môi trường; đã đổi sang chờ tối đa 1,5 giây.

@@ -84,7 +84,7 @@ window.SaveManager = (() => {
       unlockedSignatures: [],
       branch: 0,
       sponsorUsedDay: 0,
-      hearts: { cat: 0, bear: 0, fox: 0, bunny: 0, corgi: 0, capybara: 0 },
+      hearts: { cat: 0, bear: 0, fox: 0, bunny: 0, corgi: 0, capybara: 0, platypus: 0 },
       journal: window.BaristaJournal.clean(),
       journey: window.BaristaJourney.clean(),
       tales: window.BaristaTales.clean(),
@@ -132,6 +132,33 @@ window.SaveManager = (() => {
     const n = Number(val);
     if (!Number.isFinite(n)) return fallback;
     return Math.max(min, Math.min(max, Math.floor(n)));
+  }
+
+  function sanitizeCupDebits(cup, ownedLiquids, toppingStock, snackStock) {
+    const used = cup.debits;
+    const liquids = [];
+    const remaining = new Map();
+    for (const layer of Array.isArray(cup.layers) ? cup.layers : []) {
+      if (ownedLiquids.includes(layer?.liquid) && Number.isFinite(layer.amount) && layer.amount > 0) {
+        remaining.set(layer.liquid, (remaining.get(layer.liquid) || 0) + layer.amount);
+      }
+    }
+    let capacity = 1;
+    for (const batch of Array.isArray(used?.liquids) ? used.liquids : []) {
+      if (!Number.isInteger(batch?.daysLeft) || batch.daysLeft < 1 || batch.daysLeft > 8 ||
+          !Number.isFinite(batch.amount) || batch.amount <= 0 || !remaining.has(batch.id)) continue;
+      const { id, daysLeft } = batch;
+      const amount = Math.min(batch.amount, remaining.get(id), capacity);
+      if (amount <= 0) continue;
+      liquids.push({ id, daysLeft, amount });
+      remaining.set(id, remaining.get(id) - amount);
+      capacity -= amount;
+    }
+    const toppings = Object.keys(toppingStock).filter(id =>
+      Array.isArray(used?.toppings) && used.toppings.includes(id) &&
+      (id === 'boba' ? cup.boba?.length > 0 : cup[id] === true));
+    const snack = used?.snack === cup.snack && Object.hasOwn(snackStock, cup.snack) ? cup.snack : null;
+    return { liquids, toppings, snack };
   }
 
   function migrateAndSanitize(raw) {
@@ -204,6 +231,12 @@ window.SaveManager = (() => {
         }
       : { croissant: 0, mochi: 0, macaron: 0 };
 
+    let career = !raw.needsRestock && raw.career?.day === raw.day ? raw.career : null;
+    if (career?.day === 1 && career.cup) {
+      const debits = sanitizeCupDebits(career.cup, ownedLiquids, toppingStock, snackStock);
+      career = { ...career, cup: { ...career.cup, debits } };
+    }
+
     return {
       schemaVersion: SCHEMA_VERSION,
       updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : Date.now(),
@@ -217,18 +250,18 @@ window.SaveManager = (() => {
       hotTrendDays: clampInt(raw.hotTrendDays, 0, 5, 0),
       nextWeather: validWeathers.has(raw.nextWeather) ? raw.nextWeather : 'sunny',
       needsRestock: !!raw.needsRestock,
-      career: !raw.needsRestock && raw.career?.day === raw.day ? raw.career : null,
+      career,
       pendingRestockCost: raw.needsRestock ? clampInt(raw.pendingRestockCost, 0, 9999999, 0) : 0,
       pendingMarketingId: raw.needsRestock && ['flyer','ads','influencer'].includes(raw.pendingMarketingId)
         ? raw.pendingMarketingId : 'none',
-      pendingInviteCustId: ['cat','bear','fox','bunny','corgi','capybara'].includes(raw.pendingInviteCustId)
+      pendingInviteCustId: ['cat','bear','fox','bunny','corgi','capybara','platypus'].includes(raw.pendingInviteCustId)
         ? raw.pendingInviteCustId : null,
       baristaXp: raw.baristaXp !== undefined
         ? clampInt(raw.baristaXp, 0, 99999999, 0)
         : (window.BaristaXP ? window.BaristaXP.estimateLegacyXp(raw) : 0),
       giftedCustDay: clampInt(raw.giftedCustDay, 0, 9999, 0),
       giftedCustIds: Array.isArray(raw.giftedCustIds)
-        ? [...new Set(raw.giftedCustIds.filter(id => ['cat','bear','fox','bunny','corgi','capybara'].includes(id)))]
+        ? [...new Set(raw.giftedCustIds.filter(id => ['cat','bear','fox','bunny','corgi','capybara','platypus'].includes(id)))]
         : [],
       machineDurability: clampInt(raw.machineDurability, 0, 100, 100),
       tutorials: {
@@ -279,7 +312,8 @@ window.SaveManager = (() => {
         fox: clampInt(rawHearts.fox, 0, 99, 0),
         bunny: clampInt(rawHearts.bunny, 0, 99, 0),
         corgi: clampInt(rawHearts.corgi, 0, 99, 0),
-        capybara: clampInt(rawHearts.capybara, 0, 99, 0)
+        capybara: clampInt(rawHearts.capybara, 0, 99, 0),
+        platypus: clampInt(rawHearts.platypus, 0, 99, 0)
       },
       journal: window.BaristaJournal.clean(raw.journal),
       journey: window.BaristaJourney.clean(raw.journey),

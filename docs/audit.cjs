@@ -131,7 +131,7 @@ function audit() {
   profile.coins = 500;
   profile.branch = 2;
   profile.ownedLiquids = Object.keys(LIQUIDS);
-  profile.journal.cards = ['cat','fox','bunny','corgi','capybara']; // only bear missing!
+  profile.journal.cards = ['cat','fox','bunny','corgi','capybara','platypus']; // only bear missing!
   profile.pendingInviteCustId = 'bear';
   const beforeInv = JSON.stringify(profile);
   const invRes = buildDayQueue(10, 'sunny', 'none', false);
@@ -146,6 +146,9 @@ function audit() {
   assert.ok(pityRes.queue.some(o => o.customer.id === 'bear' && !o.isMystery && journal.likes(o, null)), 'Pity guarantees missing Bear favorite');
 
   // Next Goal Director test
+  const now = new Date();
+  profile.dailyMeta.lastCheckinDate = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(part => String(part).padStart(2, '0')).join('-');
   const ng = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA);
   assert.equal(ng.id, 'card', 'Next goal points directly to missing postcard');
   console.log('PASS Wave A invite, pity & next-goal checks');

@@ -15,7 +15,8 @@ window.BaristaJournal = (() => {
     get fox() { return t('letter.fox'); },
     get bunny() { return t('letter.bunny'); },
     get corgi() { return t('letter.corgi'); },
-    get capybara() { return t('letter.capybara'); }
+    get capybara() { return t('letter.capybara'); },
+    get platypus() { return t('letter.platypus'); }
   };
   const themes = () => [
     ['classic','☕',t('theme.classic'),t('theme.classic.hint'), () => true],
@@ -74,6 +75,7 @@ window.BaristaJournal = (() => {
       case 'bunny': return has('strawberry','taro');
       case 'corgi': return has('milk','mango') || !!order.recipe.isSignature;
       case 'capybara': return has('matcha','taro') || !!(snack && order.snack === snack);
+      case 'platypus': return has('soda') || (order.toppings || []).includes('boba') || !!order.recipe.isTripleLayer;
       default: return false;
     }
   }
@@ -149,7 +151,7 @@ window.BaristaJournal = (() => {
     } else if (hasEligibleMissingCard) {
       j.cardDryStreak = Math.min(999, (j.cardDryStreak || 0) + 1);
     }
-    if ((j.cards || []).length === 5 && j.metrics) {
+    if ((j.cards || []).length === Object.keys(letters).length - 1 && j.metrics) {
       j.metrics.stuckAt5CardsDays = count(j.metrics.stuckAt5CardsDays) + 1;
     }
   }
@@ -162,7 +164,7 @@ window.BaristaJournal = (() => {
       ['🫶',t('badge.clean'),t('unit.clean'),j.clean,5],
       ['🧋',t('badge.pro'),t('unit.served'),j.served,50],
       ['💌',t('badge.penpal'),t('unit.cards'),j.cards.length,2],
-      ['🐾',t('badge.friends'),t('unit.cards'),j.cards.length,6],
+      ['🐾',t('badge.friends'),t('unit.cards'),j.cards.length,Object.keys(letters).length],
       ['🏅',t('badge.champ'),t('unit.weeks'),j.wins,1],
       ['🌈',t('badge.seasons'),t('unit.weeks'),j.wins,4],
       ['⚡',t('badge.fast'),t('unit.rush'),profile.bestEndless,10],

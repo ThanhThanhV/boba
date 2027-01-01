@@ -2,7 +2,8 @@
 function createElement() {
   const classes = new Set();
   return {
-    style: {}, dataset: {}, childNodes: [],
+    style: { setProperty(name, value) { this[name] = String(value); } },
+    dataset: {}, childNodes: [],
     getContext: () => ({}),
     classList: {
       add: name => classes.add(name),

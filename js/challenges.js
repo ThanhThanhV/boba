@@ -73,7 +73,7 @@ window.BaristaChallenges = (() => {
       get desc() { return t('challenge.desc', { desc: typeObj.desc, count: 4 }); },
       count: 4,
       recipeIds,
-      level: 24, custOffset: next() % 6,
+      level: 24, custOffset: next() % 7,
       patienceMult: typeObj.id === 'speed' ? 0.72 : typeObj.id === 'vip_rush' ? 0.78 : 0.84,
       noHelper: typeObj.id === 'no_helper',
       allMystery: typeObj.id === 'mystery',

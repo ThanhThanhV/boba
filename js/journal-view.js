@@ -45,7 +45,7 @@ window.JournalView = (() => {
     const pityNote = missing.length > 0 && dry >= (book.PITY_STREAK || 3)
       ? `<p style="color:#2b6b3a;">${t('invite.pity')}</p>`
       : '';
-    return `<p>${t('invite.rules', { n: profile.journal.cards.length })}<b>${t('invite.cost', { cost: inviteCost })}</b>${t('invite.next')}</p>${pityNote}` +
+    return `<p>${t('invite.rules', { n: profile.journal.cards.length, total: customers.length })}<b>${t('invite.cost', { cost: inviteCost })}</b>${t('invite.next')}</p>${pityNote}` +
       customers.map(c => {
         const found = profile.journal.cards.includes(c.id);
         const locked = !found && profile.stars < (c.reqStars || 0);
@@ -168,8 +168,9 @@ window.JournalView = (() => {
     const tDone = Object.values(profile.tales?.records || {}).filter(r => r.chapter >= 3).length;
     const wDone = Object.keys(window.BaristaWorkshop?.series || {}).reduce((n, k) => n + (profile.workshop?.[k]?.done?.length || 0), 0);
     const wTotal = Object.values(window.BaristaWorkshop?.series || {}).reduce((n, s) => n + s.rounds.length, 0);
+    const tTotal = Object.keys(window.BaristaTales?.catalog || {}).length || 7;
     return `<section class="trip-book"><b>${t('stats.extra')}</b>
-      <div>${t('stats.tales', { done: tDone, starts: tm.starts || 0, clears: tm.clears || 0, retries: tm.retries || 0, aborts: tm.aborts || 0 })}</div>
+      <div>${t('stats.tales', { done: tDone, total: tTotal, starts: tm.starts || 0, clears: tm.clears || 0, retries: tm.retries || 0, aborts: tm.aborts || 0 })}</div>
       <div>${t('stats.workshop', { done: wDone, total: wTotal, starts: wm.starts || 0, clears: wm.clears || 0, retries: wm.retries || 0, aborts: wm.aborts || 0 })}</div></section>`;
   }
 

@@ -17,7 +17,7 @@ window.BaristaGraduation = (() => {
   const PARTNER_PATIENCE = 1.15;
   // Quotes are looked up when a visit is generated, so they follow the current language.
   const tr = (key, vars) => window.I18N.t(key, vars);
-  const PARTNER_QUOTES = Object.fromEntries(['cat', 'bear', 'fox', 'bunny', 'corgi', 'capybara']
+  const PARTNER_QUOTES = Object.fromEntries(['cat', 'bear', 'fox', 'bunny', 'corgi', 'capybara', 'platypus']
     .map((id) => [id, [0, 1].map((n) => 'grad.quote.' + id + '.' + n)]));
 
   function getLevel(p) {
@@ -157,7 +157,7 @@ window.BaristaGraduation = (() => {
     const summaryHtml = lv >= SUMMARY_LV ? `
       <div class="grad-stats">
         <div>${tr('grad.stats.0', { days: p.journal?.days || 0, served: p.journal?.served || 0, excellent: p.journal?.excellent || 0 })}</div>
-        <div>${tr('grad.stats.1', { soulmates, cards: p.journal?.cards?.length || 0, stamps: p.journey?.stamps || 0 })}</div>
+        <div>${tr('grad.stats.1', { soulmates, cards: p.journal?.cards?.length || 0, stamps: p.journey?.stamps || 0, total: (data?.CUSTOMERS || []).length || 7 })}</div>
         <div>${tr('grad.stats.2', { stars: chStars, projects: projDone, rush: p.bestEndless || 0 })}</div>
       </div>` : '';
 

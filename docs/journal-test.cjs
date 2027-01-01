@@ -17,7 +17,8 @@ test('all preferences match real recipes and reject other choices',()=>{
   const samples = [
     ['cat','bac_xiu','matcha_cream'],['bear','matcha_cream','iced_coffee'],
     ['fox','ocean_soda','bac_xiu'],['bunny','taro_latte','mango_tea'],
-    ['corgi','sig_emerald_tropics','iced_coffee'],['capybara','dirty_matcha','ocean_soda']
+    ['corgi','sig_emerald_tropics','iced_coffee'],['capybara','dirty_matcha','ocean_soda'],
+    ['platypus','boba_milk','iced_coffee'],['platypus','ocean_soda','matcha_cream']
   ];
   const make = (id,recipeId) => {
     const recipe = [...data.RECIPES,...data.SIGNATURE_RECIPES].find(r=>r.id===recipeId);
