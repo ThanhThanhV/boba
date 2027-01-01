@@ -1680,6 +1680,10 @@ html.reduced-motion .need-shake .shake-ico { animation: none; }
   gap: 5px;
   white-space: nowrap;
 }
+.mystery-bar .check-chip {
+  background: transparent;
+  border-color: transparent;
+}
 .hint-reveal-btn:disabled {
   cursor: default;
   background: #f5eee4;
@@ -3134,6 +3138,26 @@ html:not(.reduced-motion) .score-stamp { animation: score-stamp 180ms ease-out 3
   color: #7a5a40;
 }
 
+.equip-progress, .equip-pips {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.equip-progress { margin: 3px 0; flex-wrap: wrap; }
+.equip-pip {
+  width: 11px;
+  height: 6px;
+  border-radius: 3px;
+  border: 1px solid #bc8b47;
+  background: #fff4dd;
+}
+.equip-pip.lit { background: #f6ac20; border-color: #ae6408; }
+.equip-pip.master { border-color: #9872ce; background: #f5edff; }
+.equip-pip.master.lit { background: #7534c8; border-color: #5b21b6; }
+.equip-pip:not(.master) + .master { margin-left: 5px; }
+.equip-pips.locked .master:not(.lit) { border-color: #aaa19a; background: #e4ded8; }
+.equip-pips.locked::after { content: '🔒'; font-size: 10px; line-height: 1; }
+
 .master-tag {
   font-size: 9.5px;
   font-weight: 900;
@@ -3970,7 +3994,6 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
   font-size:12px; font-weight:800; line-height:1.35; text-align:left;
 }
 #dayCozyHint:not([hidden]) { background:#e6f5d9; }
-#dayModal .start-today-claim { width:auto; }
 #daySummary .score-line:last-child { border-top:1px dashed #dfc099; padding-top:4px; font-weight:900; }
 #dayDetails summary, #dayJourney summary { cursor:pointer; padding:7px; font-size:12px; font-weight:800; }
 .day-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:8px; }
@@ -4090,6 +4113,29 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
   margin: 0 4px 0 0;
   transform: translateY(-50%);
 }
+.tut-pointer.point-right {
+  transform: translate(-100%, -50%);
+  transition: none;
+}
+.tut-pointer.point-right .tut-hand-svg {
+  width: 36px;
+  height: 36px;
+  transform: rotate(-90deg);
+  animation: none;
+}
+.tut-pointer.point-right .tut-ripple {
+  left: 100%;
+  bottom: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduced-motion) .tut-pointer.point-right .tut-hand-svg {
+    animation: handTapRight 0.8s ease-in-out infinite;
+  }
+}
+@keyframes handTapRight {
+  0%, 100% { transform: translateX(-5px) rotate(-90deg); }
+  50% { transform: rotate(-90deg); }
+}
 /* Journal stats: loss card fully red, daily losses red */
 .log-metrics div.loss { background: #fdeaea; }
 .log-day b.neg { color: #b42318; }
@@ -4099,8 +4145,8 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
   background: #fff6e3; border: 2px solid #f0c987; font-size: 12px; font-weight: 800; color: #5c310d; box-sizing: border-box; }
 .start-today-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .start-today-hot { color: #a23e16; line-height: 1.25; text-wrap: balance; }
-.start-today-row span { min-width: 0; }
-.start-today-claim { flex: none; margin: 0; padding: 6px 14px; font-size: 12px; }
+.start-today-row span { flex: 1 1 auto; min-width: 0; text-align: left; }
+.start-today-claim { flex: none; width: auto; white-space: nowrap; margin: 0; padding: 6px 14px; font-size: 12px; }
 .start-today-quests { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: #8a5c36; cursor: pointer; }
 
 /* Day report: a regular reached a new friendship tier this shift */

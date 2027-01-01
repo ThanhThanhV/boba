@@ -1834,7 +1834,7 @@
 
     const fc = document.getElementById('restockForecast');
     fc.className = 'restock-forecast' + (isRush || hasTrend ? ' rush' : '');
-    const weatherLine = targetDay < paceDay('weather') ? '' : `${w.icon} <b>${t('stock.weather', { name: w.name })}</b> ${w.desc}`;
+    const weatherLine = targetDay < paceDay('weather') ? '' : `${w.icon} <b>${w.name}</b> · ${w.desc}`;
     const trendLine = hasTrend ? `<br>🔥 <b>${t('stock.trend')}</b>` : '';
     if (isRush) {
       fc.innerHTML = (!profile.tutorials.rushDay
@@ -1997,12 +1997,14 @@
       const isEmpty = eff <= 1e-8;
       const isLow = !isEmpty && eff < 2.0;
 
-      const hsdLabel = cur <= 1e-8
-        ? (draftQty > 1e-8 ? t('stock.days', { n: shelfDays }) : t('stock.soldOut'))
-        : minD === 1
-          ? t('stock.last')
-          : t('stock.days', { n: minD });
-      const hsdCls = cur <= 1e-8 ? (draftQty > 1e-8 ? '' : 'empty') : minD === 1 ? 'warn' : '';
+      let hsdPill = '';
+      if (isEmpty) {
+        hsdPill = `<span class="restock-hsd-pill empty">${t('stock.soldOut')}</span>`;
+      } else if (minD === 1) {
+        hsdPill = `<span class="restock-hsd-pill warn">${t('stock.last')}</span>`;
+      } else if (minD > 1 && minD < shelfDays) {
+        hsdPill = `<span class="restock-hsd-pill">${t('stock.days', { n: minD })}</span>`;
+      }
 
       const row = document.createElement('div');
       row.className = 'restock-item' + (draftQty > 1e-8 ? ' in-cart' : isEmpty ? ' empty-warn' : isLow ? ' low-warn' : '');
@@ -2012,7 +2014,7 @@
         <div class="restock-meta">
           <div class="restock-name-row">
             <span>${l.name}</span>
-            <span class="restock-hsd-pill ${hsdCls}">${hsdLabel}</span>
+            ${hsdPill}
           </div>
           <div class="restock-sub">${t('stock.cups', { qty: cur.toFixed(1) + addBadge, max: maxCap })}</div>
           <div class="restock-bar">
@@ -2060,7 +2062,7 @@
         <div class="restock-meta">
           <div class="restock-name-row">
             <span>${top.name}</span>
-            <span class="restock-hsd-pill ${isEmpty ? 'empty' : 'warn'}">${isEmpty ? t('stock.noTop') : t('stock.today')}</span>
+            ${isEmpty ? `<span class="restock-hsd-pill empty">${t('stock.noTop')}</span>` : ''}
           </div>
           <div class="restock-sub">${t('stock.portions', { cur: String(cur) + addBadge, max: topCap })}</div>
           <div class="restock-bar">
@@ -4544,20 +4546,24 @@
     }
     ptr.style.display = 'block';
     // Convert screen coordinates back into unscaled local coordinates inside #gameFrame!
-    ptr.style.left = `${(rect.left + rect.width / 2 - frameRect.left) / sc}px`;
+    const pointRight = targetEl.matches('#btnTrash, #btnOutOfStock');
+    const smallButton = targetEl.matches('.tray-tab, .snack-btn');
+    const tipX = pointRight ? rect.left + 5 * sc : rect.left + rect.width / 2;
+    ptr.style.left = `${(tipX - frameRect.left) / sc}px`;
     // Jars and bins: press on the lid so the hand never covers the name printed on the jar body
     // (new players need to read "Cà phê" / "Đá viên"). Action buttons: press their middle so the hand
     // doesn't sit on the button stacked above (e.g. ĐÃ LẮC above GIAO LY).
     const onLid = targetEl.matches('.liquid-btn, .top-btn');
-    const onMiddle = targetEl.matches('#btnServe, #btnShake, #btnTrash, #btnOutOfStock');
+    const onMiddle = pointRight || targetEl.matches('#btnServe, #btnShake');
     if (tag && onMiddle) tag.style.transform = '';
-    ptr.classList.toggle('on-lid', onLid);
+    ptr.classList.toggle('on-lid', onLid || smallButton);
+    ptr.classList.toggle('point-right', pointRight);
     ptr.classList.toggle('tag-left', onMiddle);
     ptr.style.top = onLid
       ? `${(rect.top + rect.height * 0.36 - frameRect.top) / sc}px`
       : onMiddle
         ? `${(rect.top + rect.height * 0.55 - frameRect.top) / sc}px`
-        : `${(rect.top - frameRect.top) / sc + 8}px`;
+        : `${(rect.top - frameRect.top) / sc + (smallButton ? 1 : 8)}px`;
     // Keep the yellow label inside the frame (BẤM LẮC sits on the right edge).
     if (tag && !onMiddle) {
       tag.style.transform = '';
@@ -8113,7 +8119,13 @@
         row.innerHTML = `
           <div class="shop-ico">${eq.icon}</div>
           <div class="shop-info">
-            <div class="t">${eq.name} <span style="color:#b7740c;">(Lv.${curLv}/${maxCap})</span>${isMasterStep ? `<span class="master-tag">${t('gear.master')}</span>` : ''}</div>
+            <div class="t">${eq.name}</div>
+            <div class="equip-progress">
+              <span class="equip-pips${lvInfo.masterUnlocked ? '' : ' locked'}" role="img" aria-label="Lv.${curLv}/${maxCap}">
+                ${allPrices.map((_, i) => `<i class="equip-pip${i >= baseCap ? ' master' : ''}${i < curLv ? ' lit' : ''}"></i>`).join('')}
+              </span>
+              ${isMasterStep ? `<span class="master-tag">${t('gear.master')}</span>` : ''}
+            </div>
             <div class="d">${desc}</div>
           </div>
         `;

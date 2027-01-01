@@ -2,11 +2,17 @@
 // Each VM has in-memory state only. No player data or device storage is opened.
 const fs = require('node:fs');
 const vm = require('node:vm');
+const simDate = process.env.SIM_DATE ?? '2027-01-01';
+const noon = new Date(simDate + 'T12:00:00').getTime();
+class SimDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [noon])); }
+  static now() { return noon; }
+}
 const assert = require('node:assert/strict');
 let seed;
 const noop = () => {};
 const env = {
-  console, performance, assert, Math:Object.create(Math), resetSeed:n=>{seed=n;},
+  console, performance, assert, Date: SimDate, simDate, Math:Object.create(Math), resetSeed:n=>{seed=n;},
   URLSearchParams, location: { search: '?lang=vi' },
   document: require('./game-document.cjs')(),
   BaristaAudio:new Proxy({},{get:()=>noop}),GameSDK:{gameplayStop:noop, happyTime: () => {}}
@@ -34,6 +40,7 @@ for (const file of ['i18n','recipes','liquid-physics','journal','friendship','ba
 }
 
 function simulate(){
+  assert.equal(todayIsoDate(), simDate, 'SIM_DATE must be a valid local date (YYYY-MM-DD)');
   renderDayJourney=applyBranchTheme=updateQuestBadgeUI=updateComboUI=updateTopResources=
     showLevelFeedback=popFeedback=updateServeButton=saveProfile=setCustomerExpression=closeAllModals=stopPouring=()=>{};
   gameMode='career';

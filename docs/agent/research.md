@@ -2674,3 +2674,198 @@ Thứ tự đi từ **màn pha chế cốt lõi (Ngày 1)** → **lắc & nhịp
    - Câu đố là lõi gameplay của Khách Ẩn Ý (và bị ràng buộc bởi [docs/i18n-test.cjs:144-156](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs#L144-L156)); còn tình huống hết hàng/từ chối khách gây mất tiền & gãy combo nên vẫn cần 1 dòng chữ rõ ràng kèm nút `😔 Hết hàng`.
 7. **KHÔNG phát hiệu ứng âm thanh bíp liên tục khi giữ trong vùng xanh hoặc rung màn hình (screen shake):**
    - Âm thanh rót (`updatePourPitch`) đang tăng cao độ mượt kiểu ASMR; thêm tiếng bíp lặp sẽ phá chất cozy, còn rung khung màn hình gây khó chịu cho trẻ em và vi phạm tinh thần `reduced-motion` **(phán đoán)**. Nếu muốn nhấn nhẹ bằng âm thanh khi vào vùng xanh, chỉ giữ im lặng lúc rót và giữ nguyên tiếng `playPerfect()` khi thả tay như hiện tại.
+
+
+---
+
+## Khảo sát lần 17 · Giai đoạn 20: xem ảnh thật, sửa lỗi thấy được, ổn định test, 2027-01-02
+
+Câu hỏi: [agy-gd20.txt](agy-gd20.txt). Ảnh: [ui-shots-gd20/](ui-shots-gd20/) (chụp bằng script dựng cảnh của tech lead). Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json --print-timeout 560s -p "$(cat docs/agent/agy-gd20.txt)" < /dev/null`. Câu trả lời nguyên văn của Gemini:
+
+Dưới đây là phản biện độc lập (Game Design + Front-end Dev) cho **Boba Paws Barista** sau Giai đoạn 19, dựa trên 10 ảnh chụp thật tại `docs/agent/ui-shots-gd20/` và đối chiếu trực tiếp mã nguồn. Mọi nhận định về cảm nhận/hành vi người chơi chưa có số liệu đo đều ghi rõ **(phán đoán)**.
+
+---
+
+## A. Rà soát từng ảnh chụp thật (390×844, tiếng Việt) & lỗi đã kiểm chứng
+
+| Ảnh / Màn hình | Vị trí | Mức độ | Điều thấy trong ảnh / kiểm chứng code | Phán đoán tác động với người mới |
+|---|---|---|---|---|
+| **Màn tiêu đề Ngày 2+** *(báo cáo tech lead + kiểm chứng code)* | Thẻ `#startToday` → `.start-today-row` | **Cao (P1)** | `.btn-main` có `width: 100%` ([style.css:1368-1370](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L1368-L1370)), còn `.start-today-claim` ([style.css:4103](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L4103)) có `flex: none` nhưng **thiếu `width: auto`**, nên nút `Nhận` chiếm 100% hàng và ép chữ `🎁 Quà điểm danh N{day}: {label}` xuống mỗi dòng một chữ. (Báo cáo ngày không bị nhờ rule riêng `#dayModal .start-today-claim { width:auto; }` ở [style.css:3973](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3973)). | Lỗi vỡ bố cục đập ngay vào mắt khi người chơi quay lại từ Ngày 2; làm hỏng ấn tượng chuyên nghiệp của màn mở đầu **(phán đoán)**. |
+| [trash_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/trash_390x844.png) | Cột `.side-controls` (`#tutPointer` trên `#btnTrash`) | **Cao (P1)** | Bàn tay SVG (`46×46px`, neo `translate(-50%, -100%)` từ giữa nút `#btnTrash` chỉ cao ~27px) nhô ngược lên **che kín giữa chữ `GIAO LY`** (chỉ còn thấy `G ... LY`), vòng ripple vàng nằm đè lên chữ `Pha lại`. Kiểm chứng tại [game.js:4489-4498](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4489-L4498) và [style.css:1873-1908](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L1873-L1908). Nguy cơ tương tự với `#btnOutOfStock` cũng xếp ngay dưới `#btnServe` (`gap: 7px`). | Gây rối mắt đúng lúc người mới vừa pha sai; tưởng nút `GIAO LY` bị hỏng/đè **(phán đoán)**. |
+| [restock4_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/restock4_390x844.png) | Danh sách nguyên liệu & hộp Thời tiết trong `#restockModal` | **Trung bình–Cao (P2)** | **Chữ lặp dày:** (1) Mục Đồ uống đã ghi `🧴 Đồ uống · HSD 3 ngày`, nhưng cả 3 thẻ đều lặp `HSD: 3 ngày` và tiền tố `Tồn kho:`; (2) Mục Topping đã ghi `✨ Topping · dùng trong ngày`, nhưng mỗi thẻ vẫn lặp pill màu vàng `Dùng hôm nay` (rớt xuống hàng 2 dưới tên, màu vàng trông như cảnh báo) và tiền tố `Sẵn có:`; (3) Dòng bánh ngọt cũng lặp `Trong tủ:` ([game.js:2063-2075](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2063-L2075)); (4) Banner đầu ghi `☀️ Thời tiết (Nắng Đẹp): ⚖️ Khách đều, vị cân bằng` bị rớt đúng 1 chữ `bằng` xuống dòng 2. | Làm danh sách dài thừa, khó quét nhanh; pill `Dùng hôm nay` màu vàng khiến người mới tưởng topping có lỗi, còn `HSD: 3 ngày` lặp làm loãng cảnh báo `⚠️ Sắp hết hạn (1 ngày)` thực sự **(phán đoán)**. |
+| [shop3_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/shop3_390x844.png) | Thẻ Máy Pha & các thẻ Thiết bị trong `#shopModal` | **Trung bình (P2)** | (1) Dòng `Máy vận hành ổn định (giảm ~6% mỗi ly).` bị rớt đúng 1 chữ `ly).` xuống hàng 2; (2) Tên `Vòi Rót Thông Minh` dài làm `(Lv.0/5)` rớt riêng xuống 1 dòng, trong khi 3 thiết bị dưới nằm cùng dòng → bố cục không đều; (3) Chuỗi `(Lv.0/5)` không tách rõ 3 cấp cơ bản và 2 cấp Bậc Thầy (mở Lv.12). | Người mới Ngày 3 nhìn thẻ bảo trì dài thấy rườm rà và chưa hình dung được tiến trình nâng cấp 3+2 của từng máy **(phán đoán)**. |
+| [tray2_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/tray2_390x844.png) | Bàn tay `ĐỔI KHAY!` trên tab `Khay 2` | **Thấp–Trung bình (P3)** | Nhãn `ĐỔI KHAY!` nằm đè lên lót ly (không che dữ liệu), nhưng bàn tay dùng cỡ lớn `46×46px` (vì `onLid` ở [game.js:4489](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4489) không gồm `.tray-tab`) nên đầu ngón + ripple vàng hơi chạm vào chữ `Khay 2`. | Vẫn đọc được nhưng thu nhỏ tay như `.on-lid` (36px) sẽ sạch hẳn chữ `Khay 2`. |
+| [mystery_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/mystery_390x844.png) | Hàng `.mystery-bar` dưới câu đố | **Thấp (P3)** | Bố cục rất gọn, câu đố đủ 2 dòng không cắt, không còn chữ lặp. Tuy nhiên chip thưởng `🕵️ +15🪙` (tĩnh) và nút gợi ý `💡 −5🪙` (bấm được) có kích thước/viền khá giống nhau nằm sát cạnh nhau. | Người mới gặp Ngày 10 có thể bấm thử vào `🕵️ +15🪙` hoặc hơi thắc mắc vì sao trên đầu đã ghi `24 🪙` **(phán đoán)**. Không ảnh hưởng luồng chơi. |
+| [report2_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/report2_390x844.png) | Thẻ `#dayComeback` và nút `#btnDayNextGoal` | **Thấp (P3)** | Tổng thể gọn, vừa khít không cuộn. Chỉ có lặp ý nhẹ: ở trên có hộp `🎁 Quà hôm nay: +40 🪙 [Nhận]`, ngay dưới nút xanh lá mục tiêu lại ghi `Sẵn sàng! Nhận quà hôm nay 🎁 →` (mở sang modal Nhiệm vụ thay vì nhận tại chỗ). | Hơi trùng lời kêu gọi hành động trên cùng 1 khung, nhưng bấm nút nào cũng nhận được quà nên rủi ro thấp **(phán đoán)**. |
+| [shake_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/shake_390x844.png) | Mũi tên lắc, `#btnShake`, khay `Kem tươi` | **Thấp (Ghi nhận)** | Mũi tên cong 2 bên ly và 3 chấm `○○○` trên `LẮC` rất rõ và cân đối. Quan sát nhỏ: khay `Kem tươi` ở dưới đang phát sáng `.needed-hint` **cùng lúc** với `LẮC` (vì [game.js:4260](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4260) chỉ kiểm `liquidsComplete`, không đợi `shakes >= 3`), còn nút `GIAO LY` đã mở xanh (đúng luật game ≥ 95% nhưng chưa `.ready-pulse`). | Có thể làm người mới phân tâm nhẹ giữa `LẮC` và `Kem tươi`, nhưng không sai luật pha **(phán đoán)**. |
+| [layered_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/layered_390x844.png) & [layeredZone_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/layeredZone_390x844.png) | Vạch `①②` trên ly và chip phiếu | **Tốt / Ghi nhận nhỏ** | `①🥛 60%` và `②☕ 100%` thẳng hàng, không đụng `.side-controls`; nền dâng trên nút `GIAO LY` khóa rất rõ. Ở `layeredZone`, chip `① Sữa 60%` đỏ đúng khi tràn; quan sát nhỏ: dù ly đã 97% (hết chỗ rót tầng 2), chip `② Cà phê 40%` vẫn sáng `.active-step` và bình Cà phê vẫn glow. Ngoài ra icon `🥛` trắng trên nền pill kem hơi nhạt tương phản. | Vừa mắt, dễ hiểu thứ tự rót từ dưới lên; trường hợp tràn 97% chỉ là tình huống lỗi sẽ bấm `Pha lại`. |
+| [snack_390x844.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/ui-shots-gd20/snack_390x844.png) | Bàn tay `THÊM BÁNH!` góc trái dưới | **Tốt** | Nhãn `THÊM BÁNH!` rõ, không che ly hay phiếu; ngón tay chỉ đúng nút bánh `🥐 ×3` (đầu ngón chạm nhẹ mép trên icon bánh nhưng vẫn đọc tốt). | Dễ hiểu ngay lần đầu gặp Ngày 7. |
+
+---
+
+## B. Đề xuất cách sửa cụ thể
+
+### 1. Lỗi thẻ quà điểm danh màn tiêu đề (`#startToday`)
+- **File / selector / dòng:**
+  - [style.css:4102-4103](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L4102-L4103):
+    ```css
+    .start-today-row span { flex: 1 1 auto; min-width: 0; text-align: left; }
+    .start-today-claim { flex: none; width: auto; white-space: nowrap; margin: 0; padding: 6px 14px; font-size: 12px; }
+    ```
+  - Xóa rule trùng `#dayModal .start-today-claim { width:auto; }` ở [style.css:3973](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3973) (vì `.start-today-claim` chung nay áp dụng đồng nhất cho cả `#btnStartCheckin`, `#btnDayCheckin`, `#btnEnableCozy`, `#btnDayBackup`).
+- **Khóa i18n:** Không đổi.
+- **Test bị ảnh hưởng / cần thêm:** Không làm hỏng test cũ. Thêm assert trong `testPace()` (khối `rt-welcome`, [docs/browser-test.cjs:3216-3222](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L3216-L3222)): kiểm tra `btnRect.width < rowRect.width * 0.45`, `labelRect.right <= btnRect.left`, và `label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight) * 2)` trên 320×568, 390×844, 1366×768.
+
+### 2. Bàn tay `#tutPointer` che chữ nút `GIAO LY` (và chạm chữ `Khay 2`)
+- **Nguyên nhân:** `#btnTrash` chỉ cao ~27px và cách `#btnServe` `7px`, nhưng bàn tay `46×46px` trỏ từ trên xuống nên thân bàn tay trồi ngược lên đè thẳng vào giữa chữ `GIAO LY`.
+- **Cách sửa cụ thể:** Cho bàn tay trỏ **ngang từ bên trái sang phải** (`.point-right`) khi mục tiêu là `#btnTrash` hoặc `#btnOutOfStock`, đồng thời dùng cỡ tay nhỏ `.on-lid` (36×36px) cho `.tray-tab` và `.snack-btn`:
+  - **`updateTutorialPointer()`** ([js/game.js:4485-4507](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4485-L4507)):
+    - Thêm `const pointRight = targetEl.matches('#btnTrash, #btnOutOfStock');`
+    - Đổi `onLid` thành `const onLid = targetEl.matches('.liquid-btn, .top-btn');` và thêm `const smallHand = onLid || targetEl.matches('.tray-tab, .snack-btn');` (gắn `.on-lid` theo `smallHand`, nhưng vẫn chỉ dùng `rect.top + rect.height * 0.36` cho `onLid`, còn `.tray-tab`/`.snack-btn` neo gần mép trên `rect.top + 3` để đầu ngón không đè chữ `Khay 2`).
+    - Toggle `ptr.classList.toggle('point-right', pointRight)` và chỉ bật `tag-left` khi `onMiddle && !pointRight`.
+    - Khi `pointRight`:
+      - `ptr.style.left = \`\${(rect.left + 4 - frameRect.left) / sc}px\`;` *(vẫn nằm trong `[rect.left, rect.right]` nên helper `pointsAt()` trong test giữ nguyên!)*
+      - `ptr.style.top = \`\${(rect.top + rect.height * 0.5 - frameRect.top) / sc}px\`;`
+      - Bỏ nhánh kẹp ngang `tag` (vì khi `pointRight`, `tag` nằm bên trái nút phải → cách mép trái khung > 200px, không bao giờ tràn).
+  - **`style.css`** (gần `.tut-pointer` [style.css:1873-1935](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L1873-L1935)):
+    - `.tut-pointer.point-right { transform: translate(-100%, -50%); }`
+    - `.tut-pointer.point-right .tut-pointer-inner { flex-direction: row; align-items: center; gap: 4px; }`
+    - `.tut-pointer.point-right .tut-action-tag { margin: 0; }`
+    - `.tut-pointer.point-right .tut-hand-svg { width: 34px; height: 34px; animation: handTapRight 0.8s ease-in-out infinite; }` với `@keyframes handTapRight` giữ `rotate(-90deg)` (xoay đầu ngón vốn trỏ xuống thành trỏ sang phải) và nhấp ngang `translateX(-6px → 2px)` *(kiểm tra chiều xoay trực tiếp trên SVG ở [index.html:860](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L860) để mũi ngón trỏ đúng sang phải 3h)*.
+    - `.tut-pointer.point-right .tut-ripple { bottom: auto; left: auto; right: -10px; top: 50%; transform: translate(50%, -50%) scale(0.4); }` + `@keyframes rippleBurstRight`.
+    - `html.reduced-motion .tut-pointer.point-right .tut-hand-svg { transform: rotate(-90deg); }` (để bản tĩnh vẫn quay đúng sang phải).
+- **Khóa i18n:** Không đổi (`pointer.trash`, `pointer.out`, `pointer.switch`, `pointer.snack` giữ nguyên).
+- **Test bị ảnh hưởng / cần thêm:**
+  - `testShiftGuides()` ([docs/browser-test.cjs:2678-2685, 2812-2830](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L2678-L2685)) giữ nguyên pass với `pointsAt()`.
+  - **Thêm assert** trong `testShiftGuides()` (nhánh `#btnTrash`) và `testOutOfStock()` (nhánh `#btnOutOfStock`): bounding rect của `#tutPointer` không giao với `#btnServe` (`p.top >= s.bottom - 1 || p.right <= s.left + 1`) và nằm hoàn toàn trong `#gameFrame`.
+
+### 3. Chữ lặp trong Nhập kho & dòng Thời tiết (`#restockModal`)
+- **Hàm / số dòng sửa:**
+  1. **Thời tiết** — `openRestockModal()` ([js/game.js:1836-1847](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1836-L1847)): đổi `weatherLine` thành `` `${w.icon} <b>${w.name}</b> · ${w.desc}` `` (bỏ tiền tố `"Thời tiết (...):"`). Rút nhẹ `WEATHERS.*.desc` ở [js/recipes.js:418-445](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L418-L445) (vẫn giữ tên vị cho người mới, không chỉ dùng icon):
+     - `sunny`: `'Khách đều, vị cân bằng'` / `'Steady crowd, mixed tastes'`
+     - `hot`: `'🧊 Nhiều đá · Soda, Đào, Dâu +10%'` / `'🧊 Extra ice · soda, peach, berry +10%'`
+     - `rainy`: `'☕ Ít đá · Cà phê, Matcha, Khoai môn · +15% boa'` / `'☕ Less ice · coffee, matcha, taro · +15% tips'`
+     - `festival`: `'+1 khách · 🎨 Mix · +10% giá'` / `'+1 guest · 🎨 mixes · +10% prices'`
+  2. **Đồ uống** — `openRestockModal()` ([js/game.js:1966-2007](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L1966-L2007)): chỉ render `<span class="restock-hsd-pill ...">` khi có ngoại lệ (`cur <= 1e-8 && draftQty <= 1e-8` → `stock.soldOut`; `cur > 1e-8 && minD === 1` → `stock.last`; `cur > 1e-8 && minD > 1 && minD < shelfDays` → `stock.days`). Khi hàng mới bằng đúng `shelfDays` (hoặc kho 0 đã bỏ giỏ): **không vẽ pill HSD**.
+  3. **Topping** — `openRestockModal()` ([js/game.js:2018-2055](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2018-L2055)): chỉ render `<span class="restock-hsd-pill empty">` khi `isEmpty` (`stock.noTop`); **bỏ hẳn pill vàng `Dùng hôm nay`** khi có hàng hoặc đã bỏ giỏ.
+  4. **Bánh ngọt** — `openRestockModal()` ([js/game.js:2058-2099](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2058-L2099)): giữ pill giá bán vì mỗi bánh một giá, rút ngắn chữ.
+- **Khóa i18n bị bỏ / rút (cả `vi` và `en` trong [js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js)):**
+  - **Bỏ (2 khóa):**
+    - `stock.today` ([i18n.js:865, 2269](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L865))
+    - `stock.weather` ([i18n.js:828, 2232](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L828))
+  - **Rút ngắn (6 khóa):**
+    - `stock.days` ([i18n.js:859, 2263](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L859)): `"HSD: {n} ngày"` → `"Còn {n} ngày"` / `"{n}d left"`
+    - `stock.last` ([i18n.js:858, 2262](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L858)): `"⚠️ Sắp hết hạn (1 ngày)"` → `"⚠️ Còn 1 ngày"` / `"⚠️ 1d left"`
+    - `stock.cups` ([i18n.js:860, 2264](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L860)): `"Tồn kho: <b>{qty}</b> / {max} ly"` → `"<b>{qty}</b>/{max} ly"` / `"<b>{qty}</b>/{max} cups"`
+    - `stock.portions` ([i18n.js:866, 2270](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L866)): `"Sẵn có: <b>{cur}</b> / {max} phần"` → `"<b>{cur}</b>/{max} phần"` / `"<b>{cur}</b>/{max}"`
+    - `stock.case` ([i18n.js:869, 2273](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L869)): `"Trong tủ: <b>{cur}</b> / {max} cái"` → `"<b>{cur}</b>/{max} cái"` / `"<b>{cur}</b>/{max}"`
+    - `stock.sell` ([i18n.js:868, 2272](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L868)): `"Bán +{n}🪙/cái"` → `"+{n}🪙/cái"` / `"+{n}🪙"`
+- **Test bị ảnh hưởng:**
+  - `docs/i18n-test.cjs`: tự kiểm khớp bảng `vi`/`en` và `recipes.js` `*_en`.
+  - `docs/browser-test.cjs`: không có test hiện tại nào assert các chuỗi bị xóa/rút. Thêm assert trong `testRestockCoaches()` kiểm tra: lô còn đủ 3 ngày không sinh `.restock-hsd-pill`, lô `daysLeft: 1` hiện `.restock-hsd-pill.warn`, topping còn hàng không sinh `.restock-hsd-pill`, và `#restockForecast` thời tiết `sunny` gọn 1 dòng ở 390×844.
+
+### 4. Cửa hàng tab Thiết bị (nấc cấp & dòng bảo trì)
+- **Hàm / selector / dòng sửa:**
+  1. **Thanh 5 nấc cấp thiết bị** — `openShopModal('equipment')` ([js/game.js:8101-8150](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8101-L8150)):
+     - Bỏ `<span style="color:#b7740c;">(Lv.${curLv}/${maxCap})</span>` khỏi `.shop-info .t` (dòng 8125).
+     - Chèn ngay dưới `.t` khối thanh nấc:
+       ```html
+       <div class="equip-pips" role="img" aria-label="Lv.${curLv}/${maxCap}">
+         <!-- baseCap (3) thẻ <i> thường + 2 thẻ <i class="master"> (thêm .on nếu i < curLv, thêm .locked nếu !lvInfo.masterUnlocked) -->
+       </div>
+       ```
+     - Giữ `row.dataset.equipId = eq.id`, giữ `.master-tag` cạnh `.equip-pips` khi `isMasterStep`, và giữ nguyên nút mua `🔒 Lv.12` / `${nextPrice} 🪙` / `MAX ✓`.
+  2. **CSS cho `.equip-pips`** (thêm vào `style.css` gần `.shop-info` ~[style.css:1478](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L1478)):
+     - `display: flex; align-items: center; gap: 3px; margin: 3px 0 2px;`
+     - Mỗi nấc `<i>`: `width: 16px; height: 5px; border-radius: 99px;` — nấc thường `.on` màu vàng `#e89b1c`, nấc `.master` tách nhóm bằng `margin-left: 4px` ở nấc thứ 4, `.master.on` màu tím `#7c4dbd`, `.master.locked` nét đứt xám nhạt. Hoàn toàn tĩnh (thân thiện `reduced-motion`).
+  3. **Rút dòng bảo trì** — `createMaintenanceCardHTML()` ([js/game.js:613-645](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L613-L645)): giữ nguyên DOM, chỉ rút ngắn 4 khóa i18n để không rớt chữ `ly).`.
+- **Khóa i18n bị rút (4 khóa, cả `vi` và `en`, không bỏ khóa nào):**
+  - `gear.condition` ([i18n.js:814, 2218](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L814)): `"Độ bền Máy Pha:"` → `"Máy pha:"` (EN giữ `"Condition:"`)
+  - `gear.stable` ([i18n.js:813, 2217](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L813)): `"Máy vận hành ổn định (giảm ~6% mỗi ly)."` → `"Ổn định · −6% mỗi ly"` / `"Running well · −6%/drink"`
+  - `gear.weak` ([i18n.js:812, 2216](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L812)): `"⚠️ Máy yếu! Vùng PERFECT bị hẹp -22%!"` → `"⚠️ Máy yếu · PERFECT −22%"` / `"⚠️ Weak · PERFECT −22%"`
+  - `gear.worn` ([i18n.js:811, 2215](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js#L811)): `"⚠️ Máy quá mòn! Vùng PERFECT bị hẹp -38%!"` → `"⚠️ Quá mòn · PERFECT −38%"` / `"⚠️ Worn · PERFECT −38%"`
+- **Test bị ảnh hưởng:**
+  - `docs/browser-test.cjs` Wave B ([browser-test.cjs:3980-3991](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L3980-L3991)) và `testCoachA()` ([browser-test.cjs:2511-2515](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L2511-L2515)) **không bị vỡ** (vẫn giữ `🔒 Lv.12`, `[data-equip-id="helper"]`, giá `1200`).
+  - **Thêm assert** kiểm tra 5 `.equip-pips i` (3 thường + 2 `.master`), số `.on` khớp `curLv`, `aria-label` đúng `Lv.x/5`, tiêu đề `.t` không chứa `(Lv.`, và `.maint-card .restock-sub` gọn 1 dòng ở 390×844.
+
+---
+
+## C. Bộ test: chẩn đoán & cách ổn định
+
+### 1. Nguyên nhân `economy.cjs` và `journey-balance.cjs` phụ thuộc ngày chạy
+- **Chuỗi gọi đã kiểm chứng trong code:**
+  1. `todayIsoDate()` tại [js/game.js:2221-2227](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2221-L2227) gọi thẳng `new Date()` lấy ngày hệ thống.
+  2. `dailyHotRecipe(date = todayIsoDate())` tại [js/game.js:2543-2556](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2543-L2556) băm chuỗi ngày đó để chọn **1 Món Hot (+30% giá)** trong `unlockedRegularRecipes()`.
+  3. `buildDayQueue()` tại [js/game.js:3085-3110](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3085-L3110) gọi `dailyHotRecipe()` khi `gameMode === 'career'`: nếu hàng chờ chưa có món đó thì thay 1 slot thường bằng món hot (tiêu thụ thêm `random()` để chọn slot & roll tùy chỉnh) và nhân giá `×1.3` cho mọi đơn khớp.
+  4. Ngoài ra `finishDay()` trong `journey-balance.cjs` cũng gọi `todayIsoDate()` ở [js/game.js:5851](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5851) (`updateRealDailyProgress`), [js/game.js:5865](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5865) (`journal.recordDate`), [js/game.js:5877](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L5877) (`journey.observe`), và `SaveManager.createDefaultState()` gọi `Date.now()` tại [js/save-manager.js:55](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/save-manager.js#L55).
+- **Khớp 100% hiện tượng đo được:**
+  - `docs/economy.cjs` ([economy.cjs:25](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/economy.cjs#L25)): nhánh `career` chạy `buildDayQueue(7)` nên đổi món hot theo ngày (`486→492` ngày `2027-01-01` vs `483→488` ngày `2027-01-02`), còn nhánh `endless` tự dựng queue không gọi `buildDayQueue()` nên giữ nguyên `581→418`.
+  - `docs/journey-balance.cjs` ([journey-balance.cjs:74](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-balance.cjs#L74)): chạy `buildDayQueue(day, ...)` suốt 330 ngày × 20 cặp → đổi món hot làm lệch cả doanh thu lẫn chuỗi `Math.random()`, kéo theo lệch `stamps` (`103.1` vs `103.65`) và `xpPercent`.
+- **Cách cố định ngày mà KHÔNG sửa `js/game.js` (không đổi kinh tế game):**
+  - Trong cả `docs/economy.cjs` ([economy.cjs:5](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/economy.cjs#L5)) và `docs/journey-balance.cjs` ([journey-balance.cjs:8](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/journey-balance.cjs#L8)), đưa một `FixedDate` vào object `env` truyền cho `vm.runInNewContext(src, env)` (đồng bộ cùng cách đang mock `env.Math.random`):
+    ```js
+    const simDate = process.env.SIM_DATE || '2027-01-01';
+    const [y, m, d] = simDate.split('-').map(Number);
+    const FIXED_MS = new Date(y, m - 1, d, 12, 0, 0).getTime(); // 12:00 local để miễn nhiễm mọi múi giờ
+    class FixedDate extends Date {
+      constructor(...args) { super(...(args.length ? args : [FIXED_MS])); }
+      static now() { return FIXED_MS; }
+    }
+    ```
+    Gán `Date: FixedDate` vào `env`, và thêm 1 dòng tự kiểm `assert.equal(todayIsoDate(), simDate)` (trong `economy.cjs` thêm `require('node:assert/strict')`) ngay đầu `compare()` / `simulate()`.
+  - Mặc định `'2027-01-01'` tái lập đúng mốc chuẩn GĐ18 (`stamps 103.1`, `career 486→492`), chạy ngày nào/múi giờ nào cũng ra 1 con số cố định, vẫn cho phép kiểm tra ngày khác bằng `SIM_DATE=YYYY-MM-DD`, và không thêm 1 byte nào vào code game. *(Có thể áp dụng tương tự cho `docs/audit.cjs` nếu muốn toàn bộ script mô phỏng đều deterministic.)*
+
+### 2. Nguyên nhân & cách làm ổn định test `'title hidden and paused after fade'` ở 1366×768
+- **Đoạn code gây chập chờn:** [docs/browser-test.cjs:1992-2003](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1992-L2003):
+  ```js
+  click('btnStartPlay');
+  const fadeDeadline = performance.now() + 1500;
+  while (getComputedStyle(title).visibility !== 'hidden' && performance.now() < fadeDeadline) {
+    await delay(25);
+  }
+  check(getComputedStyle(title).visibility === 'hidden' &&
+    getComputedStyle(el('btnStartPlay')).animationPlayState === 'paused', 'title hidden and paused after fade');
+  ```
+- **Nguyên nhân:**
+  - Bộ test chạy dưới **Chrome Virtual Time** ([browser-test.cjs:112](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L112): `Emulation.setVirtualTimePolicy`). Trong chế độ này, 60 lần `await delay(25)` đẩy `performance.now()` vượt quá `1500ms` chỉ trong vài mili-giây thời gian thực — nhanh hơn tốc độ `BeginMainFrame` commit CSS transition (`visibility 0s` với `transition-delay: 0.35s` ở [style.css:1744-1752](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L1744-L1752)).
+  - Ở **1366×768** (desktop), ngay lúc `click('btnStartPlay')` gọi `hideStartScreen()` → `syncDesktopPanels()`, trình duyệt vừa phải tính lại layout bật `#desktopLeft` (và vẽ lại frame 1366×768) nên CSS transition dễ bị chậm commit hơn vòng `setTimeout(25)`, khiến vòng `while` hết `fadeDeadline` trước khi `visibility` kịp chuyển sang `'hidden'`.
+- **Cách sửa ổn định (đúng chuẩn Web Animations API đã dùng ở các test modal khác trong chính `browser-test.cjs`):**
+  Thay vòng polling `delay(25)` ở [browser-test.cjs:1995-2003](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L1995-L2003) bằng chờ 1 frame commit transition rồi chốt transition qua `getAnimations()`:
+  ```js
+  click('btnStartPlay');
+  void title.offsetWidth;
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  const fades = title.getAnimations();
+  check(fades.some(a => a.transitionProperty === 'visibility') || getComputedStyle(title).visibility === 'hidden',
+    'title fade transition active');
+  fades.forEach(a => a.finish());
+  check(getComputedStyle(title).visibility === 'hidden' &&
+    getComputedStyle(el('btnStartPlay')).animationPlayState === 'paused', 'title hidden and paused after fade');
+  ```
+  - Vẫn kiểm tra thật cả transition `visibility`, trạng thái cuối `visibility === 'hidden'`, lẫn `animationPlayState === 'paused'` (không giả mạo CSS), đồng thời miễn nhiễm hoàn toàn với độ trễ frame ảo của headless Chrome ở 1366×768.
+
+---
+
+## D. Danh sách 5 task ưu tiên (`p20-*`)
+
+*(Thứ tự ưu tiên: lỗi hiển thị thấy được trước → dọn chữ/trực quan hóa → ổn định bộ test. Cache `?v=` cho mọi file sửa nâng lên `barista83`.)*
+
+| Thứ tự | ID task | Phạm vi & File sửa | Tiêu chí xong đo được | Test cần sửa / thêm |
+|---:|---|---|---|---|
+| **1** | **`p20-title-gift`** | Sửa thẻ quà điểm danh màn tiêu đề bị nút `Nhận` ép chữ: thêm `width: auto; white-space: nowrap;` cho `.start-today-claim`, `flex: 1 1 auto; text-align: left;` cho `.start-today-row span`, xóa rule trùng ở `#dayModal`.<br>**File:** `style.css`, `index.html` (cache), `docs/browser-test.cjs`. | Trên 320×568, 390×844, 1366×768 (vi & en): nút `#btnStartCheckin` rộng `< 45%` hàng, không đè nhãn; chữ quà `🎁 Quà điểm danh...` tối đa 2 dòng ngang (không vỡ mỗi dòng 1 chữ); báo cáo `#dayModal` giữ nguyên bố cục. | Thêm assert kích thước & số dòng `#startToday` trong `testPace()` (`rt-welcome`) của `docs/browser-test.cjs`. |
+| **2** | **`p20-hand-trash`** | Sửa bàn tay `#tutPointer` che chữ `GIAO LY` khi trỏ `#btnTrash` / `#btnOutOfStock` bằng kiểu trỏ ngang `.point-right` từ bên trái nút (kèm phiên bản tĩnh `reduced-motion`); thu nhỏ tay (`.on-lid`) cho `.tray-tab` & `.snack-btn` để hết chạm chữ `Khay 2`.<br>**File:** `js/game.js`, `style.css`, `index.html` (cache), `docs/browser-test.cjs`. | Khi bàn tay trỏ `#btnTrash` hoặc `#btnOutOfStock`, bounding rect của `#tutPointer` không giao với `#btnServe` và nằm trọn trong `#gameFrame` ở 320×568 và 390×844; `pointsAt()` vẫn pass; `tray2` không che chữ `Khay 2`. | Mở rộng `testShiftGuides()` (`P19_HAND_ONLY=1`) và `testOutOfStock()` trong `docs/browser-test.cjs` để assert không đè `#btnServe` và nằm trong khung. |
+| **3** | **`p20-restock-clean`** | Bỏ chữ lặp trong Nhập kho (ẩn pill `HSD: 3 ngày` khi lô mới bằng HSD chuẩn, bỏ pill `Dùng hôm nay` trên topping, bỏ tiền tố `Tồn kho:`/`Sẵn có:`/`Trong tủ:`), rút gọn dòng Thời tiết (bỏ `Thời tiết (...):`, giữ tên vị ngắn).<br>**File:** `js/game.js`, `js/i18n.js`, `js/recipes.js`, `index.html` (cache), `docs/browser-test.cjs`. | Nhập kho Ngày 4: 0 thẻ đồ uống tươi có `.restock-hsd-pill`, 0 thẻ topping có hàng hiện `Dùng hôm nay`; lô còn 1 ngày vẫn hiện `.restock-hsd-pill.warn`; dòng Thời tiết `sunny` gọn 1 dòng ở 390×844; `stock.today` & `stock.weather` xóa sạch cả `vi` và `en`. | Thêm assert trong `testRestockCoaches()` của `docs/browser-test.cjs`; chạy `node --test docs/i18n-test.cjs` và `docs/vi-context.cjs`. |
+| **4** | **`p20-shop-gear`** | Tab Thiết bị: thay `(Lv.0/5)` bằng thanh 5 nấc `.equip-pips` (3 vàng cơ bản + 2 tím Bậc Thầy có tách nhóm & trạng thái khóa trước Lv.12); rút ngắn 4 chuỗi bảo trì `gear.condition`/`stable`/`weak`/`worn`.<br>**File:** `js/game.js`, `js/i18n.js`, `style.css`, `index.html` (cache), `docs/browser-test.cjs`. | Mọi thẻ thiết bị có `.t` gọn 1 dòng (không còn `(Lv.`), có đúng 5 `.equip-pips i` (3 thường + 2 `.master`, số `.on` = `curLv`, `aria-label="Lv.x/5"`), `.maint-card .restock-sub` gọn 1 dòng ở 390×844 (không rớt 1 từ); mua thường & Bậc Thầy không đổi. | Thêm assert cho `.equip-pips` và chiều cao 1 dòng `.t` / `.maint-card .restock-sub` ở Wave B của `docs/browser-test.cjs`; chạy `i18n-test.cjs` và `LANG=en browser-test.cjs`. |
+| **5** | **`p20-test-stable`** | Cố định `Date` trong `vm` của `docs/economy.cjs` & `docs/journey-balance.cjs` (mặc định `2027-01-01`, hỗ trợ `SIM_DATE`); thay polling `delay(25)` ở `'title hidden and paused after fade'` bằng `requestAnimationFrame` + `getAnimations().forEach(a => a.finish())`.<br>**File:** `docs/economy.cjs`, `docs/journey-balance.cjs`, `docs/browser-test.cjs`. | `economy.cjs` & `journey-balance.cjs` trả kết quả bất biến theo ngày thực (khớp mốc GĐ18 `stamps 103.1`, `career 486→492`), không sửa `js/game.js`; `'title hidden and paused after fade'` pass 100% ở 1366×768, 390×844, 320×568. | Chạy kiểm tra `node docs/economy.cjs`, `node docs/journey-balance.cjs` (thử thêm 1 ngày `SIM_DATE` khác để xác minh hook chạy thật) và chạy lặp `VIEWPORT=1366,768 node docs/browser-test.cjs`. |
+
+---
+
+## E. Những gì KHÔNG nên làm
+
+1. **Không sửa `dailyHotRecipe()` hay chèn cờ test/ngày cố định vào `js/game.js`:** Mọi việc cố định ngày cho benchmark kinh tế chỉ đặt trong sandbox `vm` của `docs/economy.cjs` và `docs/journey-balance.cjs`, giữ sạch 100% code production và không động vào kinh tế thật.
+2. **Không đổi mô tả Thời tiết sang chỉ còn icon vị (`🫧🍊🍓`):** Như tech lead đã chốt ở [plan.md](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/agent/plan.md), người mới Ngày 3–4 chưa thuộc biểu tượng các vị chưa mở; chỉ bỏ cụm `"Thời tiết (...):"` lặp và viết gọn tên vị là đủ vừa 1 dòng.
+3. **Không ẩn cảnh báo ngoại lệ trong Nhập kho (`⚠️ Còn 1 ngày`, `HẾT HÀNG`, `Chưa nhập`) hay giá bán bánh (`+18🪙/cái`):** Chỉ xóa nhãn lặp trạng thái bình thường (`HSD: 3 ngày`, `Dùng hôm nay`, tiền tố `Tồn kho:`/`Sẵn có:`/`Trong tủ:`).
+4. **Không khóa nút `GIAO LY` khi chưa lắc hoặc chưa đủ topping:** Dù trong `shake_390x844.png` nút `GIAO LY` đã xanh trước khi lắc, luật game cho phép giao ly từ ≥ 95% (kể cả khi thiếu topping vẫn giao lấy 2–3⭐). Khóa cứng sẽ phá luật thiếu hàng (`testOutOfStock`) và nhiều test hiện có.
+5. **Không đổi ưu tiên `BaristaGoals` chỉ để xóa dòng lặp `Nhận quà hôm nay` trên `report2_390x844.png`:** `testPace()` và `testComeback()` đang kiểm tra chặt ưu tiên `daily_meta`; xử lý việc nhỏ này trong GĐ20 dễ tạo rủi ro hồi quy không đáng.
+6. **Không tắt transition hoặc bỏ qua kiểm tra `visibility` / `animationPlayState` để "né" flake test màn tiêu đề:** Dùng `requestAnimationFrame` + `getAnimations()` để test vẫn bắt được lỗi hồi quy CSS thật.
+7. **Không xóa entry trong `CoachGuide.MARKS` hay đổi cấu trúc save:** Giữ nguyên tương thích migration cho toàn bộ save cũ.

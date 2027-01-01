@@ -1,0 +1,27 @@
+Bạn là game designer + front-end dev cho web game casual trên Poki, phản biện độc lập cho "Boba Paws Barista" (vanilla JS, canvas 2D; code: js/game.js, js/i18n.js (bảng vi bắt đầu dòng 2, en sau đó), js/recipes.js, index.html, style.css; test: docs/browser-test.cjs, docs/i18n-test.cjs, docs/economy.cjs, docs/journey-balance.cjs). Lịch sử: docs/agent/plan.md (giai đoạn 19 "dạy bằng hình" vừa xong), docs/agent/research.md (mục "Khảo sát lần 16" là khảo sát trước của bạn).
+
+KHÔNG chạy bất kỳ lệnh terminal/Bash/PowerShell nào (sẽ bị từ chối và phiên bị hủy). Chỉ đọc file bằng công cụ đọc file (kể cả ảnh PNG). Trả lời bằng tiếng Việt, dạng markdown.
+
+## Ảnh chụp thật (390×844, tiếng Việt) sau giai đoạn 19, hãy MỞ XEM từng ảnh
+docs/agent/ui-shots-gd20/:
+- shake_390x844.png: ly cần lắc (mũi tên cong, nút LẮC sáng + 3 chấm).
+- layered_390x844.png, layeredZone_390x844.png: ly 2 tầng (số ①② trên ly). Ở layeredZone, ly bị rót tràn do kịch bản chụp để vòi chạy tiếp; chip tầng 1 đỏ là đúng (tầng sai).
+- snack_390x844.png: bàn tay "THÊM BÁNH!" lần đầu.
+- tray2_390x844.png: bàn tay "ĐỔI KHAY!" lần đầu.
+- trash_390x844.png: bàn tay "PHA LẠI!" khi pha sai. Tech lead thấy bàn tay che chữ nút GIAO LY.
+- mystery_390x844.png: đơn Ẩn Ý 1 hàng thưởng/gợi ý (toast "Cao điểm" là do ngày 10 là ngày cao điểm).
+- restock4_390x844.png: nhập kho Ngày 4. Tech lead thấy mỗi dòng lặp "HSD: 3 ngày", "Tồn kho:", "Sẵn có:", "Dùng hôm nay" dù tiêu đề mục đã ghi.
+- report2_390x844.png: báo cáo Ngày 2.
+- shop3_390x844.png: cửa hàng tab Thiết bị Ngày 3 ("(Lv.0/5)", dòng bảo trì dài).
+Ngoài ra tech lead đã phát hiện LỖI BỐ CỤC ở màn tiêu đề từ Ngày 2: thẻ "🎁 Quà điểm danh N{day}: {label}" bị nút "Nhận" ép mỗi dòng một chữ. Nguyên nhân đã kiểm chứng: .btn-main có width:100% (style.css ~1369), còn .start-today-claim (style.css ~4103) có flex:none nhưng không đặt width:auto (báo cáo ngày đã có dòng riêng `#dayModal .start-today-claim { width:auto; }` ở ~3973).
+
+## Việc còn hoãn từ giai đoạn 18–19
+- Nhãn kho/HSD lặp trong nhập kho; mô tả thời tiết; thanh nấc cấp thiết bị thay "(Lv.0/5)".
+- Bộ test: (1) test 'title hidden and paused after fade' chập chờn ở 1366×768; (2) docs/economy.cjs và docs/journey-balance.cjs cho số khác nhau theo ngày chạy (cùng code: ngày 2027-01-01 stamps 103.1, career 486→492; ngày 2027-01-02 stamps 103.65, career 483→488), nên mốc so sánh giữa các giai đoạn không ổn định.
+
+## Câu hỏi
+A. Xem từng ảnh và chỉ ra lỗi hiển thị, chồng lấn, chữ thừa hoặc chỗ khó hiểu với người mới (ghi ảnh nào, vị trí, mức độ). Phân biệt điều thấy trong ảnh/code và phán đoán.
+B. Đề xuất cách sửa cụ thể cho: lỗi thẻ quà điểm danh; bàn tay che nút GIAO LY; các chữ lặp trong nhập kho; cửa hàng Thiết bị (nấc cấp, dòng bảo trì). Ghi hàm/selector/số dòng, khóa i18n bị rút hoặc bỏ, và test bị ảnh hưởng.
+C. Bộ test: tìm nguyên nhân economy.cjs/journey-balance.cjs phụ thuộc ngày (đọc code, chỉ ra dòng dùng Date/ngày hôm nay) và đề xuất cách cố định ngày trong mô phỏng mà không đổi kinh tế game. Đọc test 'title hidden and paused after fade' trong docs/browser-test.cjs và đề xuất cách làm nó ổn định.
+D. Gộp thành 4–6 task có id ngắn (tiền tố p20-), mỗi task ghi file sửa, tiêu chí xong đo được, test cần sửa/thêm. Thứ tự ưu tiên: lỗi thấy được trước.
+E. Những gì KHÔNG nên làm.

@@ -415,29 +415,29 @@ window.BARISTA_DATA = {
   WEATHERS: {
     sunny: {
       id: 'sunny', name: 'Nắng Đẹp', name_en: 'Sunny', icon: '☀️',
-      desc: '⚖️ Khách đều, vị cân bằng',
-      desc_en: '⚖️ Steady crowd, mixed tastes',
+      desc: 'Khách đều, vị cân bằng',
+      desc_en: 'Steady crowd, mixed tastes',
       extraCustomers: 0, priceBonus: 0, tipBonus: 0,
       favLiquids: []
     },
     hot: {
       id: 'hot', name: 'Nắng Gắt', name_en: 'Heat Wave', icon: '🔥',
-      desc: '🧊 Nhiều đá: Soda, Đào Cam, Dâu · +10%',
-      desc_en: '🧊 Extra ice: soda, peach, berry · +10%',
+      desc: 'Nhiều đá: Soda, Đào Cam, Dâu · +10%',
+      desc_en: 'Extra ice: soda, peach, berry · +10%',
       extraCustomers: 0, priceBonus: 0.10, tipBonus: 0,
       favLiquids: ['soda', 'mango', 'strawberry']
     },
     rainy: {
       id: 'rainy', name: 'Mưa Lạnh', name_en: 'Rainy', icon: '🌧️',
-      desc: '☕ Ít đá: Cà phê, Matcha, Khoai môn · +15% boa',
-      desc_en: '☕ Less ice: coffee, matcha, taro · +15% tips',
+      desc: 'Ít đá: Cà phê, Matcha, Khoai môn · +15% boa',
+      desc_en: 'Less ice: coffee, matcha, taro · +15% tips',
       extraCustomers: 0, priceBonus: 0, tipBonus: 0.15,
       favLiquids: ['coffee', 'matcha', 'taro']
     },
     festival: {
       id: 'festival', name: 'Lễ Hội Phố', name_en: 'Street Festival', icon: '🎉',
-      desc: '+1 khách · 🎨 Mix riêng · +10% giá',
-      desc_en: '+1 guest · 🎨 custom mixes · +10% prices',
+      desc: '+1 khách · Mix riêng · +10% giá',
+      desc_en: '+1 guest · custom mixes · +10% prices',
       extraCustomers: 1, priceBonus: 0.10, tipBonus: 0.05,
       favLiquids: []
     }

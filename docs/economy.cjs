@@ -1,8 +1,15 @@
 // Comparable gross revenue, not telemetry. Same skill, equipment, rank and loyalty.
 const fs = require('node:fs');
 const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const simDate = process.env.SIM_DATE ?? '2027-01-01';
+const noon = new Date(simDate + 'T12:00:00').getTime();
+class SimDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [noon])); }
+  static now() { return noon; }
+}
 let seed = 42;
-const env = { console, Math: Object.create(Math), performance,
+const env = { console, Math: Object.create(Math), performance, Date: SimDate, simDate, assert,
   URLSearchParams, location: { search: '?lang=vi' },
   document: require('./game-document.cjs')() };
 env.Math.random = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -15,6 +22,7 @@ for (const file of ['i18n','recipes','liquid-physics','journal','barista-xp','jo
   vm.runInNewContext(src,env);
 }
 function compare() {
+  assert.equal(todayIsoDate(), simDate, 'SIM_DATE must be a valid local date (YYYY-MM-DD)');
   profile.day = 7;
   for (const mode of ['career','endless']) {
     gameMode = mode;

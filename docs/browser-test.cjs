@@ -6,6 +6,9 @@
 // P19_SHAKE_ONLY=1 checks shake cues and side controls.
 // P19_HAND_ONLY=1 checks in-shift guidance.
 // P19_STEPS_ONLY=1 checks ticket steps, request chips and layout.
+// P20_RESTOCK_ONLY=1 checks Day 4 stock labels and warnings.
+// P20_GEAR_ONLY=1 checks equipment levels, prices and maintenance.
+// P20_TITLE_ONLY=1 checks title visibility and paused playback after the fade.
 // P17_OPEN_ONLY=1 checks the opening menu, trays and discard rules.
 // P17_LID_ONLY=1 checks the served PNG, reduced motion and serving times.
 // P17_SCORE_ONLY=1 checks score animations, challenge timing and tap to advance.
@@ -42,6 +45,9 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', `<body>
   window.shakeCueOnly = ${process.env.P19_SHAKE_ONLY === '1'};
   window.handOnly = ${process.env.P19_HAND_ONLY === '1'};
   window.stepsOnly = ${process.env.P19_STEPS_ONLY === '1'};
+  window.restockOnly = ${process.env.P20_RESTOCK_ONLY === '1'};
+  window.titleOnly = ${process.env.P20_TITLE_ONLY === '1'};
+  window.gearOnly = ${process.env.P20_GEAR_ONLY === '1'};
   window.scoreOnly = ${process.env.P17_SCORE_ONLY === '1'};
   window.cliffOnly = ${process.env.P17_CLIFF_ONLY === '1'};
   window.voiceOnly = ${process.env.P17_VOICE_ONLY === '1'};
@@ -269,6 +275,22 @@ async function browserTests() {
     const line = el('startToday').querySelector('.start-today-hot');
     check(line?.checkVisibility() && line.textContent === t('today.hot', { name: hot.name }) &&
       line.textContent.includes('+30%') && reachable('btnStartPlay'), 'day 2 hot drink on title');
+    const gift = el('startToday').querySelector('.start-today-row');
+    const label = gift.querySelector('span');
+    const claim = el('btnStartCheckin').getBoundingClientRect();
+    check(claim.width > 0 && claim.width < gift.getBoundingClientRect().width * 0.45,
+      'title gift button takes less than 45% of the row');
+    check(label.getBoundingClientRect().right <= claim.left && label.scrollWidth <= label.clientWidth,
+      'title gift text fits beside the button');
+    // Emoji can produce extra text fragments on the same line.
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const lines = [];
+    for (const rect of range.getClientRects()) {
+      const mid = (rect.top + rect.bottom) / 2;
+      if (!lines.some(line => line.top <= mid && mid <= line.bottom)) lines.push(rect);
+    }
+    check(lines.length >= 1 && lines.length <= 2, 'title gift text lines: ' + lines.length);
     hideStartScreen();
     startDay(2);
     const match = dayState.queue.find(o => o.isDailyHot);
@@ -1936,21 +1958,105 @@ async function browserTests() {
     window.paceV2 = false;
   }
 
+  function testShopGear() {
+    window.paceV2 = true;
+    hideStartScreen();
+    profile = SaveManager.reset();
+    profile.day = 3;
+    profile.coins = 5000;
+    profile.tutorials.c_shop_equipment = true;
+    profile.baristaXp = 0;
+    for (let lv = 1; lv < 12; lv++) profile.baristaXp += baristaXp.xpForLevel(lv);
+    profile.baristaXp--;
+    const list = el('shopList');
+    for (const durability of [100, 30, 10]) {
+      profile.machineDurability = durability;
+      openShopModal('equipment');
+      if (innerWidth === 390) {
+        const range = document.createRange();
+        range.selectNodeContents(list.querySelector('.maint-card .restock-sub'));
+        check(range.getClientRects().length === 1, 'single maintenance line at ' + durability);
+      }
+    }
+    const nozzle = () => list.querySelector('[data-equip-id="nozzle"]');
+    const buy = () => nozzle().querySelector('.shop-buy');
+    const prices = [85, 190, 340, 1200, 2600];
+    for (let lv = 0; lv <= prices.length; lv++) {
+      const pips = nozzle().querySelector('.equip-pips');
+      check(!nozzle().querySelector('.t').textContent.includes('(Lv.') &&
+        pips.getAttribute('aria-label') === 'Lv.' + lv + '/5', 'equipment level outside name ' + lv);
+      check(pips.children.length === 5 && pips.querySelectorAll('.master').length === 2 &&
+        pips.querySelectorAll('.lit').length === lv, '3+2 equipment pips at ' + lv);
+      check(pips.classList.contains('locked') === (lv <= 3), 'master lock indicator at ' + lv);
+      if (lv === 3) {
+        check(buy().disabled && buy().textContent.includes('Lv.12'), 'master locked at Barista Lv.11');
+        profile.baristaXp++;
+        openShopModal('equipment');
+        check(!nozzle().querySelector('.equip-pips.locked'), 'master pips unlock at Barista Lv.12');
+      }
+      if (lv === prices.length) break;
+      const coins = profile.coins;
+      check(!buy().disabled && buy().textContent === prices[lv] + ' 🪙', 'equipment price at ' + lv);
+      buy().click();
+      check(profile.coins === coins - prices[lv] && profile.equip.nozzle === lv + 1, 'equipment purchase at ' + lv);
+    }
+    check(buy().disabled, 'max equipment cannot be bought again');
+    closeAllModals();
+  }
+
+  function testRestockLabels() {
+    window.paceV2 = true;
+    hideStartScreen();
+    profile = SaveManager.reset();
+    profile.needsRestock = true;
+    const fresh = { amount: 4, daysLeft: getLiquidShelfLifeDays() };
+    profile.liquidBatches = { coffee: [fresh], milk: [{ amount: 1, daysLeft: 1 }, { ...fresh }], matcha: [] };
+    profile.toppingStock = { boba: 2, cream: 0, berry: 0, citrus: 0 };
+    profile.nextWeather = 'sunny';
+    openRestockModal(4);
+    const row = id => el('restockList').querySelector(`[data-restock-id="${id}"]`).closest('.restock-item');
+    const pill = id => row(id).querySelector('.restock-hsd-pill');
+    check(el('restockForecast').textContent.startsWith('☀️ ' + WEATHERS.sunny.name + ' · '), 'compact day 4 weather');
+    check(!pill('coffee'), 'full shelf life needs no pill');
+    check(pill('milk')?.classList.contains('warn') && pill('milk').textContent === t('stock.last'),
+      'oldest batch warns even alongside fresh stock');
+    check(pill('matcha')?.textContent === t('stock.soldOut'), 'empty drink keeps warning');
+    check(!pill('boba') && !row('boba').textContent.includes('Dùng hôm nay'), 'stocked topping needs no daily reminder');
+    check(pill('cream')?.textContent === t('stock.noTop'), 'empty topping keeps warning');
+    const add = id => row(id).querySelector('[data-restock-dir="1"]').click();
+    add('matcha');
+    add('cream');
+    add('milk');
+    check(!pill('matcha') && !pill('cream'), 'draft stock clears empty warnings');
+    check(pill('milk')?.classList.contains('warn'), 'draft stock keeps last-day warning');
+    click('btnResetRestockDraft');
+    addLiquidBatch('matcha', 2, 2);
+    openRestockModal(7);
+    check(pill('matcha')?.textContent === t('stock.days', { n: 2 }), 'shorter shelf life shows days left');
+    check(el('restockList').querySelector('[data-restock-kind="snack"]').closest('.restock-item')
+      .querySelector('.restock-hsd-pill').textContent.includes('🪙'), 'snack sale price stays visible');
+    closeAllModals();
+  }
+
   // New-player onboarding: progressive unlocks, opening-week rent, special-customer pacing, step guide,
   // first-encounter notes, unlock glow, save migration and the one-tap restock.
-  async function testOnboarding() {
+  async function testTitleFade() {
     window.paceV2 = true;
     showStartScreen();
     profile = SaveManager.reset();
     const title = el('startScreen');
     check(getComputedStyle(title).visibility === 'visible', 'title visible before play');
     click('btnStartPlay');
-    const fadeDeadline = performance.now() + 1500;
-    while (getComputedStyle(title).visibility !== 'hidden' && performance.now() < fadeDeadline) {
-      await delay(25);
+    await new Promise(requestAnimationFrame);
+    for (const animation of title.getAnimations()) {
+      if (animation instanceof CSSTransition) animation.finish();
     }
     check(getComputedStyle(title).visibility === 'hidden' &&
       getComputedStyle(el('btnStartPlay')).animationPlayState === 'paused', 'title hidden and paused after fade');
+  }
+
+  async function testOnboarding() {
+    await testTitleFade();
     for (let i = 0; i <= order.maxPatience / 0.7; i++) tick(lastTs + 1000);
     check(order.patience === order.maxPatience * 0.15 && el('patienceBar').style.width === '15%'
       && !order.serving && !dayState.walkouts, 'day 1 customer waits at 15%');
@@ -2434,6 +2540,8 @@ async function browserTests() {
     el('btnQuickRestock').click();
     check(getRestockDraftSummary().remainingCoins >= getDailyRent(3), 'quick restock keeps the day 3 rent');
     closeAllModals();
+    testRestockLabels();
+    testShopGear();
     showStartScreen();
   }
 
@@ -2852,6 +2960,17 @@ async function browserTests() {
   }
 
   // First encounters during a shift.
+  function checkSidePointer(targetId) {
+    const hand = el('tutPointer').getBoundingClientRect();
+    const serve = el('btnServe').getBoundingClientRect();
+    const frame = el('gameFrame').getBoundingClientRect();
+    check(hand.width > 0 && hand.height > 0 && el('tutPointer').classList.contains('point-right')
+      && hand.left >= frame.left && hand.right <= frame.right
+      && hand.top >= frame.top && hand.bottom <= frame.bottom
+      && (hand.right <= serve.left || hand.left >= serve.right || hand.bottom <= serve.top || hand.top >= serve.bottom),
+      targetId + ' hand stays inside frame and clear of serve');
+  }
+
   async function testShiftGuides() {
     const guideEl = () => el('pourGuide');
     const guideNews = () => guideEl().querySelector('.guide-news')?.textContent || '';
@@ -3041,6 +3160,7 @@ async function browserTests() {
     cup.layers = [{ liquid: 'milk', amount: 0.25 }];
     updateChecklistAndHints();
     check(wrongChip() && trashGlow() && pointsAt(el('btnTrash'), 'pointer.trash'), 'day 2 wrong flavor points to remake');
+    checkSidePointer('btnTrash');
     click('btnTrash');
     check(profile.tutorials.c_trash === true && saved().tutorials.c_trash === true && handOff() && !trashGlow() && !wrongChip() && !guideNews(),
       'clicking Pha lại dismisses c_trash and saves');
@@ -3469,6 +3589,7 @@ async function browserTests() {
     updateServeButton(); updateChecklistAndHints();
     check(guide().includes('Hết hàng') && guide().includes('Cà phê') && el('tutActionTag').textContent.includes('HẾT HÀNG')
       && el('btnTrash').offsetParent === null, 'missing stock names it and points to Hết hàng');
+    checkSidePointer('btnOutOfStock');
     order.isMystery = true; order.mysteryRevealed = false;
     updateServeButton(); updateChecklistAndHints();
     check(!guide().includes('Cà phê') && el('orderChecklist').querySelector('.hint-reveal-btn').disabled,
@@ -4380,6 +4501,21 @@ async function browserTests() {
   }
 
   try {
+    if (window.titleOnly) {
+      await testTitleFade();
+      el('result').textContent = 'PASS ' + checks.join(', ');
+      return;
+    }
+    if (window.gearOnly) {
+      testShopGear();
+      el('result').textContent = 'PASS gear ' + checks.length;
+      return;
+    }
+    if (window.restockOnly) {
+      testRestockLabels();
+      el('result').textContent = 'PASS restock ' + checks.length;
+      return;
+    }
     if (window.cliffOnly) {
       hideStartScreen();
       testComeback();
