@@ -3,6 +3,9 @@
 // TQ_TOUCH_ONLY=1 runs just the touch targets, festival board and (at 320x568) rotation checks.
 // TQ_ADS_ONLY=1 runs just sponsored supplies and race revival.
 // P16_CSS_ONLY=1 checks the crowded order ticket and side controls.
+// P19_SHAKE_ONLY=1 checks shake cues and side controls.
+// P19_HAND_ONLY=1 checks in-shift guidance.
+// P19_STEPS_ONLY=1 checks ticket steps, request chips and layout.
 // P17_OPEN_ONLY=1 checks the opening menu, trays and discard rules.
 // P17_LID_ONLY=1 checks the served PNG, reduced motion and serving times.
 // P17_SCORE_ONLY=1 checks score animations, challenge timing and tap to advance.
@@ -35,6 +38,10 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', `<body>
   window.touchOnly = ${process.env.TQ_TOUCH_ONLY === '1'};
   window.openOnly = ${process.env.P17_OPEN_ONLY === '1'};
   window.lidOnly = ${process.env.P17_LID_ONLY === '1'};
+  window.pourCueOnly = ${process.env.P19_POUR_ONLY === '1'};
+  window.shakeCueOnly = ${process.env.P19_SHAKE_ONLY === '1'};
+  window.handOnly = ${process.env.P19_HAND_ONLY === '1'};
+  window.stepsOnly = ${process.env.P19_STEPS_ONLY === '1'};
   window.scoreOnly = ${process.env.P17_SCORE_ONLY === '1'};
   window.cliffOnly = ${process.env.P17_CLIFF_ONLY === '1'};
   window.voiceOnly = ${process.env.P17_VOICE_ONLY === '1'};
@@ -134,7 +141,7 @@ async function runInChrome() {
       text += ', wide touch screen';
     }
     if (lidOnly && errors.length) return 'ERROR ' + errors.join(', ');
-    if (!lidOnly && process.env.P17_CLIFF_ONLY !== '1' && process.env.P17_VOICE_ONLY !== '1' && vw === 320 && vh === 568 && text.startsWith('PASS')) {
+    if (!lidOnly && process.env.P19_POUR_ONLY !== '1' && process.env.P19_SHAKE_ONLY !== '1' && process.env.P19_HAND_ONLY !== '1' && process.env.P19_STEPS_ONLY !== '1' && process.env.P17_CLIFF_ONLY !== '1' && process.env.P17_VOICE_ONLY !== '1' && vw === 320 && vh === 568 && text.startsWith('PASS')) {
       await send('Emulation.setDeviceMetricsOverride', { width: 568, height: 320, deviceScaleFactor: 2, mobile: true });
       const promptVisible = async () => (await send('Runtime.evaluate', {
         expression: `innerWidth === 568 && innerHeight === 320 &&
@@ -895,7 +902,8 @@ async function browserTests() {
     profile.challenges = challenges.clean({ stars: { 3: 1, 4: 1 } });
     startChallenge(4);
     const hint = el('orderChecklist').querySelector('.hint-reveal-btn');
-    check(hint.disabled && hint.textContent === 'Không dùng trong Thử Thách', 'challenge hint locked');
+    check(hint.disabled && hint.textContent === '💡 🔒'
+      && hint.getAttribute('aria-label') === t('order.noHint'), 'challenge hint locked');
     check(gone('orderPrice') && !/🪙|boa/i.test(el('orderTicket').textContent + el('pourGuide').textContent), 'mystery challenge hides coins');
     startChallenge(5);
     check(order.isVip && el('orderTitle').textContent.includes('VIP') && !/×1\.8|🪙|boa/i.test(el('orderTicket').textContent), 'VIP challenge hides earnings');
@@ -1677,6 +1685,155 @@ async function browserTests() {
     check(el('challengeResultModal').classList.contains('open'), 'stage finishes over settings');
   }
 
+  function testShakeCue() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    click('btnStartPlay');
+    resizeCanvas();
+    const btn = el('btnShake');
+    const stroke = ctx.stroke;
+    const arrows = [];
+    ctx.stroke = function (...args) {
+      if (this.strokeStyle === '#1265ab') arrows.push(this.getTransform().f);
+      stroke.apply(this, args);
+    };
+    function count(cupOnly = false) {
+      arrows.length = 0;
+      drawCupScene(.04, { cupOnly });
+      return arrows.length;
+    }
+    function progress(n) {
+      check(btn.querySelectorAll('.shake-dots i.on').length === n &&
+        btn.getAttribute('aria-label').endsWith(n + '/3'), 'shake progress ' + n);
+    }
+    try {
+      Object.assign(order, { needsShake: true, ice: 1, layers: [{ liquid: 'milk', amount: 1 }] });
+      dayState.index = 2;
+      Object.assign(profile.tutorials, { custom: true, topping: true, favorite: true, shake: false });
+      profile.settings.reducedMotion = false;
+      applyMotionPreference();
+      cup.layers = [{ liquid: 'milk', amount: .95 }];
+      updateShakeButton();
+      check(!count() && !btn.classList.contains('need-shake'), 'wait for ice');
+      addTopping('ice');
+      check(btn.classList.contains('need-shake') && count() === 2 && !count(true), 'two arrows only in live scene');
+      check(!orderNewsLine() && el('tutPointer').style.display === 'block' &&
+        el('tutActionTag').textContent === t('pointer.shake', { n: fmt(3) }), 'first shake uses hand without news');
+      count();
+      const moving = arrows.join();
+      count();
+      check(moving !== arrows.join(), 'arrows move with motion enabled');
+      progress(0);
+      cup.layers[0].amount = .949;
+      check(!count(), 'wait for serve fill');
+      cup.layers[0].amount = .95;
+      order.needsShake = false;
+      check(!count(), 'ordinary drink');
+      order.needsShake = true;
+      cup.lidClosed = true;
+      check(!count(), 'closed lid');
+      cup.lidClosed = false;
+      order.isMystery = true;
+      check(!count(), 'no mystery spoiler');
+      order.mysteryRevealed = true;
+      profile.settings.reducedMotion = true;
+      applyMotionPreference();
+      check(count() === 2, 'revealed drink');
+      const positions = arrows.join();
+      count();
+      check(positions === arrows.join() && getComputedStyle(btn.querySelector('.shake-ico')).animationName === 'none'
+        && getComputedStyle(btn).outlineStyle === 'solid', 'static shake cue');
+      canvas.dispatchEvent(new PointerEvent('pointerdown'));
+      progress(1);
+      btn.click();
+      progress(2);
+      btn.click();
+      progress(3);
+      check(!count() && !btn.classList.contains('need-shake') && btn.classList.contains('done'), 'finished shaking');
+    } finally {
+      ctx.stroke = stroke;
+      showStartScreen();
+    }
+  }
+
+  function testPourCue() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    click('btnStartPlay');
+    resizeCanvas();
+    profile.settings.reducedMotion = false;
+    applyMotionPreference();
+    const strokes = [], labels = [];
+    const { stroke, fillText } = ctx;
+    ctx.stroke = function (...args) {
+      strokes.push([this.strokeStyle, this.lineWidth, this.getLineDash().length]);
+      stroke.apply(this, args);
+    };
+    ctx.fillText = function (text, x, y, width) {
+      if (String(text).endsWith('%')) labels.push({ text, x, width, alpha: this.globalAlpha });
+      fillText.apply(this, arguments);
+    };
+    const rings = () => ripples.filter(r => r.zoneCup === cup).length;
+    try {
+      order.layers = [{ liquid: 'milk', amount: 1 }];
+      cup.layers = [{ liquid: 'milk', amount: .949 }];
+      pouringLiquid = 'milk';
+      updateTutorialPointer(null, []);
+      drawCupScene(0);
+      check(!strokes.some(s => s[0] === '#3be066') && !rings() &&
+        !el('tutPointer').classList.contains('release-now'), 'no early green below 95%');
+      cup.layers[0].amount = .95;
+      updateTutorialPointer(null, []);
+      drawCupScene(0);
+      drawCupScene(0);
+      check(rings() === 1 && strokes.some(s => s[0] === '#3be066' && s[1] === 9) &&
+        el('tutPointer').classList.contains('release-now'), 'release at 95% with one ripple and flash');
+      check(!Object.keys(cup).includes('zoneHitAt'), 'checkpoint skips zone times');
+      strokes.length = labels.length = 0;
+      drawCupScene(0, { cupOnly: true });
+      check(!labels.length && !strokes.some(s => s[0] === '#3be066'), 'snapshot skips active cue');
+      drawCupScene(.4);
+      drawCupScene(0);
+      check(!rings(), 'expired ring does not repeat');
+      cup = createEmptyCup();
+      pouringLiquid = null;
+      cup.layers = [{ liquid: 'coffee', amount: .96 }];
+      drawCupScene(0);
+      check(!rings(), 'wrong flavor');
+      order.isMystery = true;
+      drawCupScene(0);
+      check(rings() === 1, 'hidden flavor ignored');
+      order.isMystery = false;
+      order.layers = [{ liquid: 'milk', amount: .4 }, { liquid: 'coffee', amount: .3 }, { liquid: 'milk', amount: .3 }];
+      cup = createEmptyCup();
+      labels.length = 0;
+      drawCupScene(0);
+      const left = document.querySelector('.side-controls').getBoundingClientRect().left;
+      const rect = canvas.getBoundingClientRect();
+      check(labels.map(l => l.text[0]).join('') === '①②③' && labels[0].alpha === 1 &&
+        labels.slice(1).every(l => Math.abs(l.alpha - .65) < .001) &&
+        labels.every(l => rect.left + (l.x + l.width + 4) * rect.width / cw <= left), 'numbered labels clear controls');
+      for (const layer of order.layers) {
+        cup.layers.push({ ...layer });
+        drawCupScene(0);
+        drawCupScene(0);
+        check(rings() === cup.layers.length, 'one ring per layer ' + cup.layers.length);
+      }
+      profile.settings.reducedMotion = true;
+      applyMotionPreference();
+      cup = createEmptyCup();
+      cup.layers = structuredClone(order.layers);
+      strokes.length = 0;
+      drawCupScene(0);
+      check(!rings() && strokes.some(([c,w,d]) => c === '#198342' && Math.abs(w - 3.2) < .001 && !d), 'static solid cue');
+    } finally {
+      ctx.stroke = stroke;
+      ctx.fillText = fillText;
+      pouringLiquid = null;
+      showStartScreen();
+    }
+  }
+
   async function testLid() {
     showStartScreen();
     profile = SaveManager.reset();
@@ -2141,6 +2298,8 @@ async function browserTests() {
     await testShiftGuides();
     await testPace();
     window.paceV2 = false;
+    testPourCue();
+    testShakeCue();
     testOpening();
   }
 
@@ -2692,16 +2851,22 @@ async function browserTests() {
     showStartScreen();
   }
 
-  // hd-shift: in-shift "✨ Mới!" guides (#pourGuide only, never #coachBubble or timer pause) & snack step fix
+  // First encounters during a shift.
   async function testShiftGuides() {
     const guideEl = () => el('pourGuide');
     const guideNews = () => guideEl().querySelector('.guide-news')?.textContent || '';
-    const guideStep = () => [...guideEl().childNodes].filter(n => !(n.classList && n.classList.contains('guide-news'))).map(n => n.textContent).join('');
-    const checkClearOfRim = (label) => {
-      const g = getCupGeom(), sc = currentFrameScale || 1, cr = canvas.getBoundingClientRect(), gr = guideEl().getBoundingClientRect();
-      const touches = gr.bottom > cr.top + g.topY * sc - 4 * sc && gr.right > cr.left + (g.cx - g.topHalfW) * sc - 4 * sc;
-      check(!touches, label + ' stays clear of cup rim');
+    const handOff = () => el('tutPointer').style.display === 'none';
+    const pointsAt = (target, key) => {
+      const rect = target.getBoundingClientRect(), frame = el('gameFrame').getBoundingClientRect();
+      const hand = el('tutPointer'), sc = currentFrameScale || 1;
+      const x = frame.left + parseFloat(hand.style.left) * sc;
+      const y = frame.top + parseFloat(hand.style.top) * sc;
+      return !handOff() && el('tutActionTag').textContent === t(key)
+        && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+        && !guideNews() && guideEl().hidden && el('coachBubble').hidden;
     };
+    const trashGlow = () => el('btnTrash').classList.contains('need-trash');
+    const wrongChip = () => el('orderChecklist').querySelector('.chip-short');
     const prepCareerDay = (day, opts = {}) => {
       showStartScreen();
       profile = SaveManager.reset();
@@ -2719,14 +2884,12 @@ async function browserTests() {
       }
       profile.toppingStock = { boba: 4, cream: 4, berry: 4, citrus: 4 };
       profile.snackStock = { croissant: 3, mochi: 2, macaron: 2 };
-      if (opts.legacy) {
-        profile.tutorials.pace = 'legacy';
-      }
+      profile.tutorials.pace = opts.legacy ? 'legacy' : 'v2';
       hideStartScreen();
       startDay(day);
     };
 
-    // 1. Snack tray: "✨ Mới!" once + step prompt reminds pastry before SERVE + no coachBubble / timer pause
+    // 1. Wait for the pastry step.
     prepCareerDay(7);
     order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, false, 7, -1, { basic: true });
     order.snack = 'croissant';
@@ -2736,24 +2899,30 @@ async function browserTests() {
     renderSnackTrayBar();
     updateChecklistAndHints();
     updateServeButton();
-    check(!guideEl().hidden && guideNews().includes('Mới!') && guideNews().includes(t('coach.snack_tray'))
-      && el('coachBubble').hidden, 'day 7 first snack order shows c_snack_tray in #pourGuide without #coachBubble');
-    checkClearOfRim('c_snack_tray');
+    check(handOff() && !guideNews(), 'pastry hand waits for liquid');
     const patSnack = order.patience;
     tick(lastTs + 200);
     check(order.patience < patSnack, 'in-shift guide never pauses customer patience');
     // Pour coffee + add ice (cup full & iced, missing snack) -> reminds snack before GIAO LY, no ready-pulse
     cup.layers = structuredClone(order.layers);
+    updateChecklistAndHints();
+    check(order.ice > 0 && handOff(), 'pastry hand waits for ice');
     for (let i = 0; i < order.ice; i++) addTopping('ice');
     updateChecklistAndHints();
     updateServeButton();
-    // p18: one line at a time, the "New!" pastry note stands in for the step line.
-    check(!guideStep().includes('GIAO LY') && guideNews().includes(t('coach.snack_tray'))
-      && !el('btnServe').classList.contains('ready-pulse'), 'updateChecklistAndHints reminds pastry before serve');
-    // Tap croissant on tray -> marks c_snack_tray seen, clears news, ready-pulse turns on
+    order.needsShake = true;
+    order.toppings = ['boba'];
+    updateChecklistAndHints();
+    check(handOff(), 'pastry hand waits for shake');
+    cup.shakes = 3;
+    updateChecklistAndHints();
+    check(handOff(), 'pastry hand waits for topping');
+    addTopping('boba');
+    check(pointsAt(el('snackTrayBar').querySelector('.snack-btn.needed-hint'), 'pointer.snack')
+      && !el('btnServe').classList.contains('ready-pulse'), 'hand points to pastry before serve');
     el('snackTrayBar').querySelector('.snack-btn.needed-hint').click();
     check(profile.tutorials.c_snack_tray === true && saved().tutorials.c_snack_tray === true
-      && !guideNews() && el('btnServe').classList.contains('ready-pulse'),
+      && handOff() && !guideNews() && el('btnServe').classList.contains('ready-pulse'),
       'tapping pastry dismisses c_snack_tray and marks cup ready');
     // Second snack order -> no "✨ Mới!", and with guide hand active it still reminds pastry before serve
     cup = createEmptyCup();
@@ -2763,16 +2932,18 @@ async function browserTests() {
     renderSnackTrayBar();
     updateChecklistAndHints();
     check(!guideNews() && guideEl().hidden, 'second snack order does not repeat c_snack_tray');
-    guidedTutorialActive = true;
     cup.layers = structuredClone(order.layers);
     for (let i = 0; i < order.ice; i++) addTopping('ice');
+    updateChecklistAndHints();
+    check(handOff(), 'second pastry does not trigger hand');
+    guidedTutorialActive = true;
     updateChecklistAndHints();
     // p18: the hand points at the pastry, so the step text is kept but the bubble stays hidden.
     check(guideEl().textContent.includes('Mochi') && !guideEl().textContent.includes('GIAO LY')
       && !guideNews() && el('tutPointer').style.display === 'block' && guideEl().hidden, 'snack step reminder still works after c_snack_tray seen');
     guidedTutorialActive = false;
 
-    // 2. Tray 2 pager: "✨ Mới!" when needed flavor lives on Tray 2, dismissed on switching to Tray 2
+    // 2. Point at the needed tray tab.
     prepCareerDay(9, { liquids: ['coffee', 'milk', 'matcha', 'strawberry', 'mango', 'taro'] });
     liquidTrayPage = 0;
     renderDispensers();
@@ -2782,30 +2953,59 @@ async function browserTests() {
     cup = createEmptyCup();
     renderOrderTicket();
     updateChecklistAndHints();
-    check(!guideEl().hidden && guideNews().includes('Mới!') && guideNews().includes(t('coach.tray_pager'))
-      && el('coachBubble').hidden, 'first Tray 2 liquid shows c_tray_pager in #pourGuide');
-    checkClearOfRim('c_tray_pager');
+    check(pointsAt(document.querySelector('#liquidTrayPager .tray-tab[data-tray-page="1"]'), 'pointer.switch'),
+      'first Tray 2 liquid points at tab');
     document.querySelector('#liquidTrayPager .tray-tab[data-tray-page="1"]').click();
     check(liquidTrayPage === 1 && profile.tutorials.c_tray_pager === true
-      && saved().tutorials.c_tray_pager === true && !guideNews(),
+      && saved().tutorials.c_tray_pager === true && handOff() && !guideNews(),
       'switching to Tray 2 dismisses c_tray_pager and saves');
     document.querySelector('#liquidTrayPager .tray-tab[data-tray-page="0"]').click();
-    check(!guideNews(), 'returning to Tray 1 does not repeat c_tray_pager');
+    check(handOff() && !guideNews(), 'returning to Tray 1 does not repeat c_tray_pager');
 
-    // 3. Mystery hint: "✨ Mới!" on first mystery order, dismissed on Hint tap or serving without Hint
+    // 3. Mystery rewards and hints share one row, including on the first visit.
     prepCareerDay(10);
     order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, true, 10, -1, { basic: true });
     dayState.queue[dayState.index] = order;
     cup = createEmptyCup();
     renderOrderTicket();
     updateChecklistAndHints();
-    check(!guideEl().hidden && guideNews().includes('Mới!') && guideNews().includes(t('coach.mystery_hint'))
-      && el('coachBubble').hidden, 'first mystery order shows c_mystery_hint in #pourGuide');
-    checkClearOfRim('c_mystery_hint');
-    el('orderChecklist').querySelector('.hint-reveal-btn').click();
+    const bar = () => el('orderChecklist').querySelector('.mystery-bar');
+    const hint = () => bar().querySelector('.hint-reveal-btn');
+    const fits = () => el('orderChecklist').scrollWidth <= el('orderChecklist').clientWidth + 1
+      && el('orderChecklist').scrollHeight <= el('orderChecklist').clientHeight + 1;
+    check(el('orderTitle').textContent === t('order.mystery') && guideEl().hidden && !guideNews()
+      && el('coachBubble').hidden, 'mystery badge alone, no guide');
+    check(el('orderQuote').textContent === order.recipe.riddle && el('orderQuote').clientHeight > 0
+      && el('orderQuote').scrollHeight <= el('orderQuote').clientHeight + 1, 'full riddle visible');
+    check(bar().firstElementChild.textContent === '🕵️ +15🪙' && hint().textContent.startsWith('💡 −5🪙')
+      && fits(), 'career reward and paid hint fit');
+    gameMode = 'endless';
+    updateChecklistAndHints();
+    check(bar().firstElementChild.textContent === '🕵️ +≈10🪙' && fits(), 'endless reward fits');
+    gameMode = 'challenge';
+    renderOrderTicket();
+    updateChecklistAndHints();
+    check(hint().disabled && hint().getAttribute('aria-label') === t('order.noHint')
+      && !el('orderTicket').textContent.includes('🪙') && guideEl().hidden, 'challenge locks hints and hides coins');
+    gameMode = 'career';
+    renderOrderTicket();
+    const liquid = order.layers[0].liquid;
+    const batches = profile.liquidBatches[liquid];
+    profile.liquidBatches[liquid] = [];
+    updateChecklistAndHints();
+    check(hint().disabled && hint().textContent === t('order.short') && !guideEl().hidden && fits(),
+      'shortage keeps warning and disables hint');
+    profile.liquidBatches[liquid] = batches;
+    profile.coins = 4;
+    updateChecklistAndHints();
+    check(!hint().disabled && hint().textContent.startsWith('💡 Miễn phí') && guideEl().hidden && fits(), 'free hint fits');
+    profile.coins = 5;
+    updateChecklistAndHints();
+    hint().click();
+    check(!bar() && profile.coins === 0, 'paid hint removes bar and charges five coins');
     check(order.mysteryRevealed === true && profile.tutorials.c_mystery_hint === true
       && saved().tutorials.c_mystery_hint === true && !guideNews(),
-      'clicking hint dismisses c_mystery_hint and saves');
+      'clicking hint saves c_mystery_hint');
     // Second mystery order does not repeat
     order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, true, 10, -1, { basic: true });
     dayState.queue[dayState.index] = order;
@@ -2816,7 +3016,7 @@ async function browserTests() {
     // Serving a mystery order without clicking Hint also marks c_mystery_hint seen
     profile.tutorials.c_mystery_hint = false;
     updateChecklistAndHints();
-    check(guideNews().includes(t('coach.mystery_hint')), 'mystery hint re-check before direct serve');
+    check(guideEl().hidden && bar(), 'mystery bar alone before direct serve');
     cup.layers = structuredClone(order.layers);
     for (let i = 0; i < order.ice; i++) addTopping('ice');
     serveDrink();
@@ -2830,7 +3030,7 @@ async function browserTests() {
     cup = createEmptyCup();
     cup.layers = [{ liquid: 'milk', amount: 0.3 }];
     updateChecklistAndHints();
-    check(!guideNews().includes(t('coach.trash')), 'day 1 never shows c_trash');
+    check(!wrongChip() && !trashGlow() && !guideNews(), 'day 1 never shows c_trash');
     click('btnTrash');
     check(profile.tutorials.c_trash === false, 'day 1 discard does not consume c_trash');
 
@@ -2840,15 +3040,13 @@ async function browserTests() {
     cup = createEmptyCup();
     cup.layers = [{ liquid: 'milk', amount: 0.25 }];
     updateChecklistAndHints();
-    check(!guideEl().hidden && guideNews().includes('Mới!') && guideNews().includes(t('coach.trash'))
-      && el('coachBubble').hidden, 'day 2 wrong liquid shows c_trash in #pourGuide');
-    checkClearOfRim('c_trash');
+    check(wrongChip() && trashGlow() && pointsAt(el('btnTrash'), 'pointer.trash'), 'day 2 wrong flavor points to remake');
     click('btnTrash');
-    check(profile.tutorials.c_trash === true && saved().tutorials.c_trash === true && !guideNews(),
+    check(profile.tutorials.c_trash === true && saved().tutorials.c_trash === true && handOff() && !trashGlow() && !wrongChip() && !guideNews(),
       'clicking Pha lại dismisses c_trash and saves');
     cup.layers = [{ liquid: 'milk', amount: 0.25 }];
     updateChecklistAndHints();
-    check(!guideNews(), 'subsequent wrong liquid does not repeat c_trash');
+    check(handOff() && wrongChip() && trashGlow() && !guideNews(), 'subsequent wrong liquid does not repeat c_trash');
     // Over-poured layer also triggers c_trash when unseen
     profile.tutorials.c_trash = false;
     const bacXiu = RECIPES.find(r => r.id === 'bac_xiu');
@@ -2857,11 +3055,12 @@ async function browserTests() {
     cup = createEmptyCup();
     cup.layers = [{ liquid: 'milk', amount: 0.80 }];
     updateChecklistAndHints();
-    check(guideNews().includes(t('coach.trash')), 'over-poured layer triggers c_trash');
+    check(pointsAt(el('btnTrash'), 'pointer.trash') && wrongChip() === el('orderChecklist').firstElementChild
+      && !el('orderChecklist').children[1].classList.contains('chip-short'), 'over-poured layer triggers c_trash');
     click('btnTrash');
     check(profile.tutorials.c_trash === true && !guideNews(), 'discarding over-poured cup dismisses c_trash');
 
-    // 5. Legacy save never sees any of the 4 in-shift "✨ Mới!" guides
+    // 5. Legacy saves skip in-shift guidance.
     prepCareerDay(10, { liquids: ['coffee', 'milk', 'matcha', 'strawberry', 'mango', 'taro'], legacy: true });
     ['snack_tray', 'tray_pager', 'mystery_hint', 'trash'].forEach(id => { profile.tutorials['c_' + id] = false; });
     liquidTrayPage = 0; renderDispensers();
@@ -2871,10 +3070,16 @@ async function browserTests() {
     cup = createEmptyCup();
     renderSnackTrayBar();
     updateChecklistAndHints();
-    check(!guideNews(), 'legacy save never shows tray_pager or snack_tray guide');
+    check(handOff() && !guideNews(), 'legacy save never shows tray_pager guide');
+    cup.layers = structuredClone(order.layers);
+    cup.iceScoops = order.ice;
+    cup.shakes = 3;
+    order.toppings = [];
+    updateChecklistAndHints();
+    check(handOff() && !guideNews(), 'legacy save never shows snack_tray guide');
     cup.layers = [{ liquid: 'coffee', amount: 0.3 }];
     updateChecklistAndHints();
-    check(!guideNews(), 'legacy save never shows trash guide');
+    check(handOff() && !wrongChip() && !trashGlow() && !guideNews(), 'legacy save never shows trash guide');
     order = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, true, 10, -1, { basic: true });
     dayState.queue[dayState.index] = order;
     cup = createEmptyCup();
@@ -2893,7 +3098,7 @@ async function browserTests() {
     renderSnackTrayBar();
     cup.layers = [{ liquid: 'coffee', amount: 0.3 }];
     updateChecklistAndHints();
-    check(!guideNews(), 'practice mode shows no shift_guide news');
+    check(!wrongChip() && !trashGlow() && !guideNews(), 'practice mode shows no shift_guide news');
     document.querySelector('#liquidTrayPager .tray-tab[data-tray-page="1"]').click();
     click('btnTrash');
     check(profile.tutorials.c_tray_pager === false && profile.tutorials.c_trash === false
@@ -3106,6 +3311,62 @@ async function browserTests() {
     showStartScreen();
   }
 
+  function testSteps() {
+    showStartScreen();
+    profile = SaveManager.reset();
+    click('btnStartPlay');
+    dayState.day = profile.day = 2;
+    profile.tutorials.favorite = true;
+    profile.tutorials.c_tray_pager = true;
+    MECHANIC_TUTORIALS.forEach(m => profile.tutorials[m.key] = true);
+    const list = el('orderChecklist');
+    function step(label) {
+      updateChecklistAndHints();
+      const active = list.querySelectorAll('.active-step');
+      check(label ? active.length === 1 && active[0].textContent.includes(label) : !active.length,
+        'ticket step ' + (label || 'complete'));
+    }
+    step(LIQUIDS[order.layers[0].liquid].short);
+    check(!el('pourGuide').hidden, 'day 2 shows basic steps');
+    dayState.day = profile.day = 3;
+    updateChecklistAndHints();
+    check(el('pourGuide').hidden, 'day 3 hides basic steps');
+    profile.tutorials.layer = false;
+    Object.assign(order, {
+      layers: [{ liquid: 'coffee', amount: .5 }, { liquid: 'milk', amount: .5 }],
+      ice: 2, needsShake: true, toppings: ['boba', 'cream'], snack: 'croissant'
+    });
+    step('①');
+    check(!el('pourGuide').hidden && el('pourGuide').querySelector('.guide-news'),
+      'day 3 still shows news');
+    profile.tutorials.layer = true;
+    cup.layers = [{ ...order.layers[0] }];
+    step('②');
+    updateServeButton();
+    check(Math.abs(parseFloat(el('btnServe').style.getPropertyValue('--serve-fill')) - 50 / .95) < .01,
+      'locked serve fill tracks the minimum');
+    cup.layers.push({ ...order.layers[1] });
+    for (let n = 0; n <= 3; n++) {
+      cup.iceScoops = n;
+      step(n < 2 ? '🧊' : '🌀');
+      const dots = list.querySelector('.ice-dots');
+      check(dots.children.length === Math.max(n, 2) && dots.querySelectorAll('i.on').length === n &&
+        dots.querySelectorAll('i.over').length === Math.max(0, n - 2) &&
+        dots.parentElement.getAttribute('aria-label').includes(n + '/2') &&
+        !dots.parentElement.textContent.includes('/'), 'ice dots and label ' + n);
+    }
+    cup.iceScoops = 2;
+    cup.shakes = 3;
+    step(TOPPINGS.boba.name);
+    cup.boba.push({});
+    step(TOPPINGS.cream.name);
+    cup.cream = true;
+    step(SNACKS.croissant.short);
+    cup.snack = order.snack;
+    step(null);
+    showStartScreen();
+  }
+
   function testTicketLayout() {
     showStartScreen();
     profile = SaveManager.reset();
@@ -3175,6 +3436,10 @@ async function browserTests() {
     check(el('orderChecklist').getAttribute('aria-label') === order.quote, 'request still read as a sentence by screen readers');
     const tk = el('orderTicket');
     check(tk.scrollHeight <= tk.clientHeight + 1, 'request chips fit the ticket');
+    order.ice = 1;
+    updateChecklistAndHints();
+    check(el('orderChecklist').querySelector('.ice-dots').parentElement.textContent.includes('▼'),
+      'less ice chip shows ▼');
     // Layered drink: liquid chips numbered bottom to top
     const layeredRec = [...RECIPES, ...SIGNATURE_RECIPES].find(r => r.layers.length >= 2);
     order = makeSingleOrder(layeredRec, CUSTOMERS[0], false, false, 6, -1, { basic: true });
@@ -4138,6 +4403,29 @@ async function browserTests() {
       el('result').textContent = 'PASS lid ' + checks.length;
       return;
     }
+    if (window.handOnly) {
+      await testShiftGuides();
+      el('result').textContent = 'PASS hand ' + checks.length;
+      return;
+    }
+    if (window.stepsOnly) {
+      testSteps();
+      testTicketLayout();
+      testRequestChips();
+      el('result').textContent = 'PASS steps ' + checks.length;
+      return;
+    }
+    if (window.shakeCueOnly) {
+      testShakeCue();
+      testTicketLayout();
+      el('result').textContent = 'PASS shake cue ' + checks.length;
+      return;
+    }
+    if (window.pourCueOnly) {
+      testPourCue();
+      el('result').textContent = 'PASS pour cue ' + checks.length;
+      return;
+    }
     if (window.openOnly) {
       testOpening();
       el('result').textContent = 'PASS opening ' + checks.length;
@@ -4627,7 +4915,7 @@ async function browserTests() {
       check(saved().career.index === 1, '95 percent accepted');
       await phaseTwo();
       await phaseThree();
-      if (!window.probeRetention) { await testJourney(); await testTales(); testGradFixes(); testReplay(); await testWorkshop(); await testOnboarding(); await testResultExit(); await testRewardAds(); await testToast(); testTicketLayout(); testRequestChips(); testOutOfStock(); testCozy(); }
+      if (!window.probeRetention) { await testJourney(); await testTales(); testGradFixes(); testReplay(); await testWorkshop(); await testOnboarding(); await testResultExit(); await testRewardAds(); await testToast(); testSteps(); testTicketLayout(); testRequestChips(); testOutOfStock(); testCozy(); }
       if (el('result').textContent === 'WAIT') el('result').textContent = 'PASS '+checks.length+' '+checks.join(', ');
       return;
     }

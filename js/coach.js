@@ -71,11 +71,11 @@ window.CoachGuide = (() => {
     { id: 'projects_tab', icon: '📐', lv: window.BaristaProjects?.UNLOCK_LEVEL ?? 25, scope: 'journal', target: '[data-journal="projects"]', priority: 95, textKey: 'coach.projects_tab' },
     { id: 'tales_tab', icon: '❤️', hearts: 50, scope: 'journal', target: '[data-journal="tales"]', priority: 95, textKey: 'coach.tales_tab' },
 
-    // In-shift "New!" guide flags (activated in hd-shift)
-    { id: 'snack_tray', icon: '🥐', day: 7, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.snack_tray', enabled: false },
-    { id: 'tray_pager', icon: '🔀', scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.tray_pager', enabled: false },
-    { id: 'mystery_hint', icon: '🕵️', day: 10, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.mystery_hint', enabled: false },
-    { id: 'trash', icon: '🗑️', day: 2, scope: 'shift_guide', target: null, priority: 0, textKey: 'coach.trash', enabled: false }
+    // In-shift guide flags retained for save migration
+    { id: 'snack_tray', icon: '🥐', day: 7, scope: 'shift_guide', target: null, priority: 0, textKey: null, enabled: false },
+    { id: 'tray_pager', icon: '🔀', scope: 'shift_guide', target: null, priority: 0, textKey: null, enabled: false },
+    { id: 'mystery_hint', icon: '🕵️', day: 10, scope: 'shift_guide', target: null, priority: 0, textKey: null, enabled: false },
+    { id: 'trash', icon: '🗑️', day: 2, scope: 'shift_guide', target: null, priority: 0, textKey: null, enabled: false }
   ];
 
   const MARKS_BY_ID = Object.fromEntries(MARKS.map((m) => [m.id, m]));

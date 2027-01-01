@@ -5,6 +5,7 @@ function createElement() {
     style: { setProperty(name, value) { this[name] = String(value); } },
     dataset: {}, childNodes: [],
     getContext: () => ({}),
+    querySelectorAll: () => [],
     classList: {
       add: name => classes.add(name),
       remove: name => classes.delete(name),

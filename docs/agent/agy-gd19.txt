@@ -1,0 +1,22 @@
+Bạn là game designer + front-end dev cho web game casual trên Poki, phản biện độc lập cho "Boba Paws Barista" (vanilla JS, canvas 2D; code: js/game.js, js/i18n.js (bảng vi bắt đầu dòng 2, en sau đó), js/coach.js, index.html, style.css; test: docs/browser-test.cjs, docs/i18n-test.cjs). Lịch sử: docs/agent/plan.md (giai đoạn 18 "tối giản chữ" vừa xong), docs/agent/research.md (mục "Khảo sát lần 15" là khảo sát trước của bạn).
+
+KHÔNG chạy bất kỳ lệnh terminal/Bash/PowerShell nào (sẽ bị từ chối và phiên bị hủy). Chỉ đọc file bằng công cụ đọc file. Trả lời bằng tiếng Việt, dạng markdown.
+
+## Bối cảnh
+Giai đoạn 18 đã làm xong: ẩn câu thoại ở đơn thường; khi bàn tay #tutPointer hiện thì ẩn #pourGuide; chip dặn riêng (+ viền tím, gạch ngang, ▲▼), số tầng ①②③ trên chip, chip thiếu hàng ✕/⚠️; tắt 12 coach; nút ? cho luật dài; test giới hạn từ (coach ≤8, guide ≤7, toast play ≤6, report ≤8). Hàm chính: updateChecklistAndHints(), updateTutorialPointer(), orderNewsLine()/shiftGuideNews() (dòng "✨ Mới!" trong #pourGuide), drawCupScene(), drawLid(), updateShakeButton(), isReducedMotion(), fitOrderTicket(), fitGuideBubble().
+
+Giai đoạn 18 đã HOÃN nhóm "dạy bằng hình thay chữ" (mục 4 và việc #7 trong khảo sát lần 15 của bạn):
+1. Vạch xanh trên ly lóe sáng / ripple khi mực nước vào vùng chuẩn (tín hiệu "thả tay").
+2. Số thứ tự ①②③ vẽ cạnh vạch trên ly (canvas), trùng với chip.
+3. Chip đá dạng chấm 🧊●●○ thay "0/2".
+4. Mũi tên cong quanh ly khi cần lắc + nút LẮC rung nhẹ + chấm tiến độ ●○○.
+5. Bàn tay trỏ tab Khay 2 / nút bánh lần đầu gặp (tag 1–2 từ) thay dòng "✨ Mới!" (coach.tray_pager, coach.snack_tray).
+6. Khách Ẩn Ý: hàng badge "🕵️ +15🪙 · 💡 −5🪙" thay câu hướng dẫn.
+
+## Câu hỏi
+A. Đọc code hiện tại (sau giai đoạn 18) và đánh giá từng việc 1–6: còn cần không (có việc nào code đã làm rồi không, ví dụ updateTutorialPointer đã trỏ tab khay khi bình nằm ở khay khác?), giá trị với người mới, công sức (S/M/L), rủi ro test. Ghi số dòng code cụ thể.
+B. Với mỗi việc nên làm: mô tả cách làm cụ thể (hàm nào, vẽ gì, điều kiện bật/tắt, tôn trọng isReducedMotion, không vỡ bố cục 320×568 / 390×844 / 1366×768), và sau khi làm thì khóa chữ nào có thể bỏ hoặc rút (guide.*, coach.*, pointer.*).
+C. Còn chỗ nào trong 10 phút đầu (Ngày 1–3) mà người chơi vẫn phải đọc chữ để hiểu, có thể thay bằng hình? Liệt kê tối đa 5, có số dòng.
+D. Đề xuất thứ tự làm và gộp thành 4–6 task có id ngắn (tiền tố p19-), mỗi task ghi file sửa, tiêu chí xong đo được, test cần sửa/thêm.
+E. Những gì KHÔNG nên làm (rủi ro hiệu năng canvas, rối mắt, trái với Poki).
+Phân biệt rõ điều bạn kiểm chứng trong code và điều là phán đoán.

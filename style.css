@@ -866,6 +866,11 @@ html.reduced-motion #customerVoice { animation: none; }
   color: #21662b;
 }
 
+.ice-dots { display: inline-flex; gap: 2px; }
+.ice-dots i { width: 7px; height: 7px; border: 1px solid #29618a; border-radius: 50%; }
+.ice-dots i.on { background: #29618a; }
+.ice-dots i.over { background: #c82e27; border-color: #c82e27; }
+
 .check-chip.active-step {
   background: #fff3c4;
   border-color: #e59819;
@@ -975,7 +980,9 @@ html.reduced-motion #customerVoice { animation: none; }
   opacity: 1;
   cursor: not-allowed;
   filter: none;
-  background: linear-gradient(180deg, #b9c4b4 0%, #97a491 100%);
+  background:
+    linear-gradient(to top, #52835b var(--serve-fill, 0%), transparent 0),
+    linear-gradient(180deg, #b9c4b4 0%, #97a491 100%);
   border-color: #76836f;
   box-shadow: 0 3px 0 #5f6b5a;
   color: #f7f9f3;
@@ -1005,6 +1012,7 @@ html.reduced-motion #customerVoice { animation: none; }
   text-shadow: 0 1px 1px rgba(60, 20, 10, 0.45);
   box-shadow: 0 3px 0 #5b3319;
 }
+.trash-btn.need-trash { box-shadow: 0 4px 0 #5b3319, 0 0 12px 4px #ff8066; }
 .trash-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #5b3319; }
 
 /* Left helper guide badge */
@@ -1595,7 +1603,20 @@ html.reduced-motion #customerVoice { animation: none; }
   min-width: 0;
 }
 .shake-btn.show { display: flex; }
-.shake-btn:active { transform: translateY(2px) scale(0.96); }
+.shake-ico { font-size: 18px; line-height: 1; }
+.shake-dots { display: flex; gap: 3px; align-items: center; height: 10px; }
+.shake-dots i { width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 50%; }
+.shake-dots i.on { background: currentColor; }
+.shake-btn.done .shake-dots i { display: none; }
+.shake-btn.done .shake-dots::after { content: '✓'; font-size: 14px; }
+.shake-btn.need-shake { box-shadow: 0 4px 0 #174c78, 0 0 12px 4px #6cc6ff; }
+.need-shake .shake-ico { animation: shake-icon .6s ease-in-out infinite; }
+@keyframes shake-icon {
+  25% { transform: rotate(-18deg); }
+  75% { transform: rotate(18deg); }
+}
+html.reduced-motion .shake-btn.need-shake { outline: 3px solid #174c78; box-shadow: none; }
+html.reduced-motion .need-shake .shake-ico { animation: none; }
 .shake-btn.done {
   background: #dcf5e0;
   border-color: #4ab359;
@@ -1652,6 +1673,17 @@ html.reduced-motion #customerVoice { animation: none; }
   padding: 1px 6px;
   border-radius: 99px;
   margin-right: 4px;
+}
+.mystery-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.hint-reveal-btn:disabled {
+  cursor: default;
+  background: #f5eee4;
+  border-color: #bba895;
 }
 .hint-reveal-btn {
   background: #fff3c4;
@@ -1957,6 +1989,11 @@ html.reduced-motion #customerVoice { animation: none; }
   background: rgba(255, 224, 102, 0.35);
   transform: translate(-50%, 50%) scale(0.4);
   animation: rippleBurst 0.9s ease-out infinite;
+}
+
+.tut-pointer.release-now .tut-ripple {
+  border-color: #3be066;
+  background: rgba(59, 224, 102, 0.35);
 }
 
 @keyframes handTapDown {
@@ -4158,8 +4195,8 @@ html.reduced-motion .coach-target {
 /* p18: the customer line is hidden on regular orders (chips already say it) */
 .order-ticket > .ticket-quote[hidden] { display: none; }
 /* p18-chips: special requests, removed toppings and stock problems shown on the chip itself */
-.check-chip.chip-mod { border-color: #8b5cf6; box-shadow: inset 0 0 0 1px #8b5cf6; }
-.check-chip.chip-mod:not(.done) { background: #efe7ff; color: #4c1d95; }
+.check-chip.chip-mod:not(.active-step) { border-color: #8b5cf6; box-shadow: inset 0 0 0 1px #8b5cf6; }
+.check-chip.chip-mod:not(.done, .active-step) { background: #efe7ff; color: #4c1d95; }
 .check-chip.chip-removed { text-decoration: line-through; opacity: .55; background: #eee; border-style: dashed; }
 .check-chip.chip-short { background: #ffe1e1; border-color: #e0533d; color: #8f1d12; }
 .check-chip.chip-warn { background: #fff6d6; border-color: #e5b319; }

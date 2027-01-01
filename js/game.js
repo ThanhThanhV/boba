@@ -3960,8 +3960,7 @@
     const inChallenge = gameMode === 'challenge';
 
     if (order.isMystery && !order.mysteryRevealed) {
-      const bonus = inChallenge ? '' : gameMode === 'endless' ? ' +≈10🪙' : ' +15🪙';
-      document.getElementById('orderTitle').innerHTML = `<span class="mystery-badge">${t('order.mystery')}${bonus}</span>${t('order.guess')}${loyalTag}`;
+      document.getElementById('orderTitle').innerHTML = `<span class="mystery-badge">${t('order.mystery')}</span>`;
       document.getElementById('orderQuote').textContent = order.recipe.riddle;
     } else if (order.isCritic) {
       document.getElementById('orderTitle').innerHTML = `<span class="critic-badge">${t('order.critic')}</span>${order.recipe.name}${loyalTag}`;
@@ -4133,6 +4132,9 @@
 
     const hidden = isMysteryHidden();
     const { missing: missingNow, shortOnLiquid } = getOrderShortage();
+    const shiftHints = gameMode === 'career' && !isLegacyPace() && !hidden && !order.serving;
+    const showMistakes = shiftHints && profile.day >= 2;
+    let snackTurn = false;
     // The next pouring step is the first layer not yet within tolerance. A layer can be "done" a little under
     // its mark, so once every layer is done the last one is topped up until the cup reaches the serve minimum.
     // Ice, shake and toppings come only after that, so the guide never points at a locked GIAO LY button.
@@ -4150,20 +4152,31 @@
     const neededToppings = new Set();
 
     if (hidden) {
+      const bar = document.createElement('div');
+      bar.className = 'mystery-bar';
+      if (gameMode !== 'challenge') {
+        const reward = document.createElement('span');
+        reward.className = 'check-chip';
+        reward.textContent = gameMode === 'endless' ? '🕵️ +≈10🪙' : '🕵️ +15🪙';
+        bar.appendChild(reward);
+      }
       const btn = document.createElement('button');
       btn.className = 'hint-reveal-btn';
       if (gameMode === 'challenge') {
-        btn.textContent = t('order.noHint');
+        btn.textContent = '💡 🔒';
+        btn.setAttribute('aria-label', t('order.noHint'));
         btn.disabled = true;
       } else if (missingNow.length) {
         btn.textContent = t('order.short');
         btn.disabled = true;
       } else {
-        btn.innerHTML = (profile.coins >= 5 ? t('order.hint') : t('order.freeHint'))
+        btn.setAttribute('aria-label', t(profile.coins >= 5 ? 'order.hint' : 'order.freeHint'));
+        btn.innerHTML = (profile.coins >= 5 ? '💡 −5🪙' : t('order.free'))
           + ' <span class="kbd-only kbd-inline">H</span>';
         btn.onclick = revealMysteryHint;
       }
-      listEl.appendChild(btn);
+      bar.appendChild(btn);
+      listEl.appendChild(bar);
     } else {
       // p18: the chips carry special requests, layer order and stock problems, so no sentence is needed.
       const base = isCustomizedOrder(order) ? order.recipe : null;
@@ -4173,11 +4186,21 @@
         chip.classList.add(blocking ? 'chip-short' : 'chip-warn');
         chip.prepend(blocking ? '✕ ' : '⚠️ ');
       };
+      let activeStep = null;
+      const stepChip = (done, pending = !done) => {
+        const chip = document.createElement('span');
+        chip.className = 'check-chip' + (done ? ' done' : '');
+        if (pending && !activeStep) {
+          activeStep = chip;
+          chip.classList.add('active-step');
+        }
+        return chip;
+      };
       order.layers.forEach((req, idx) => {
         const liq = LIQUIDS[req.liquid];
         const done = checkLayerDone(idx) && !(toppingUp && idx === stepLayerIdx);
-        const chip = document.createElement('span');
-        chip.className = 'check-chip' + (done ? ' done' : idx === stepLayerIdx ? ' active-step' : '');
+        const chip = stepChip(done, idx === stepLayerIdx);
+        if (showMistakes && isLayerMistaken(idx)) chip.classList.add('chip-short');
         const num = layered ? (['①', '②', '③', '④'][idx] || '') : '';
         chip.textContent = `${num}${done ? '✅' : liq.icon} ${liq.short} ${fmt(Math.round(req.amount * 100))}%`;
         if (!done && shortOnLiquid) stockMark(chip, liq.short, true);
@@ -4187,15 +4210,24 @@
 
       if (order.ice > 0) {
         const iceDone = cup.iceScoops === order.ice;
-        const chip = document.createElement('span');
-        chip.className = 'check-chip' + (iceDone ? ' done' : '');
-        chip.textContent = t('check.ice', { icon: iceDone ? '✅🧊' : '🧊', count: fmt(cup.iceScoops), total: fmt(order.ice) });
+        const chip = stepChip(iceDone, cup.iceScoops < order.ice);
+        chip.setAttribute('role', 'img');
+        chip.setAttribute('aria-label', t('check.ice', { icon: '🧊', count: fmt(cup.iceScoops), total: fmt(order.ice) }));
+        const dots = document.createElement('span');
+        dots.className = 'ice-dots';
+        for (let i = 0; i < Math.max(order.ice, cup.iceScoops); i++) {
+          const dot = document.createElement('i');
+          if (i < cup.iceScoops) dot.classList.add('on');
+          if (i >= order.ice) dot.classList.add('over');
+          dots.appendChild(dot);
+        }
+        chip.append('🧊', dots);
         if (base && order.ice !== base.ice) {
           chip.classList.add('chip-mod');
           chip.append(order.ice > base.ice ? ' ▲' : ' ▼');
         }
         listEl.appendChild(chip);
-        if (!iceDone && liquidsComplete) neededToppings.add('ice');
+        if (cup.iceScoops < order.ice && liquidsComplete) neededToppings.add('ice');
       } else {
         const noIceOk = cup.iceScoops === 0;
         const chip = document.createElement('span');
@@ -4205,14 +4237,20 @@
         listEl.appendChild(chip);
       }
 
+      if (order.needsShake) {
+        const shDone = cup.shakes >= 3;
+        const chip = stepChip(shDone);
+        chip.textContent = t('check.shake', { icon: shDone ? '✅' : '🌀', n: fmt(cup.shakes) });
+        listEl.appendChild(chip);
+      }
+
       order.toppings.forEach((tId) => {
         const t = TOPPINGS[tId];
         const hasIt = (tId === 'boba' && cup.boba.length > 0)
           || (tId === 'cream' && cup.cream)
           || (tId === 'berry' && cup.berry)
           || (tId === 'citrus' && cup.citrus);
-        const chip = document.createElement('span');
-        chip.className = 'check-chip' + (hasIt ? ' done' : '');
+        const chip = stepChip(hasIt);
         const added = base && !base.toppings.includes(tId);
         chip.textContent = `${added ? '+' : ''}${hasIt ? '✅' : t.icon} ${t.name}`;
         if (added) chip.classList.add('chip-mod');
@@ -4231,19 +4269,11 @@
         listEl.appendChild(chip);
       });
 
-      if (order.needsShake) {
-        const shDone = cup.shakes >= 3;
-        const chip = document.createElement('span');
-        chip.className = 'check-chip' + (shDone ? ' done' : '');
-        chip.textContent = t('check.shake', { icon: shDone ? '✅' : '🌀', n: fmt(cup.shakes) });
-        listEl.appendChild(chip);
-      }
-
       if (order.snack) {
         const sn = SNACKS[order.snack];
         const snDone = cup.snack === order.snack;
-        const chip = document.createElement('span');
-        chip.className = 'check-chip' + (snDone ? ' done' : '');
+        const chip = stepChip(snDone);
+        snackTurn = chip === activeStep;
         chip.textContent = `${snDone ? '✅' : sn.icon} ${sn.short}`;
         listEl.appendChild(chip);
       }
@@ -4292,8 +4322,7 @@
     } else if (missingNow.length) {
       guide.textContent = t('guide.short', { items: hidden ? t('guide.toppings') : missingNow.join(', ') });
     } else if (hidden) {
-      const bonus = gameMode === 'challenge' ? '' : gameMode === 'endless' ? t('guide.reward') : ' (+15 🪙)';
-      guide.textContent = t('guide.guess', { bonus });
+      guide.textContent = '';
     } else if (order.serving) {
       guide.innerHTML = t('guide.taste');
     } else if (neededLiquidId) {
@@ -4315,9 +4344,11 @@
         ? t('guide.practice')
         : t('guide.serve');
     }
-    updateTutorialPointer(neededLiquidId, neededToppings, shortOnLiquid, needSnack);
+    updateTutorialPointer(neededLiquidId, neededToppings, {
+      outOfStock: shortOnLiquid, needSnack, shiftHints, snackTurn, neededLiqPage
+    });
     const handShown = document.getElementById('tutPointer')?.style.display === 'block';
-    const news = orderNewsLine({ shortOnLiquid, hasMissing: missingNow.length > 0, neededLiqPage });
+    const news = orderNewsLine();
     if (news) {
       // One instruction at a time: when the hand already shows the step, the "New!" note replaces the
       // step line; without the hand (or when stock is short) the step stays under the note.
@@ -4327,15 +4358,15 @@
       span.textContent = news;
       guide.prepend(span);
     }
-    const basicStepsOn = gameMode === 'practice' || guidedTutorialActive || profile.day <= 5;
+    const basicStepsOn = gameMode === 'practice' || guidedTutorialActive || profile.day <= 2;
     // The guide hand already shows the step, so the bubble only stays for news or a stock problem.
-    guide.hidden = handShown
+    guide.hidden = hidden || handShown
       ? !news && !shortOnLiquid && !missingNow.length
-      : !basicStepsOn && !news && !missingNow.length && !hidden && !toppingUp;
+      : !basicStepsOn && !news && !missingNow.length && !toppingUp;
     fitGuideBubble(guide);
 
     document.getElementById('fillPctText').textContent = t('tray.percent', { n: fmt(Math.min(100, Math.round(getTotalFill() * 100))) });
-    // Counted in taps, like the "0/2 Đá" chip on the ticket (each tap drops 3 cubes).
+    // One tap per dot on the ticket (each tap drops 3 cubes).
     document.getElementById('iceCountText').textContent = t(cup.iceScoops === 1 ? 'tray.scoop' : 'tray.scoops', { n: fmt(cup.iceScoops) });
   }
 
@@ -4355,38 +4386,15 @@
       if (shouldSave) saveProfile();
     }
   }
-  function isCupMistaken() {
-    if (!order || !cup || order.serving || isMysteryHidden()) return false;
-    if (cup.layers.length > order.layers.length) return true;
-    const maxOver = getPerfectTolerance() + 0.045;
-    for (let i = 0; i < cup.layers.length; i++) {
-      const actual = cup.layers[i];
-      if (!actual || actual.amount <= 0.005) continue;
-      const req = order.layers[i];
-      if (!req || actual.liquid !== req.liquid) return true;
-      if (actual.amount > req.amount + maxOver) return true;
-    }
-    return false;
+  function isLayerMistaken(idx) {
+    const req = order.layers[idx], actual = cup.layers[idx];
+    if (idx === order.layers.length - 1 && cup.layers.length > order.layers.length) return true;
+    return !!actual && actual.amount > 0.005 &&
+      (actual.liquid !== req.liquid || actual.amount > req.amount + (getPerfectTolerance() + 0.045));
   }
-  function shiftGuideNews(ctx = {}) {
-    if (gameMode !== 'career' || isLegacyPace() || !order || order.serving || !profile?.tutorials) return '';
-    const hidden = isMysteryHidden();
-    const shortOnLiquid = !!ctx.shortOnLiquid;
-    const hasMissing = !!ctx.hasMissing;
-    if (!hidden && !shortOnLiquid && profile.day >= 2 && !profile.tutorials.c_trash && isCupMistaken()) {
-      return t('guide.new', { hint: t('coach.trash') });
-    }
-    if (hidden && !hasMissing && !profile.tutorials.c_mystery_hint) {
-      return t('guide.new', { hint: t('coach.mystery_hint') });
-    }
-    const neededLiqPage = typeof ctx.neededLiqPage === 'number' ? ctx.neededLiqPage : -1;
-    if (!hidden && !shortOnLiquid && neededLiqPage > 0 && neededLiqPage !== liquidTrayPage && !profile.tutorials.c_tray_pager) {
-      return t('guide.new', { hint: t('coach.tray_pager') });
-    }
-    if (!hidden && !shortOnLiquid && order.snack && !cup.snack && getSnackStock(order.snack) > 0 && !profile.tutorials.c_snack_tray) {
-      return t('guide.new', { hint: t('coach.snack_tray') });
-    }
-    return '';
+  function isCupMistaken() {
+    return !!order && !!cup && !order.serving && !isMysteryHidden()
+      && order.layers.some((_, idx) => isLayerMistaken(idx));
   }
   function isFirstFavoriteOrder(o) {
     // Not on the very first drink of the career: that one is only about learning to pour.
@@ -4394,14 +4402,12 @@
     return gameMode === 'career' && !!o && !veryFirst && !profile.tutorials?.favorite && !isMysteryHidden() && journal.likes(o, o.snack);
   }
   // A "new" line shown on top of the step guide for the whole order (a floating toast could be overwritten).
-  function orderNewsLine(ctx = {}) {
-    const shiftNews = shiftGuideNews(ctx);
-    if (shiftNews) return shiftNews;
+  function orderNewsLine() {
     if (isMysteryHidden()) return '';
     // The very first drink is taught by the hand alone; a "New!" note there is a second instruction.
     if (dayState?.day === 1 && dayState.index === 0 && gameMode === 'career') return '';
-    const fresh = newMechanicsIn(order);
-    if (fresh.length) return t('guide.new', { hint: t('guide.' + fresh[0].key) });
+    const fresh = newMechanicsIn(order).find(m => m.key !== 'shake');
+    if (fresh) return t('guide.new', { hint: t('guide.' + fresh.key) });
     if (isFirstFavoriteOrder(order)) return t('guide.favorite');
     return '';
   }
@@ -4416,12 +4422,16 @@
   function markMechanicsSeen(o) {
     if (o?.isMystery) markShiftGuideSeen('mystery_hint', false);
     if (isFirstFavoriteOrder(o)) profile.tutorials.favorite = true;
-    // Only the note that was shown counts as learned; the next one appears on a later order.
-    const first = newMechanicsIn(o)[0];
+    // The arrows teach shaking independently of the single text note.
+    const fresh = newMechanicsIn(o);
+    if (fresh.some(m => m.key === 'shake')) profile.tutorials.shake = true;
+    const first = fresh.find(m => m.key !== 'shake');
     if (first) profile.tutorials[first.key] = true;
   }
 
-  function updateTutorialPointer(neededLiquidId, neededToppings, outOfStock = false, needSnack = false) {
+  function updateTutorialPointer(neededLiquidId, neededToppings, {
+    outOfStock, needSnack, shiftHints, snackTurn, neededLiqPage
+  } = {}) {
     const ptr = document.getElementById('tutPointer');
     const tag = document.getElementById('tutActionTag');
     if (!ptr) return;
@@ -4430,8 +4440,16 @@
     const autoNewPlayer = gameMode === 'career' && dayState && dayState.day === 1 && dayState.index <= 1 && profile.stars < 6;
     const firstEncounter = newMechanicsIn(order).length > 0;
     const firstRefusal = outOfStock && !profile.tutorials.outOfStock;
+    const shiftTurn = shiftHints && !outOfStock && !pouringLiquid;
+    const remake = shiftTurn && profile.day >= 2 && isCupMistaken();
+    const firstTrash = remake && !profile.tutorials.c_trash;
+    const firstSwitch = shiftTurn && !remake && !profile.tutorials.c_tray_pager
+      && neededLiqPage >= 0 && neededLiqPage !== liquidTrayPage;
+    const firstSnack = shiftTurn && !remake && !profile.tutorials.c_snack_tray
+      && needSnack && snackTurn;
+    document.getElementById('btnTrash').classList.toggle('need-trash', remake);
     const showHand = !onStartScreen
-      && (autoNewPlayer || guidedTutorialActive || firstEncounter || firstRefusal)
+      && (autoNewPlayer || guidedTutorialActive || firstEncounter || firstRefusal || firstTrash || firstSwitch || firstSnack)
       && order && !order.serving
       && !isMysteryHidden()
       && !document.querySelector('.modal-overlay.open')
@@ -4450,6 +4468,9 @@
     if (outOfStock) {
       targetEl = document.getElementById('btnOutOfStock');
       label = t('pointer.out');
+    } else if (firstTrash) {
+      targetEl = document.getElementById('btnTrash');
+      label = t('pointer.trash');
     } else if (pouringLiquid) {
       // While player is actively holding a pour button, LOCK the hand on that button (never jump!)
       targetEl = document.querySelector(`.liquid-btn[data-liquid="${pouringLiquid}"]`);
@@ -4462,9 +4483,7 @@
       for (let i = 0; i < order.layers.length; i++) {
         cum += order.layers[i].amount;
         if (order.layers[i].liquid === pouringLiquid) {
-          // The top layer must also bring the cup to the serve minimum, or GIAO LY stays locked.
-          const isLast = i === order.layers.length - 1;
-          if (fill >= (isLast ? Math.max(cum - tol, getMinServeFill()) : cum - tol)) reached = true;
+          reached = fill >= pourZoneStart(i, cum, tol);
           break;
         }
       }
@@ -4480,11 +4499,10 @@
         label = t('hint.pointer');
         isHold = true;
       } else {
-        const p = getLiquidTrayIndex(neededLiquidId);
-        targetEl = document.querySelector(`#liquidTrayPager .tray-tab[data-tray-page="${p}"]`);
+        targetEl = document.querySelector(`#liquidTrayPager .tray-tab[data-tray-page="${neededLiqPage}"]`);
         label = t('pointer.switch');
       }
-    } else if (!neededToppings.has('ice') && order.needsShake && cup.shakes < 3) {
+    } else if (isShakeTurn()) {
       targetEl = document.getElementById('btnShake');
       label = t('pointer.shake', { n: fmt(3 - cup.shakes) });
     } else if (neededToppings && neededToppings.size > 0) {
@@ -4504,7 +4522,7 @@
       }
     } else if (needSnack) {
       targetEl = document.querySelector('#snackTrayBar .snack-btn.needed-hint');
-      label = t('pointer.add');
+      label = t('pointer.snack');
     } else {
       targetEl = document.getElementById('btnServe');
       label = t('pointer.serve');
@@ -4519,6 +4537,7 @@
     const rect = targetEl.getBoundingClientRect();
     const sc = currentFrameScale || 1;
     ptr.classList.toggle('hold-mode', isHold);
+    ptr.classList.toggle('release-now', isReleaseNow);
     if (tag) {
       tag.textContent = label;
       tag.classList.toggle('release-now', isReleaseNow);
@@ -4530,7 +4549,7 @@
     // (new players need to read "Cà phê" / "Đá viên"). Action buttons: press their middle so the hand
     // doesn't sit on the button stacked above (e.g. ĐÃ LẮC above GIAO LY).
     const onLid = targetEl.matches('.liquid-btn, .top-btn');
-    const onMiddle = targetEl.matches('#btnServe, #btnShake, #btnOutOfStock');
+    const onMiddle = targetEl.matches('#btnServe, #btnShake, #btnTrash, #btnOutOfStock');
     if (tag && onMiddle) tag.style.transform = '';
     ptr.classList.toggle('on-lid', onLid);
     ptr.classList.toggle('tag-left', onMiddle);
@@ -4552,19 +4571,29 @@
     }
   }
 
+  function isShakeTurn() {
+    return !!(order?.needsShake && cup && !cup.lidClosed && !isMysteryHidden() &&
+      cup.shakes < 3 && cup.iceScoops >= order.ice && getTotalFill() + 1e-8 >= getMinServeFill());
+  }
+
   function updateShakeButton() {
     const btn = document.getElementById('btnShake');
-    const txt = document.getElementById('shakeBtnText');
     const canShow = order && getTotalFill() >= 0.25 && (order.needsShake || isMysteryHidden());
     btn.classList.toggle('show', !!canShow);
-    const done = cup && cup.shakes >= 3;
-    btn.classList.toggle('done', !!done);
-    txt.textContent = done ? t('cup.done') : t('cup.shakes', { n: fmt(cup ? cup.shakes : 0) });
+    const n = cup?.shakes ?? 0;
+    btn.classList.toggle('need-shake', isShakeTurn());
+    btn.classList.toggle('done', n >= 3);
+    btn.querySelectorAll('.shake-dots i').forEach((dot, i) => dot.classList.toggle('on', i < n));
+    btn.setAttribute('aria-label', t('cup.shake') + ' ' + fmt(n) + '/3');
   }
 
   function getOrderTargetFill() {
     if (!order || !order.layers) return 1.0;
     return order.layers.reduce((sum, l) => sum + l.amount, 0);
+  }
+
+  function pourZoneStart(idx, cum, tol) {
+    return idx === order.layers.length - 1 ? Math.max(cum - tol, getMinServeFill()) : cum - tol;
   }
 
   function getMinServeFill() {
@@ -4577,6 +4606,7 @@
     const fill = getTotalFill();
     const minFill = getMinServeFill();
     const lockedByFill = fill + 1e-8 < minFill;
+    btn.style.setProperty('--serve-fill', (order && lockedByFill ? 100 * fill / minFill : 0) + '%');
     btn.disabled = !order || order.serving;
     btn.classList.toggle('locked', lockedByFill || !order || order.serving);
 
@@ -4844,6 +4874,7 @@
       saveProfile();
     }
     updateChecklistAndHints();
+    updateShakeButton();
     updateServeButton();
   }
 
@@ -5185,6 +5216,7 @@
     document.getElementById('fillPctText').textContent = t('tray.fill');
     document.getElementById('iceCountText').textContent = t('tray.ice');
     cup.lidClosed = true;
+    updateShakeButton();
     cup.lidStarted = performance.now();
     cup.lidAnim = motionCalm ? 1 : 0;
     window.BaristaAudio.playLidSnap();
@@ -6286,6 +6318,28 @@
     ctx.restore();
   }
 
+  function drawRipples(dt, zoneOnly) {
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      if (!!rp.zoneCup !== zoneOnly) continue;
+      rp.life -= dt;
+      if (rp.life <= 0 || (zoneOnly && (rp.zoneCup !== cup || cup.lidClosed || isReducedMotion()))) {
+        ripples.splice(i, 1);
+        continue;
+      }
+      const prog = 1 - rp.life / rp.maxLife;
+      const rx = rp.rx + (rp.maxRx - rp.rx) * prog;
+      ctx.save();
+      ctx.globalAlpha = (1 - prog) * 0.85;
+      ctx.strokeStyle = rp.color;
+      ctx.lineWidth = 2.4 * (1 - prog) + 0.6;
+      ctx.beginPath();
+      ctx.ellipse(rp.x, rp.y, rx, rx * 0.28, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawCupScene(dt, opts = {}) {
     const cupOnly = !!opts.cupOnly;
     if (!cupOnly) {
@@ -6747,21 +6801,7 @@
     ctx.restore(); // End clipped interior
 
     // Surface splash ripple rings
-    for (let i = ripples.length - 1; i >= 0; i--) {
-      const rp = ripples[i];
-      rp.life -= dt;
-      if (rp.life <= 0) { ripples.splice(i, 1); continue; }
-      const prog = 1 - rp.life / rp.maxLife;
-      const rx = rp.rx + (rp.maxRx - rp.rx) * prog;
-      ctx.save();
-      ctx.globalAlpha = (1 - prog) * 0.85;
-      ctx.strokeStyle = rp.color;
-      ctx.lineWidth = 2.4 * (1 - prog) + 0.6;
-      ctx.beginPath();
-      ctx.ellipse(rp.x, rp.y, rx, rx * 0.28, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
+    drawRipples(dt, false);
 
     // 5. Realistic Ridged 3D Whipped Cream Swirl — ALWAYS rests physically on the liquid surface!
     const surfSupportY = totalFill > 0.03
@@ -7173,17 +7213,31 @@
     if (cupOnly) return;
 
     // 9. Target Pour Lines
+    drawRipples(dt, true);
     if (!cup.lidClosed) {
       let cum = 0;
       const tol = getPerfectTolerance();
       const isNight = profile.branch === 2 || profile.journal.theme === 'night';
       const hidden = isMysteryHidden();
+      const reduced = isReducedMotion();
+      const now = performance.now();
+      const active = getActiveTargetLayerIndex();
+      // Non-enumerable so the day checkpoint's cup spread skips animation state.
+      if (!cup.zoneHitAt) Object.defineProperty(cup, 'zoneHitAt', { value: [] });
       order.layers.forEach((req, idx) => {
         cum += req.amount;
         const lineY = g.bottomY - Math.min(1.0, cum) * usableH;
-        const zoneHalfH = tol * usableH;
-        const inZone = Math.abs(totalFill - cum) <= tol;
-        const isDone = !hidden && checkLayerDone(idx);
+        const start = pourZoneStart(idx, cum, tol);
+        const correct = hidden || (cup.layers.length === idx + 1 && cup.layers[idx].liquid === req.liquid &&
+          (!pouringLiquid || pouringLiquid === req.liquid));
+        const inZone = correct && totalFill >= start && totalFill <= cum + tol;
+        const isDone = !hidden && idx < order.layers.length - 1 && cup.layers.length > idx + 1 && checkLayerDone(idx);
+        const green = isDone || inZone;
+        if (inZone && cup.zoneHitAt[idx] == null) {
+          cup.zoneHitAt[idx] = now;
+          if (!reduced) ripples.push({ zoneCup: cup, x: g.cx, y: fillSurfaceY, rx: 6,
+            maxRx: g.topHalfW, life: 0.32, maxLife: 0.32, color: '#3be066' });
+        }
         const liq = LIQUIDS[req.liquid];
 
         const rx = g.cx + g.topHalfW + 10;
@@ -7192,26 +7246,38 @@
           : inZone
           ? 'rgba(74, 179, 89, 0.65)'
           : 'rgba(245, 179, 36, 0.36)';
-        ctx.fillRect(rx - 4, lineY - zoneHalfH, 10, zoneHalfH * 2);
+        ctx.fillRect(rx - 4, lineY - tol * usableH, 10, (cum + tol - start) * usableH);
 
         ctx.save();
-        ctx.setLineDash([5, 4]);
-        ctx.strokeStyle = isDone || inZone ? '#3be066' : (isNight ? '#ffd464' : '#b86b14');
-        ctx.lineWidth = isDone || inZone ? 2.6 : 2;
+        const solid = green && reduced;
+        ctx.setLineDash(solid ? [] : [5, 4]);
+        ctx.strokeStyle = solid ? '#198342' : green ? '#3be066' : (isNight ? '#ffd464' : '#b86b14');
         ctx.beginPath();
         ctx.moveTo(g.cx - g.topHalfW + 6, lineY);
         ctx.lineTo(rx + 6, lineY);
+        if (inZone && !reduced && now - cup.zoneHitAt[idx] < 320) {
+          ctx.globalAlpha = 0.5 * (1 - (now - cup.zoneHitAt[idx]) / 320);
+          ctx.lineWidth = 9;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.lineWidth = solid ? 3.2 : green ? 2.6 : 2;
         ctx.stroke();
         ctx.restore();
 
+        ctx.save();
+        if (active >= 0 && idx > active) ctx.globalAlpha = 0.65;
         ctx.font = 'bold 10.5px sans-serif';
         ctx.fillStyle = isDone ? '#4cd964' : (isNight ? '#fff6e0' : '#4a2810');
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        const label = `${hidden ? '❓' : liq.icon} ${fmt(Math.round(cum * 100))}%`;
+        const number = order.layers.length > 1 ? String.fromCodePoint(0x2460 + idx) : '';
+        const label = `${number}${hidden ? '❓' : liq.icon} ${fmt(Math.round(cum * 100))}%`;
+        // Reserve the controls' 78px width, 10px inset and the pill padding.
+        const maxWidth = Math.max(1, cw - 88 - (rx + 9) - 6);
         if (profile.journal.theme === 'classic' && !isDone) {
           // Cream pill behind the label so it stays readable over brick, the counter edge or wood.
-          const w = ctx.measureText(label).width + 8;
+          const w = Math.min(maxWidth, ctx.measureText(label).width) + 8;
           ctx.save();
           ctx.fillStyle = 'rgba(255, 248, 232, 0.88)';
           ctx.beginPath();
@@ -7224,11 +7290,35 @@
           ctx.lineJoin = 'round';
           ctx.lineWidth = 3;
           ctx.strokeStyle = isNight || isDone ? '#372845' : '#fff6dd';
-          ctx.strokeText(label, rx + 9, lineY);
+          ctx.strokeText(label, rx + 9, lineY, maxWidth);
           ctx.restore();
         }
-        ctx.fillText(label, rx + 9, lineY);
+        ctx.fillText(label, rx + 9, lineY, maxWidth);
+        ctx.restore();
       });
+    }
+
+    if (isShakeTurn()) {
+      const sway = motionCalm ? 0 : 3 * Math.sin(waveTime * 3);
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(g.cx + side * (g.topHalfW - 4), g.topY + g.cupH * .55 + side * sway);
+        ctx.scale(side, side);
+        ctx.beginPath();
+        ctx.moveTo(0, -20);
+        ctx.quadraticCurveTo(15, 0, 0, 20);
+        ctx.lineTo(0, 10);
+        ctx.moveTo(0, 20);
+        ctx.lineTo(10, 17);
+        ctx.lineCap = ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.strokeStyle = '#1265ab';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // 10. Particles (liquid droplets + glossy highlight + sparkles)
@@ -7517,7 +7607,7 @@
       tab.onclick = () => {
         if (p === activePage) return;
         window.BaristaAudio.playPop();
-        onSelect(p);
+        onSelect(p, tab.classList.contains('has-needed'));
       };
       pagerEl.appendChild(tab);
     }
@@ -7550,10 +7640,10 @@
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
       liqRow.appendChild(btn);
     });
-    renderTrayPager(document.getElementById('liquidTrayPager'), liqPages, liquidTrayPage, (p) => {
+    renderTrayPager(document.getElementById('liquidTrayPager'), liqPages, liquidTrayPage, (p, needed) => {
       stopPouring();
       liquidTrayPage = p;
-      if (p > 0) markShiftGuideSeen('tray_pager', true);
+      if (p > 0 || needed) markShiftGuideSeen('tray_pager', true);
       renderDispensers('liquids');
       updateChecklistAndHints();
     });
