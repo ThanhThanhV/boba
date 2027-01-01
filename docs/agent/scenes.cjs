@@ -46,8 +46,21 @@ const SCENES = {
   mystery: `prep(10); use(RECIPES.find(r => r.riddle), { mystery: true }); refresh();`,
   restock4: `showStartScreen(); profile = SaveManager.reset(); profile.day = 4; profile.needsRestock = true; profile.coins = 160; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); hideStartScreen(); openRestockModal(4);`,
   report2: `prep(2); dayState.servedCount = 5; dayState.earnedSales = 120; dayState.starsSum = 13; dayState.reviews = Array.from({ length: 5 }, () => ({ stars: 3, walkout: false })); finishDay();`,
-  shop3: `showStartScreen(); profile = SaveManager.reset(); profile.day = 3; profile.coins = 200; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); hideStartScreen(); openShopModal('equipment');`
+  shop3: `showStartScreen(); profile = SaveManager.reset(); profile.day = 3; profile.coins = 200; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); hideStartScreen(); openShopModal('equipment');`,
+  // Journey of the first 10 minutes
+  day1first: `showStartScreen(); profile = SaveManager.reset(); document.getElementById('btnStartPlay').click();`,
+  report1: `showStartScreen(); profile = SaveManager.reset(); document.getElementById('btnStartPlay').click(); dayState.servedCount = 4; dayState.earnedSales = 96; dayState.starsSum = 11; dayState.reviews = Array.from({ length: 4 }, () => ({ stars: 3, walkout: false })); finishDay();`,
+  custom2: `prep(2, { tut: { custom: false } }); const b = RECIPES.find(r => r.id === 'boba_milk'); use(b, { set: { ice: 4, toppings: ['cream'], hasToppingMod: true } }); order.quote = orderQuote(b, order.ice, order.toppings, null); refresh();`,
+  vip5: `prep(5); order = makeSingleOrder(RECIPES.find(r => r.id === 'iced_coffee') || RECIPES[1], CUSTOMERS[1], true, false, 5, -1, { basic: true }); dayState.queue[dayState.index] = order; cup = createEmptyCup(); renderOrderTicket(); refresh();`,
+  quests4: `prep(4); openQuestsModal('shift');`,
+  recipes4: `prep(4); openRecipesModal('recipes');`,
+  journal5: `showStartScreen(); profile = SaveManager.reset(); profile.day = 5; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); openJournal('week');`,
+  settings3: `prep(3); openSettingsModal();`,
+  help: `prep(2); openHelpModal();`,
+  modes6: `showStartScreen(); profile = SaveManager.reset(); profile.day = 6; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); showStartScreen(); document.getElementById('btnModes').click();`,
+  challenges9: `showStartScreen(); profile = SaveManager.reset(); profile.day = 9; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); openChallengesModal();`
 };
+const only = process.env.SCENES ? new Set(process.env.SCENES.split(',')) : null;
 
 (async () => {
   let ws; const pf = path.join(udir, 'DevToolsActivePort');
@@ -63,7 +76,7 @@ const SCENES = {
   await send('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: 1, mobile: +w < 800 });
   await send('Page.navigate', { url: 'file:///' + path.join(dir, 'index.html').replace(/\\/g, '/') }); await sleep(4000);
   await ev(`localStorage.clear()`); await send('Page.reload'); await sleep(4000);
-  for (const [name, code] of Object.entries(SCENES)) {
+  for (const [name, code] of Object.entries(SCENES).filter(([n]) => !only || only.has(n))) {
     const res = await ev(`window.__dbg(${JSON.stringify(PREP + code + '; "ok"')})`);
     await sleep(900);
     const r = await send('Page.captureScreenshot', { format: 'png' });

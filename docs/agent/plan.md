@@ -1,6 +1,6 @@
-# Giai đoạn 20: Sửa lỗi thấy được trong ảnh thật, dọn chữ lặp, ổn định bộ test
+# Giai đoạn 21: Soát hành trình 10 phút đầu ở 3 khổ màn hình
 
-Nguồn: khảo sát lần 17 của Gemini trong [research.md](research.md) (câu hỏi ở [agy-gd20.txt](agy-gd20.txt)), dựa trên 10 ảnh chụp thật ở [ui-shots-gd20/](ui-shots-gd20/). Ảnh do script dựng cảnh [scenes.cjs](scenes.cjs) của tech lead chụp, không cần sửa code game. Plan giai đoạn 19 lưu tại [plan-gd19.md](plan-gd19.md).
+Nguồn: khảo sát lần 18 của Gemini trong [research.md](research.md) (câu hỏi ở [agy-gd21.txt](agy-gd21.txt)), dựa trên 42 ảnh ở [ui-shots-gd21/](ui-shots-gd21/) (14 cảnh × 390×844, 320×568, 1366×768), chụp bằng [scenes.cjs](scenes.cjs). Plan giai đoạn 20 lưu tại [plan-gd20.md](plan-gd20.md).
 
 Nhánh gốc `nguoi-moi-onboarding`, làm thẳng trên nhánh. Không tạo nhánh, không tạo worktree.
 
@@ -9,107 +9,104 @@ Nhánh gốc `nguoi-moi-onboarding`, làm thẳng trên nhánh. Không tạo nh�
 - **Codex viết code.** Mỗi lần chỉ làm một task, theo thứ tự bên dưới.
   - **Chỉ chạy test liên quan đến task. KHÔNG chạy toàn bộ bộ test.**
   - **KHÔNG `git commit`, `git push`, `git add`. Không đổi hay tạo nhánh.**
-- **Tech lead (Claude):** review diff, chạy test liên quan và chụp lại ảnh sau mỗi task; sửa tối đa 2 vòng. **Việc chạy đủ bộ test là của tech lead**, chạy một lần ở cuối giai đoạn.
+- **Tech lead (Claude):** review diff, chạy test liên quan, chụp lại cảnh bằng `scenes.cjs` sau mỗi task; sửa tối đa 2 vòng. **Việc chạy đủ bộ test là của tech lead**, chạy một lần ở cuối giai đoạn.
 
 ## Ràng buộc chung
 
-- **Không đổi kinh tế, không sửa logic ngày trong `js/game.js`.** Việc cố định ngày chỉ làm trong sandbox `vm` của script mô phỏng.
-- **Không ẩn cảnh báo ngoại lệ** trong nhập kho (`⚠️ Còn 1 ngày`, `HẾT HÀNG`, `Chưa nhập`) và giá bán bánh.
-- **Thời tiết không chuyển sang chỉ icon vị.** Người mới cần tên vị.
-- **Không xóa entry trong `CoachGuide.MARKS`**, không đổi cấu trúc save.
-- **Test không được "né" lỗi:** vẫn kiểm `visibility` và `animationPlayState` thật ở test màn tiêu đề.
-- Test giới hạn từ của giai đoạn 18 (`i18n-test`) vẫn phải đạt. Khóa i18n không còn dùng thì xóa cả vi và en.
-- 320×568, 390×844, 1366×768 không vỡ bố cục. **Cache `?v=` file nào sửa thì đặt `barista83`**, không bao giờ giảm.
+- **Không đổi kinh tế:** không sửa `CUSTOM_TOPPING_IDS`, tỷ lệ đơn dặn riêng, `forecastStock()`. `economy.cjs` / `journey-balance.cjs` (đã cố định ngày) phải giữ stamps 103.1, xp 7.68, career 486→492, endless 581→418.
+- **Không đổi ưu tiên toàn cục của `BaristaGoals.getNextGoal()`**: HUD trong ca vẫn nhắc quà hôm nay trước; chỉ chỉnh ở phạm vi báo cáo cuối ngày.
+- **Không thiết kế lại desktop**; không biến `#desktopQuests` thành nút nhận thưởng.
+- **Không ẩn phần mã sao lưu** trong Cài đặt vào `<details>`; không thêm lại chữ giải thích dài.
+- Test giới hạn từ (`i18n-test`) vẫn đạt. Khóa i18n không còn dùng thì xóa cả vi và en.
+- 320×568, 390×844, 1366×768 không vỡ bố cục. **Cache `?v=` file nào sửa thì đặt `barista84`**, không bao giờ giảm.
 
 ## Quyết định của tech lead (đồng ý / không đồng ý với Gemini)
 
 **Đồng ý (đã kiểm chứng trong ảnh hoặc code):**
-- Thẻ quà điểm danh ở màn tiêu đề bị ép mỗi dòng một chữ, do `.btn-main { width:100% }` mà `.start-today-claim` thiếu `width:auto` (ảnh mystery/shake bản đầu, tech lead phát hiện).
-- Bàn tay trỏ `#btnTrash` che chữ GIAO LY ([trash_390x844.png](ui-shots-gd20/trash_390x844.png)).
-- Nhập kho lặp `HSD: 3 ngày`, `Dùng hôm nay`, `Tồn kho:`, `Sẵn có:` dù tiêu đề mục đã ghi; dòng thời tiết rớt một chữ ([restock4_390x844.png](ui-shots-gd20/restock4_390x844.png)).
-- Cửa hàng: `(Lv.0/5)` rớt dòng không đều, dòng bảo trì rớt chữ `ly).` ([shop3_390x844.png](ui-shots-gd20/shop3_390x844.png)).
-- Mô phỏng kinh tế phụ thuộc ngày: `todayIsoDate()` dùng `new Date()` (`js/game.js:2241`), `dailyHotRecipe()` dùng ngày đó để chọn món hot cho hàng chờ (`js/game.js:3052`). Hai script mô phỏng mới giả lập `Math.random`, chưa giả lập `Date`.
-- Test `title hidden and paused after fade` chờ bằng vòng `delay(25)` giới hạn 1,5 s (`docs/browser-test.cjs:1948`), dễ hụt ở 1366×768.
+- **Báo cáo Ngày 1 mâu thuẫn:** `finishDay()` tăng `profile.day` lên 2 trước khi vẽ báo cáo, nên nút mục tiêu ra "Nhận quà hôm nay" trong khi dòng quà ghi "Ngày 2". Báo cáo Ngày 2 có 2 lời kêu gọi nhận cùng một quà; quay lại báo cáo từ modal Nhiệm vụ không vẽ lại ([report1_390x844.png](ui-shots-gd21/report1_390x844.png)).
+- **Cài đặt cắt mất nút Đóng** ở 1366×768 và 320×568 ([settings3_1366x768.png](ui-shots-gd21/settings3_1366x768.png)).
+- **Nhập kho: thẻ lòi dưới nút dính "Mở Quán"** ở 320×568 ([restock4_320x568.png](ui-shots-gd21/restock4_320x568.png)).
+- **Khay topping hiện 🔒** khi kho 0 và chưa công thức nào dùng (`js/game.js:1225`), trong khi đơn dặn riêng có thể gọi topping đó và màn nhập kho gợi ý mua.
+- **Sổ quán: "Tuần kế tiếp" lặp tuần hiện tại** khi `journal.since` là 0 (`js/journal.js:178`, `js/journal-view.js:12`). Người chơi mới ít gặp nhưng save cũ có thể gặp.
+- **Nút "Nâng cấp" chỉ rộng nửa hàng** khi nút quảng cáo ẩn (báo cáo Ngày 1).
+- **Desktop:** bảng phụ hai bên vẫn sáng khi mở modal; dòng mục tiêu "chạm nhận" ở bảng phải không bấm được; khay topping khóa vẫn hiện phím `R`/`T`; modal danh sách chật hơn cả trên điện thoại.
+- **Chữ/bố cục nhỏ:** dòng món hot ở màn tiêu đề căn giữa lệch với 2 dòng còn lại; dòng "Ngày mai" rớt 1 chữ; Hướng dẫn chèn thẻ phím tắt giữa bước 3 và 4; icon `🧋` cho topping không khớp `✨` ở nhập kho; danh sách Thử thách rớt dòng và lặp 2 ổ khóa.
 
 **Không đồng ý / để sau:**
-- **Chip `🕵️ +15🪙` trông giống nút:** chỉ đổi kiểu cho khác nút gợi ý (nền trong suốt, không viền nổi), gộp vào `p20-hand-trash` vì cùng là chỉnh hiển thị nhỏ. Không đổi bố cục.
-- **Khay Kem tươi sáng cùng lúc với nút LẮC; chip ② vẫn sáng khi ly đã tràn; dòng "Nhận quà" lặp trên báo cáo:** để sau. Đều không sai luật, và sửa dễ gây hồi quy test.
-- **Bàn tay trỏ ngang bằng cách xoay SVG:** đồng ý hướng làm, nhưng tiêu chí xong đo bằng vị trí (không đè `#btnServe`, nằm trong khung); tech lead chụp ảnh xác nhận hướng ngón tay.
+- **Nhiệm vụ "Mix Riêng hoặc Tùy chỉnh" xuất hiện Ngày 4:** để sau, vì đổi bể nhiệm vụ có thể ảnh hưởng kinh tế.
+- **Dòng gợi ý vai trò trong modal Chế độ:** không thêm, giữ tối giản.
 
 ---
 
 ## Thứ tự task
 
-### `p20-title-gift`: sửa thẻ quà điểm danh ở màn tiêu đề
+### `p21-report-gift`: báo cáo ngày nói nhất quán về quà
 
-**File:** `style.css`, `index.html` (cache), `docs/browser-test.cjs`.
+**File:** `js/game.js`, `js/goals.js` (nếu cần tùy chọn), `style.css`, `index.html` (cache), `docs/browser-test.cjs`.
 
-1. `.start-today-claim`: thêm `width: auto; white-space: nowrap;`. `.start-today-row span`: `flex: 1 1 auto; min-width: 0; text-align: left;`.
-2. Bỏ rule trùng `#dayModal .start-today-claim { width:auto; }` nếu không còn cần.
-3. Thêm test: khi thẻ quà hiện ở màn tiêu đề, nút `#btnStartCheckin` rộng dưới 45% hàng, không đè chữ, chữ tối đa 2 dòng.
+1. Báo cáo Ngày 1: mục tiêu trên báo cáo đánh giá "tab Hôm nay đã mở chưa" theo ngày của báo cáo (`dayState.day`), nên không hiện "Nhận quà hôm nay"; dòng hé lộ quà Ngày 2 giữ nguyên.
+2. Báo cáo Ngày 2+: khi nút `[Nhận]` trong `#dayComeback` đang hiện, nút mục tiêu không lặp lời nhận cùng quà đó (hiện mục tiêu kế tiếp).
+3. `restoreUnderlyingModal()`: khi mở lại `#dayModal`, vẽ lại `renderDayComeback()` và `renderReportGoal()`.
+4. `.day-actions`: nút còn lại chiếm cả hàng khi nút quảng cáo ẩn.
 
-**Tiêu chí xong:** ở 3 kích thước, thẻ quà đọc được trên 1–2 dòng; báo cáo ngày giữ nguyên bố cục.
+**Tiêu chí xong:** báo cáo Ngày 1 không chứa "Nhận quà hôm nay"; báo cáo Ngày 2 chỉ có 1 lời kêu gọi nhận quà; nhận quà qua modal Nhiệm vụ rồi quay lại thì báo cáo cập nhật ngay; nút Nâng cấp rộng đủ hàng ở Ngày 1.
 **Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs`, `VIEWPORT=1366,768 node docs/browser-test.cjs`
 
-### `p20-hand-trash`: bàn tay không che nút GIAO LY
+### `p21-settings-restock`: Cài đặt luôn thấy nút Đóng, nhập kho không lòi thẻ
 
-**File:** `js/game.js`, `style.css`, `index.html` (cache), `docs/browser-test.cjs`.
+**File:** `index.html`, `style.css`, `js/i18n.js`, `docs/browser-test.cjs`.
 
-1. Khi bàn tay trỏ `#btnTrash` hoặc `#btnOutOfStock`: trỏ ngang từ bên trái nút (class `point-right`), có bản tĩnh cho reduced motion.
-2. Dùng cỡ tay nhỏ (như `.on-lid`) cho `.tray-tab` và `.snack-btn`, đầu ngón không đè chữ `Khay 2`.
-3. Chip thưởng `🕵️ +15🪙` ở đơn Ẩn Ý đổi kiểu để không giống nút bấm.
-4. Thêm test: khi trỏ `#btnTrash` / `#btnOutOfStock`, khung `#tutPointer` không giao với `#btnServe` và nằm trọn trong `#gameFrame`; các check `pointsAt()` cũ vẫn đạt.
+1. `#settingsModal`: phần nội dung cuộn, chân cố định chứa `#btnBackToTitle` và nút Đóng; nút xuất mã sao lưu vừa 1 dòng (rút `save.export` nếu cần). `focusExportSave()` vẫn đưa `#btnExportSave` vào khung nhìn.
+2. `#restockModal`: vùng dưới nút dính `#btnConfirmOpenDay` được che kín, không lộ thẻ hàng; bản thu gọn Ngày 2–3 không đổi.
 
-**Tiêu chí xong:** ảnh `trash` thấy rõ chữ GIAO LY; test mới đạt ở 320×568 và 390×844.
-**Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs`
+**Tiêu chí xong:** ở 3 khổ, nút Đóng của Cài đặt bấm được ngay khi mở (không cần cuộn); nhập kho Ngày 4 không lộ thẻ dưới nút.
+**Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs`, `VIEWPORT=1366,768 node docs/browser-test.cjs`, `node --test docs/i18n-test.cjs`
 
-### `p20-restock-clean`: nhập kho bỏ chữ lặp
+### `p21-journal-lock`: Sổ quán không lặp tuần; khay topping không khóa sai
 
-**File:** `js/game.js`, `js/i18n.js`, `js/recipes.js`, `index.html` (cache), `docs/browser-test.cjs`.
+**File:** `js/journal-view.js`, `js/game.js`, `index.html` (cache), `docs/browser-test.cjs` hoặc `docs/journal-test.cjs`.
 
-1. Thời tiết: bỏ tiền tố `Thời tiết (...):`, hiện `☀️ Nắng Đẹp · {mô tả}`; rút nhẹ mô tả nhưng giữ tên vị. Xóa `stock.weather` nếu không còn dùng.
-2. Đồ uống: chỉ hiện pill HSD khi có ngoại lệ (hết hàng, còn 1 ngày, còn ít hơn HSD chuẩn).
-3. Topping: bỏ pill `Dùng hôm nay` khi có hàng (xóa `stock.today` nếu không còn dùng); vẫn hiện `Chưa nhập` khi trống.
-4. Bỏ tiền tố `Tồn kho:` / `Sẵn có:` / `Trong tủ:` (`stock.cups`, `stock.portions`, `stock.case` thành dạng `<b>4.0</b>/12 ly`); rút `stock.days`, `stock.last`, `stock.sell`.
-5. Thêm test: lô còn đủ HSD không có pill; lô còn 1 ngày có pill cảnh báo; topping có hàng không có `Dùng hôm nay`.
+1. `JournalView.week()`: "Tuần kế tiếp" tính từ tuần hiện tại, không lặp tuần hiện tại khi `journal.since` là 0.
+2. `refreshDispenserStockBadges()`: từ ngày có đơn dặn riêng (`paceDay('custom')`), topping trong danh sách có thể được gọi khi dặn riêng không hiện 🔒 khi kho 0 (hiện `0`, hoặc `HẾT` nếu đơn đang cần), khớp với màn nhập kho. Trước ngày đó giữ như cũ.
 
-**Tiêu chí xong:** nhập kho Ngày 4 không còn chữ lặp ở trạng thái bình thường; cảnh báo ngoại lệ vẫn hiện.
-**Kiểm tra:** `node docs/browser-test.cjs`, `node --test docs/i18n-test.cjs`, `node docs/vi-context.cjs`, `node docs/audit.cjs`
+**Tiêu chí xong:** Sổ quán với `since = 0` hiện 2 sự kiện khác nhau; Ngày 3+ đơn dặn riêng cần Lát dâu khi kho 0 thì khay hiện `HẾT`, không 🔒.
+**Kiểm tra:** `node docs/browser-test.cjs`, `node --test docs/journal-test.cjs`
 
-### `p20-shop-gear`: thanh nấc cấp thiết bị, dòng bảo trì gọn
+### `p21-desktop-polish`: desktop gọn và bấm được
 
-**File:** `js/game.js`, `js/i18n.js`, `style.css`, `index.html` (cache), `docs/browser-test.cjs`.
+**File:** `index.html`, `style.css`, `js/game.js`, `docs/browser-test.cjs`.
 
-1. Bỏ `(Lv.x/5)` khỏi tên thiết bị; thêm `.equip-pips` 5 nấc (3 thường + 2 Bậc Thầy tách nhóm, khóa trước Lv.12), `aria-label="Lv.x/5"`.
-2. Rút `gear.condition`, `gear.stable`, `gear.weak`, `gear.worn` để dòng bảo trì vừa 1 dòng ở 390×844.
-3. Thêm test: đủ 5 nấc, số nấc sáng bằng cấp hiện tại, tên không còn `(Lv.`; giá mua thường và Bậc Thầy không đổi.
+1. Khi có modal mở: `.desktop-panel` mờ đi (`opacity` thấp, `pointer-events: none`); reduced motion chỉ hạ `opacity`.
+2. `#desktopGoal` thành nút bấm, chạy cùng hành động với `#goalStrip`. `#desktopQuests` vẫn chỉ đọc.
+3. `#desktopQuests`: số tiến độ không rớt dòng lẻ.
+4. Khay topping đang khóa không hiện nhãn phím tắt.
+5. Modal danh sách (`#recipesModal`, `#challengesModal`, `#questsModal`, `#settingsModal`) rộng thêm chút trên desktop để bù thanh cuộn (khoảng 376px), không ảnh hưởng điện thoại.
 
-**Tiêu chí xong:** tab Thiết bị gọn, tiến trình 3+2 nhìn là hiểu; mua nâng cấp như cũ.
-**Kiểm tra:** `node docs/browser-test.cjs`, `node --test docs/i18n-test.cjs`, `node docs/audit.cjs`
+**Tiêu chí xong:** ở 1366×768, mở modal thì bảng phụ mờ và không bấm được; bấm `#desktopGoal` mở đúng modal; khay khóa không có `R`/`T`; Sổ công thức không rớt lẻ icon/giá.
+**Kiểm tra:** `VIEWPORT=1366,768 node docs/browser-test.cjs`, `node docs/browser-test.cjs`
 
-### `p20-test-stable`: cố định ngày trong mô phỏng, sửa test chập chờn
+### `p21-copy-polish`: căn lề và chữ nhỏ
 
-**File:** `docs/economy.cjs`, `docs/journey-balance.cjs`, `docs/browser-test.cjs`. **Không sửa `js/`.**
+**File:** `style.css`, `index.html`, `js/i18n.js`, `js/game.js`, `docs/browser-test.cjs`.
 
-1. Đưa `Date` cố định vào `env` của `vm.runInNewContext` trong 2 script (mặc định `2027-01-01` lúc 12:00 giờ địa phương, cho đổi bằng biến `SIM_DATE`), kèm một kiểm tra `todayIsoDate()` trả đúng ngày đó.
-2. Test `title hidden and paused after fade`: chờ 1 frame rồi `finish()` transition qua `getAnimations()`, vẫn kiểm `visibility === 'hidden'` và `animationPlayState === 'paused'`.
+1. Màn tiêu đề: dòng món hot căn trái như 2 dòng còn lại; dòng "Ngày mai" cân dòng (`text-wrap: balance`).
+2. Hướng dẫn: thẻ phím tắt xuống sau bước 5; `help.expiry` và `stock.summary` dùng `✨` cho topping (vi và en).
+3. Thử thách: phần thưởng tách dòng riêng; màn khóa chỉ còn 1 ổ khóa mỗi hàng.
 
-**Tiêu chí xong:** `economy.cjs` ra career 486→492, endless 581→418; `journey-balance.cjs` ra stamps 103.1, xp ≈ 7.68 — chạy ngày nào cũng vậy; đặt `SIM_DATE` khác thì số đổi (chứng minh hook chạy thật); test màn tiêu đề đạt 3 lần liên tiếp ở 1366×768.
-**Kiểm tra:** `node docs/economy.cjs`, `node docs/journey-balance.cjs`, `SIM_DATE=2027-01-02 node docs/economy.cjs`, `VIEWPORT=1366,768 node docs/browser-test.cjs`
+**Tiêu chí xong:** 3 dòng thẻ hôm nay thẳng lề trái; bước 1–5 liền nhau trước thẻ phím tắt; mỗi thẻ thử thách mô tả và thưởng tách 2 dòng, 1 ổ khóa.
+**Kiểm tra:** `node docs/browser-test.cjs`, `node --test docs/i18n-test.cjs`, `node docs/vi-context.cjs`
 
 ---
 
 ## Bộ test đầy đủ (tech lead chạy ở cuối)
 
-`node --test docs/*-test.cjs`, `node docs/browser-test.cjs` (ở 320,568, 390,844, 1366,768), `node docs/audit.cjs`, `node docs/journey-balance.cjs`, `node docs/economy.cjs`, `node docs/vi-context.cjs`, `node scripts/build-poki.cjs`. Chụp lại toàn bộ cảnh bằng `docs/agent/scenes.cjs` để so trước/sau, thêm cảnh màn tiêu đề Ngày 2 có thẻ quà.
+`node --test docs/*-test.cjs`, `node docs/browser-test.cjs` (ở 320,568, 390,844, 1366,768), `node docs/audit.cjs`, `node docs/journey-balance.cjs`, `node docs/economy.cjs`, `node docs/vi-context.cjs`, `node scripts/build-poki.cjs`. Chụp lại 14 cảnh ở 3 khổ vào `ui-shots-gd21/after/`.
 
 ## Ghi chú kết quả
 
-- **Người viết code:** Codex, mỗi lần một task theo thứ tự. Tech lead review diff, chạy test liên quan và chụp lại ảnh sau mỗi task.
-- **Sửa sau review (vòng 1):**
-  - `p20-hand-trash`: vòng gợn sóng của bàn tay trỏ ngang nằm lệch dưới nút Pha lại; đã dời ra đầu ngón tay (chỉ sửa CSS).
-  - `p20-restock-clean`: nhãn ngoại lệ `stock.days` bị rút thành `{n} ngày` dễ hiểu nhầm; đổi thành `Còn {n} ngày` / `{n}d left`.
-- **Ảnh sau khi sửa:** [ui-shots-gd20/after/](ui-shots-gd20/after/) ở 390×844 và 320×568, thêm cảnh màn tiêu đề (`title2`).
-- **Bộ test đầy đủ:** unit 156 (155 pass, 1 skip); browser PASS 1551 (390×844), 1550 (320×568), 1547 (1366×768, lần đầu đã qua); audit PASS; vi-context OK; build 1.761.724 byte, 73 file.
-- **Kinh tế** (đã cố định ngày mô phỏng 2027-01-01): journey stamps 103.1, xp 7.68; economy career 486→492, endless 581→418. Trùng mốc giai đoạn 18. `SIM_DATE=2027-01-02` cho career 483→488, chứng tỏ cơ chế cố định ngày hoạt động.
-- **Còn thấy trong ảnh (để sau):** dòng "🔜 Ngày mai: …" ở màn tiêu đề có thể rớt một chữ khi danh sách dài (ví dụ "Trà Đào Cam").
+- **Người viết code:** Codex, mỗi lần một task theo thứ tự. Tech lead review diff, chạy test liên quan, chụp lại cảnh sau mỗi task.
+- **Sửa sau review (vòng 1):** `p21-copy-polish`: thêm `text-wrap: balance` làm dòng "Ngày mai" tách đôi cụm "Trang / trí"; đã bọc mỗi mục liền một khối, chỉ xuống dòng ở dấu "·" (màn tiêu đề, báo cáo ngày, bảng desktop).
+- **Ảnh sau khi sửa:** [ui-shots-gd21/after/](ui-shots-gd21/after/), 14 cảnh × 3 khổ.
+- **Bộ test đầy đủ:** unit 156 (155 pass, 1 skip); browser PASS 1574 (390×844), 1573 (320×568), 1570 (1366×768); audit PASS; vi-context OK; build 1.763.853 byte, 73 file.
+- **Kinh tế:** stamps 103.1, xp 7.68; career 486→492, endless 581→418 (khớp mốc).
+- **Để sau:** nhiệm vụ "Mix Riêng hoặc Tùy chỉnh" xuất hiện từ Ngày 4; dòng mô tả Thử thách vẫn có thể rớt "(2 khách)" xuống dòng.

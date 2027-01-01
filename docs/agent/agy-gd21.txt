@@ -1,0 +1,31 @@
+Bạn là game designer + UX reviewer cho web game casual trên Poki, phản biện độc lập cho "Boba Paws Barista" (vanilla JS; code: js/game.js, js/i18n.js (bảng vi bắt đầu dòng 2, en sau đó), js/goals.js, js/daily-meta.js, js/journal-view.js, index.html, style.css; test: docs/browser-test.cjs). Lịch sử: docs/agent/plan.md (giai đoạn 20 vừa xong), docs/agent/research.md (mục "Khảo sát lần 17" là khảo sát trước của bạn).
+
+KHÔNG chạy bất kỳ lệnh terminal/Bash/PowerShell nào (sẽ bị từ chối và phiên bị hủy). Chỉ đọc file bằng công cụ đọc file (kể cả ảnh PNG). Trả lời bằng tiếng Việt, dạng markdown.
+
+## Mục tiêu
+Soát bằng ảnh toàn bộ hành trình 10 phút đầu của người chơi mới (Ngày 1–9), ở 3 khổ màn hình, tìm chỗ gây khó hiểu, mâu thuẫn, vỡ bố cục, hoặc làm người chơi mất hứng. Các giai đoạn 18–20 đã tối giản chữ và dạy bằng hình, không cần đề xuất lại những việc đó.
+
+## Ảnh (tiếng Việt), hãy MỞ XEM
+Thư mục docs/agent/ui-shots-gd21/, mỗi cảnh có 3 khổ: _390x844.png (điện thoại), _320x568.png (điện thoại nhỏ), _1366x768.png (desktop):
+- title2: màn tiêu đề Ngày 3 (thẻ quà điểm danh, món hot, dòng "Ngày mai").
+- day1first: ly đầu tiên Ngày 1 (bàn tay chỉ dẫn).
+- report1: báo cáo cuối Ngày 1. Tech lead thấy có vẻ mâu thuẫn: dòng "🎁 Ngày 2: điểm danh +40 · món Hot" (hiểu là mai mới nhận) và nút mục tiêu "Sẵn sàng! Nhận quà hôm nay 🎁 →" ngay dưới. Hãy đọc code (renderDayComeback, renderReportGoal trong js/game.js; js/goals.js; js/daily-meta.js) để xác định điều gì thật sự xảy ra khi bấm.
+- custom2: đơn dặn riêng đầu tiên Ngày 2 (chip tím +, gạch ngang, chấm đá ▲).
+- vip5: khách VIP Ngày 5 (ngày cao điểm).
+- report2: báo cáo Ngày 2.
+- restock4: nhập kho Ngày 4.
+- quests4: modal Nhiệm vụ & Hạng quán.
+- recipes4: Sổ công thức.
+- journal5: Sổ quán tab Tuần.
+- settings3: Cài đặt.
+- help: Hướng dẫn.
+- modes6: modal Chế độ chơi Ngày 6.
+- challenges9: danh sách Thử thách Ngày 9.
+Ảnh được dựng bằng script (docs/agent/scenes.cjs), nên vài số liệu (xu 300, sao 40) là giả lập, không phải lỗi.
+
+## Câu hỏi
+A. Với từng cảnh: liệt kê vấn đề thấy được (ảnh + khổ + vị trí + mức độ Cao/Trung bình/Thấp), kèm nguyên nhân trong code nếu tìm được (file:dòng). Phân biệt điều thấy trong ảnh/code và phán đoán. Bỏ qua chi tiết chỉ là do dữ liệu giả lập.
+B. Riêng khổ desktop 1366×768: khoảng trống hai bên, bảng phụ bên trái, modal — có gì nên tận dụng hoặc sửa để người chơi desktop thấy game "hoàn chỉnh" hơn không? Chỉ đề xuất việc nhỏ, không thiết kế lại.
+C. Riêng vấn đề report1 (quà Ngày 2 vs "Nhận quà hôm nay"): giải thích luồng thật và đề xuất cách nói nhất quán.
+D. Gộp thành 4–6 task có id ngắn (tiền tố p21-), mỗi task ghi file sửa, tiêu chí xong đo được, test cần sửa/thêm. Thứ tự: lỗi Cao trước.
+E. Những gì KHÔNG nên làm.
