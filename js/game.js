@@ -660,7 +660,7 @@
   };
   const GATE_KEYS = ['shop', 'rnd', 'practice', 'journal', 'endless', 'challenges'];
   const isLegacyPace = () => profile?.tutorials?.pace === 'legacy';
-  const isDailyTabOpen = () => isLegacyPace() || profile.day >= 2;
+  const isDailyTabOpen = (day = profile.day) => isLegacyPace() || day >= 2;
   const paceDay = (key) => PACE[isLegacyPace() ? 'legacy' : 'v2'][key];
   // Shop items that go on sale on a given day, or earlier once the café has enough stars.
   const SALE = {
@@ -1044,6 +1044,20 @@
     const items = tomorrowItems(day);
     return items.length ? t('start.tomorrow', { items: items.join(' · ') }) : '';
   }
+  function renderTomorrow(element, label) {
+    element.hidden = !label;
+    element.replaceChildren();
+    if (!label) return;
+    // Keep the prefix with the first item and allow wrapping only after each dot.
+    const parts = label.split(' · ');
+    parts.forEach((part, i) => {
+      const span = document.createElement('span');
+      span.className = 'tomorrow-item';
+      span.textContent = part + (i < parts.length - 1 ? ' ·' : '');
+      if (i) element.append(' ');
+      element.append(span);
+    });
+  }
   function applyFeatureGates() {
     for (const [key, ids] of Object.entries(FEATURE_BUTTONS)) {
       const open = isFeatureOpen(key);
@@ -1078,9 +1092,7 @@
       .map(id => document.getElementById(id)).filter(button => !button.hidden);
     modes.hidden = !buttons.length;
     modes.classList.toggle('just-unlocked', buttons.some(b => b.classList.contains('just-unlocked')));
-    const teaser = document.getElementById('startLocked');
-    teaser.textContent = tomorrowLabel(profile.day);
-    teaser.hidden = !teaser.textContent;
+    renderTomorrow(document.getElementById('startLocked'), tomorrowLabel(profile.day));
   }
   function markUnlockSeen(key) {
     if (!isFeatureOpen(key) || !isFreshUnlock(key)) return;
@@ -1216,13 +1228,18 @@
     });
 
     let unlocked;
-    document.querySelectorAll('.top-btn').forEach((btn) => {
+    document.querySelectorAll('.top-btn').forEach((btn, i) => {
       const id = btn.dataset.top;
       const tag = btn.querySelector('.stock-tag');
       const unlimited = !active || TOPPINGS[id].unlimited;
       const count = unlimited ? Infinity : getToppingStock(id);
-      if (count === 0) unlocked ??= getUnlockedRecipes();
-      const locked = count === 0 && !unlocked.some(r => r.toppings.includes(id));
+      let locked = false;
+      if (count === 0 && !(profile.day >= paceDay('custom') && CUSTOM_TOPPING_IDS.includes(id))) {
+        unlocked ??= getUnlockedRecipes();
+        locked = !unlocked.some(r => r.toppings.includes(id));
+      }
+      if (locked || !KEY_TOPPINGS[i]) delete btn.dataset.kbd;
+      else btn.dataset.kbd = KEY_TOPPINGS[i];
       const name = TOPPINGS[id].name;
       btn.title = t(locked ? 'tray.locked' : 'tray.tap', { name });
       btn.setAttribute('aria-label', locked ? btn.title : name);
@@ -2350,7 +2367,7 @@
     if (gameMode === 'challenge' && challengeState) {
       const st = challengeState.stage;
       const pct = Math.round((challengeState.index / Math.max(1, st.count)) * 100);
-      goalText.textContent = `${st.icon} ${st.title} · ${challengeState.index}/${st.count} ${t('meta.drinks')} · ${st.desc}`;
+      goalText.textContent = `${st.icon} ${challengeState.index}/${st.count} · ${t('challenge.' + st.type + '.desc')}`;
       goalFill.style.width = `${pct}%`;
       return;
     }
@@ -3341,12 +3358,13 @@
       const earned = profile.challenges.stars[String(st.id)] || 0;
       const row = document.createElement('div');
       row.className = 'challenge-row' + (earned > 0 ? ' cleared' : !unlocked ? ' locked' : '');
-      const starStr = earned > 0 ? '⭐'.repeat(earned) + '☆'.repeat(3 - earned) : (unlocked ? '☆☆☆' : '🔒');
+      const starStr = earned > 0 ? '⭐'.repeat(earned) + '☆'.repeat(3 - earned) : (unlocked ? '☆☆☆' : '');
       row.innerHTML = `
         <div class="shop-ico">${st.icon}</div>
         <div class="shop-info">
           <div class="t">${st.title}<span class="challenge-stars">${starStr}</span></div>
-          <div class="d">${st.desc} · <span class="nowrap">${t('challenge.first')}: +${st.rewardCoins}🪙</span> · <span class="nowrap">3⭐: +${st.rewardTickets3Star}🎟️</span></div>
+          <div class="d">${st.desc}</div>
+          <div class="d"><span class="nowrap">${t('challenge.first')}: +${st.rewardCoins}🪙</span> · <span class="nowrap">3⭐: +${st.rewardTickets3Star}🎟️</span></div>
         </div>
       `;
       const btn = document.createElement('button');
@@ -3925,7 +3943,10 @@
     quests.replaceChildren();
     for (const q of dayState.quests) {
       const row = document.createElement('p');
-      row.textContent = shiftTitle(q) + ' · ' + fmt(q.progress) + '/' + fmt(q.target) + (q.claimed ? ' ✓' : '');
+      const count = document.createElement('span');
+      count.className = 'nowrap';
+      count.textContent = fmt(q.progress) + '/' + fmt(q.target) + (q.claimed ? ' ✓' : '');
+      row.append(shiftTitle(q), count);
       const bar = document.createElement('progress');
       bar.max = q.target;
       bar.value = q.progress;
@@ -3933,9 +3954,7 @@
       quests.appendChild(row);
     }
     byId('desktopGoal').textContent = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).text;
-    const tomorrow = tomorrowLabel(dayState.day);
-    byId('desktopTomorrow').hidden = !tomorrow;
-    byId('desktopTomorrow').textContent = tomorrow;
+    renderTomorrow(byId('desktopTomorrow'), tomorrowLabel(dayState.day));
   }
 
   function renderOrderTicket() {
@@ -5713,9 +5732,16 @@
     return items.length ? t('start.tomorrow', { items: items.join(' · ') }) : '';
   }
 
+  function getReportGoal() {
+    const offersGift = !document.getElementById('dayComeback').hidden && !document.getElementById('btnDayCheckin').hidden;
+    return window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA, {
+      skipDaily: !isDailyTabOpen(dayState.day) || offersGift
+    });
+  }
+
   function renderReportGoal() {
     const button = document.getElementById('btnDayNextGoal');
-    const goal = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA);
+    const goal = getReportGoal();
     button.textContent = t(goal.ready ? 'report.ready' : 'report.next', { goal: goalLabel(goal) });
     button.classList.toggle('ready', goal.ready);
     button.style.setProperty('--goal-progress', goal.pct + '%');
@@ -5732,7 +5758,10 @@
     document.getElementById('btnStartSettings').classList.toggle('has-save-warning', warning);
     if (gameMode === 'career' && document.getElementById('dayModal').classList.contains('open')) {
       const visible = !document.getElementById('daySaveWarning').hidden;
-      if (visible !== warning) renderDayComeback();
+      if (visible !== warning) {
+        renderDayComeback();
+        renderReportGoal();
+      }
     }
   }
 
@@ -5918,7 +5947,6 @@
     updateWorkshopReport();
     updateGraduationReport();
     updateProjectReport();
-    renderReportGoal();
     document.getElementById('btnDayJournal').textContent = eventBonus
       ? t('report.won')
       : `📊 ${t('gate.journal')} · ${event.icon} ${event.title} ${Math.min(event.target, event.progress)}/${event.target}`;
@@ -5994,12 +6022,11 @@
     adBtn.dataset.bonus = adBonus;
     syncRewardButtons();
 
-    const news = document.getElementById('dayUnlockNews');
-    news.textContent = reportTomorrow(dayState.day);
-    news.hidden = !news.textContent;
+    renderTomorrow(document.getElementById('dayUnlockNews'), reportTomorrow(dayState.day));
     renderFriendMoments();
     if (gameMode === 'career') careerReports++;
     renderDayComeback();
+    renderReportGoal();
     applyFeatureGates();
     document.getElementById('btnStartNextDay').textContent = t('report.tomorrow', { n: dayState.day + 1 });
     document.getElementById('dayModal').classList.add('open');
@@ -7665,11 +7692,10 @@
       toppingTrayPage * TOPPINGS_PER_TRAY,
       (toppingTrayPage + 1) * TOPPINGS_PER_TRAY
     );
-    topSlice.forEach((top, i) => {
+    topSlice.forEach((top) => {
       const btn = document.createElement('button');
       btn.className = 'top-btn';
       btn.dataset.top = top.id;
-      if (KEY_TOPPINGS[i]) btn.dataset.kbd = KEY_TOPPINGS[i];
       btn.innerHTML = window.DockArt.createToppingTrayHTML(top)
         + `<span class="stock-tag">${top.unlimited ? '∞' : '×0'}</span>`;
       btn.onclick = () => addTopping(top.id, false);
@@ -8353,7 +8379,7 @@
             <span class="bt">🏪 ${b.name}</span>
             <span style="font-size:11px;font-weight:800;color:#b7740c;">${t('shop.requires', { n: b.reqStars })}</span>
           </div>
-          <div class="bd">${b.desc} • ${t('shop.rent', { n: b.rent })}</div>
+          <div class="bd">${b.desc} <span class="nowrap">· ${t('shop.rent', { n: b.rent })}</span></div>
         `;
         const btn = document.createElement('button');
         btn.className = 'shop-buy' + (owned ? ' owned' : '');
@@ -8951,7 +8977,8 @@
     else startEndlessMode();
   };
 
-  document.getElementById('goalStrip').onclick = () => {
+  function handleGoalClick() {
+    if (document.querySelector('.modal-overlay.open')) return;
     if (gameMode === 'practice') return practicePicker();
     if (gameMode === 'challenge') return openChallengesModal();
     if (gameMode === 'endless') return;
@@ -8963,13 +8990,14 @@
     } else {
       openShopModal('branches');
     }
-  };
+  }
+  document.getElementById('goalStrip').onclick = handleGoalClick;
+  document.getElementById('desktopGoal').onclick = handleGoalClick;
 
   document.getElementById('btnDayNextGoal').onclick = () => {
     window.BaristaAudio.playPop();
     if (window.BaristaGoals) {
-      const goal = window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA);
-      runGoalAction(goal.action);
+      runGoalAction(getReportGoal().action);
     } else {
       openShopModal('branches');
     }
@@ -9080,6 +9108,8 @@
     if (pendingRestockDay) {
       openRestockModal(pendingRestockDay);
     } else if (gameMode === 'career' && dayState && !dayState.active) {
+      renderDayComeback();
+      renderReportGoal();
       document.getElementById('dayModal').classList.add('open');
       syncSaveWarning();
       if (window.CoachGuide) window.CoachGuide.syncCoach('day_report', { day: dayState.day });

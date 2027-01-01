@@ -31,7 +31,22 @@ test('Cozy Mode explains the missing speed bonus in both languages', () => {
 test('day 1 previews the configured check-in reward and daily hot drink in both languages', () => {
   const reward = { label: '+73 🪙' };
   assert.equal(load('?lang=vi').t('report.day2Preview', reward), '🎁 Ngày 2: điểm danh +73 🪙 · món Hot');
-  assert.equal(load('?lang=en').t('report.day2Preview', reward), '🎁 Day 2: check in +73 🪙 · Hot drink');
+  assert.equal(load('?lang=en').t('report.day2Preview', reward), '🎁 Day 2: daily gift +73 🪙 · Hot drink');
+});
+
+test('English separates Busy days from Rush and uses consistent café terms', () => {
+  const { en } = load().tables;
+  for (const key of ['play.rush', 'pace.k.rush', 'stock.firstRush', 'stock.rush']) {
+    assert.match(en[key], /busy day/i, key);
+  }
+  assert.match(en['start.rush'], /Rush/);
+  for (const [key, value] of Object.entries(en)) {
+    assert.doesNotMatch(value, /purple chips|\bpp\b|customers?|Riddle guests|Cat Helper|Décor|Tea Shop|Besties?|\bsnacks?\b|\btreats\b|\bbranches\b/i, key);
+  }
+  const { BRANCHES, SHOP_RANKS, EQUIPMENT } = loadCatalog().BARISTA_DATA;
+  for (const café of BRANCHES) assert.equal(en['branch.' + café.id], '☕ ' + café.name_en);
+  assert.equal(SHOP_RANKS.find(rank => rank.id === 'C').name_en, 'Trending Café');
+  assert.equal(EQUIPMENT.find(item => item.id === 'helper').name_en, 'Helper Cat 🐱');
 });
 
 test('set bonus and signature badges use translations', () => {
@@ -105,6 +120,37 @@ function loadCatalog() {
   return window;
 }
 
+test('English copy contains no Vietnamese accents or unexpected untranslated keys', () => {
+  const { vi, en } = load().tables;
+  const shared = new Set([
+    'app.title', 'app.logo', 'app.ribbon', 'combo.perfect', 'book.lab', 'gate.rnd',
+    'keys.toppingKeys', 'keys.snackKeys', 'keys.space', 'keys.enter', 'keys.h',
+    'goal.challenge', 'check.ice', 'order.mix', 'order.vipBadge', 'play.added', 'practice.withXp',
+    'score.liquid', 'score.ice', 'score.toppings', 'tray.percent', 'tray.scoop', 'tray.scoops',
+    'unlock.level', 'counter.level', 'counter.board', 'tray.fill', 'tray.ice', 'save.schema',
+    'plan.guests', 'stock.stepEach', 'stock.qtyVal', 'stock.costLine', 'report.next', 'proj.intro'
+  ]);
+  function checkEnglish(value, path) {
+    const copy = value.normalize('NFC').replace(/(?<!\p{L})cafés?(?!\p{L})/giu, '');
+    assert.doesNotMatch(copy, /[àáâãèéêìíòóôõùúýăđĩũơưạ-ỹ]/iu, path + ': ' + value);
+  }
+  for (const [key, value] of Object.entries(en)) {
+    checkEnglish(value, key);
+    if (value === vi[key]) assert.ok(shared.delete(key), 'Untranslated: ' + key);
+  }
+  assert.deepEqual([...shared], [], 'Remove obsolete shared keys');
+
+  function scanCatalog(data, path, english = false) {
+    for (const [key, value] of Object.entries(data)) {
+      const field = path + '.' + key;
+      const isEnglish = english || key.endsWith('_en');
+      if (value && typeof value === 'object') scanCatalog(value, field, isEnglish);
+      else if (isEnglish && typeof value === 'string') checkEnglish(value, field);
+    }
+  }
+  scanCatalog(loadCatalog().BARISTA_DATA, 'BARISTA_DATA');
+});
+
 test('each customer has two short reactions per star rating in both languages', () => {
   const { CUSTOMERS } = loadCatalog().BARISTA_DATA;
   const { vi, en } = load().tables;
@@ -120,6 +166,23 @@ test('each customer has two short reactions per star rating in both languages', 
   }
 });
 
+test('dock labels follow language switches on the same ingredients', () => {
+  const window = loadCatalog();
+  const { LIQUIDS, TOPPINGS } = window.BARISTA_DATA;
+  const labels = {
+    coffee: ['Cà phê', 'Coffee'], milk: ['Sữa', 'Milk'], matcha: ['Matcha', 'Matcha'],
+    strawberry: ['Dâu', 'Berry'], mango: ['Đào cam', 'Peach'], taro: ['Khoai môn', 'Taro'],
+    soda: ['Soda', 'Soda'], ice: ['Đá', 'Ice'], boba: ['Trân châu', 'Boba'],
+    cream: ['Kem', 'Cream'], berry: ['Lát dâu', 'Berries'], citrus: ['Cam chanh', 'Citrus']
+  };
+  for (const lang of ['vi', 'en', 'vi']) {
+    window.I18N = load('?lang=' + lang);
+    for (const item of [...Object.values(LIQUIDS), ...Object.values(TOPPINGS)]) {
+      assert.equal(item.short, labels[item.id][lang === 'vi' ? 0 : 1], item.id);
+    }
+  }
+});
+
 test('catalog copy follows language changes on existing references and defaults to vi', () => {
   const window = loadCatalog();
   const data = window.BARISTA_DATA;
@@ -127,7 +190,7 @@ test('catalog copy follows language changes on existing references and defaults 
   const bacXiu = data.RECIPES.find(r => r.id === 'bac_xiu');
   assert.equal(bacXiu.name, 'Bạc Xỉu 2 Tầng');
   window.I18N = load('?lang=en');
-  assert.equal(bacXiu.name, 'Bạc Xỉu (sweet milk coffee)');
+  assert.equal(bacXiu.name, 'Sweet Milk Coffee');
   assert.equal(data.LIQUIDS.coffee.short, 'Coffee');
   for (const group of Object.values(data)) {
     for (const item of Object.values(group)) {

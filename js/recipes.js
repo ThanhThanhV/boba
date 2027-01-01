@@ -67,11 +67,11 @@ window.BARISTA_DATA = {
   },
 
   TOPPINGS: {
-    ice: { id: 'ice', name: 'Đá viên', name_en: 'Ice', icon: '🧊', multi: true, unlimited: true },
-    boba: { id: 'boba', name: 'Trân châu', name_en: 'Boba', icon: '⚫', multi: false, restockPrice: 6, packSize: 3, maxStock: 9, shelfLifeDays: 1 },
-    cream: { id: 'cream', name: 'Kem tươi', name_en: 'Whipped Cream', icon: '🍦', multi: false, restockPrice: 6, packSize: 3, maxStock: 9, shelfLifeDays: 1 },
-    berry: { id: 'berry', name: 'Lát dâu', name_en: 'Strawberry Slice', icon: '🍓', multi: false, restockPrice: 6, packSize: 3, maxStock: 9, shelfLifeDays: 1 },
-    citrus: { id: 'citrus', name: 'Cam/Chanh', name_en: 'Citrus Slice', icon: '🍊', multi: false, restockPrice: 6, packSize: 3, maxStock: 9, shelfLifeDays: 1 }
+    ice: { id: 'ice', name: 'Đá viên', name_en: 'Ice', short: 'Đá', short_en: 'Ice', icon: '🧊', multi: true, unlimited: true },
+    boba: { id: 'boba', name: 'Trân châu', name_en: 'Boba', short: 'Trân châu', short_en: 'Boba', icon: '⚫', multi: false, restockPrice: 6, packSize: 3, maxStock: 9, shelfLifeDays: 1 },
+    cream: { id: 'cream', name: 'Kem tươi', name_en: 'Whipped Cream', short: 'Kem', short_en: 'Cream', icon: '🍦', multi: false, restockPrice: 6, packSize: 3, maxStock: 9, shelfLifeDays: 1 },
+    berry: { id: 'berry', name: 'Lát dâu', name_en: 'Strawberry Slice', short: 'Lát dâu', short_en: 'Berries', icon: '🍓', multi: false, restockPrice: 6, packSize: 3, maxStock: 9, shelfLifeDays: 1 },
+    citrus: { id: 'citrus', name: 'Cam/Chanh', name_en: 'Citrus Slice', short: 'Cam chanh', short_en: 'Citrus', icon: '🍊', multi: false, restockPrice: 6, packSize: 3, maxStock: 9, shelfLifeDays: 1 }
   },
 
   CUSTOMERS: [
@@ -166,7 +166,7 @@ window.BARISTA_DATA = {
 
   RECIPES: [
     {
-      id: 'iced_coffee', name: 'Cà Phê Đá', name_en: 'Cà Phê Đá (iced coffee)', img: 'assets/cup_coffee.png',
+      id: 'iced_coffee', name: 'Cà Phê Đá', name_en: 'Iced Coffee', img: 'assets/cup_coffee.png',
       reqLiquids: ['coffee'], basePrice: 22, needsShake: false,
       quote: 'Cho mình 1 ly Cà Phê Đá mát lạnh nhé!',
       quote_en: 'One ice-cold Vietnamese coffee, please!',
@@ -175,10 +175,10 @@ window.BARISTA_DATA = {
       layers: [{ liquid: 'coffee', amount: 1.00 }], ice: 3, toppings: []
     },
     {
-      id: 'bac_xiu', name: 'Bạc Xỉu 2 Tầng', name_en: 'Bạc Xỉu (sweet milk coffee)', img: 'assets/cup_coffee.png',
+      id: 'bac_xiu', name: 'Bạc Xỉu 2 Tầng', name_en: 'Sweet Milk Coffee', img: 'assets/cup_coffee.png',
       reqLiquids: ['milk', 'coffee'], basePrice: 26, needsShake: false,
       quote: '1 Bạc Xỉu: sữa tươi dưới, cà phê trên nha!',
-      quote_en: 'A Bạc Xỉu, please! Milk first, coffee on top.',
+      quote_en: 'One sweet milk coffee, please! Milk first, coffee on top.',
       riddle: 'Mình muốn món 2 tầng: nhiều SỮA TRẮNG ở dưới, rót thêm CÀ PHÊ ở trên và 2 muỗng đá!',
       riddle_en: 'Fill 60% with white milk, then pour dark brown on top. Keep the layers! 2 scoops of ice.',
       layers: [{ liquid: 'milk', amount: 0.60 }, { liquid: 'coffee', amount: 0.40 }], ice: 2, toppings: []
@@ -220,7 +220,7 @@ window.BARISTA_DATA = {
       layers: [{ liquid: 'strawberry', amount: 1.00 }], ice: 2, toppings: ['boba', 'cream', 'berry']
     },
     {
-      id: 'mango_tea', name: 'Trà Đào Cam Sả', name_en: 'Trà Đào (peach orange tea)', img: 'assets/cup_mango.png',
+      id: 'mango_tea', name: 'Trà Đào Cam Sả', name_en: 'Peach Orange Tea', img: 'assets/cup_mango.png',
       reqLiquids: ['mango'], basePrice: 34, needsShake: true,
       quote: 'Trời nắng quá, 1 Trà Đào Cam lắc lạnh nhiều đá nha!',
       quote_en: 'Shake my peach orange tea with extra ice, please!',
@@ -329,7 +329,7 @@ window.BARISTA_DATA = {
       masterBuffs_en: ['Master · 7 days · 26 cap · keep 2 toppings', 'Master · 8 days · 30 cap · keep 3 toppings, 1 pastry']
     },
     {
-      id: 'helper', name: 'Mèo Phụ Bếp 🐱', name_en: 'Cat Helper 🐱', icon: '🐾',
+      id: 'helper', name: 'Mèo Phụ Bếp 🐱', name_en: 'Helper Cat 🐱', icon: '🐾',
       prices: [220, 440, 740],
       masterPrices: [1800, 3800],
       dailyWages: [0, 14, 24, 38, 52, 68],
@@ -406,7 +406,7 @@ window.BARISTA_DATA = {
   SHOP_RANKS: [
     { id: 'F', name: 'Quán Mới Mở', name_en: 'New Café', reqStars: 0, priceBonus: 0.00, icon: '🌱' },
     { id: 'D', name: 'Quán Quen Xóm', name_en: 'Local Favorite', reqStars: 15, priceBonus: 0.04, icon: '☕' },
-    { id: 'C', name: 'Tiệm Trà Hot', name_en: 'Trending Tea Shop', reqStars: 35, priceBonus: 0.08, icon: '🔥' },
+    { id: 'C', name: 'Tiệm Trà Hot', name_en: 'Trending Café', reqStars: 35, priceBonus: 0.08, icon: '🔥' },
     { id: 'B', name: 'Quán Tủ Phố', name_en: 'City Favorite', reqStars: 65, priceBonus: 0.12, icon: '🌟' },
     { id: 'A', name: 'Thương Hiệu Xịn', name_en: 'Premium Brand', reqStars: 105, priceBonus: 0.16, icon: '💎' },
     { id: 'S', name: 'Huyền Thoại Barista', name_en: 'Barista Legend', reqStars: 160, priceBonus: 0.20, icon: '👑' }
@@ -544,7 +544,7 @@ window.BARISTA_DATA = {
 
   CHARACTER_RECIPES: [
     {
-      id: 'char_mochi_salted', ownerCustId: 'cat', name: 'Cà Phê Muối Kem Mochi', name_en: 'Mochi’s Cà Phê Muối', img: 'assets/cup_coffee.png',
+      id: 'char_mochi_salted', ownerCustId: 'cat', name: 'Cà Phê Muối Kem Mochi', name_en: 'Mochi’s Salted Coffee', img: 'assets/cup_coffee.png',
       reqLiquids: ['milk', 'coffee'], basePrice: 78, needsShake: false, isCharacterRecipe: true,
       quote: 'Món Bạn Thân Mochi: Sữa dưới, Cà phê trên, 2 đá & lớp kem béo mịn!',
       quote_en: 'Mochi’s salted coffee, please! Milk, then coffee and a swirl of cream.',

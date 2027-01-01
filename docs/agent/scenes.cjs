@@ -3,13 +3,14 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const [repo, w, h, outDir] = process.argv.slice(2);
+const UI_LANG = process.env.UI_LANG || 'vi-VN'; // e.g. UI_LANG=en-US
 fs.mkdirSync(outDir, { recursive: true });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenes-'));
 for (const f of ['assets', 'js', 'index.html', 'style.css', 'manifest.json', 'apple-touch-icon.png']) fs.cpSync(path.join(repo, f), path.join(dir, f), { recursive: true });
 const gp = path.join(dir, 'js/game.js');
 fs.writeFileSync(gp, fs.readFileSync(gp, 'utf8').replace(/\}\)\(\);\s*$/, 'window.__dbg = (s) => eval(s);\n})();'));
 const udir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenes-chrome-'));
-const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless', '--disable-gpu', '--no-first-run', '--mute-audio', '--hide-scrollbars', '--lang=vi-VN', '--accept-lang=vi-VN',
+const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless', '--disable-gpu', '--no-first-run', '--mute-audio', '--hide-scrollbars', `--lang=${UI_LANG}`, `--accept-lang=${UI_LANG}`,
   '--allow-file-access-from-files', '--remote-debugging-port=0', `--user-data-dir=${udir}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 setTimeout(() => { console.error('TIMEOUT'); chrome.kill(); process.exit(2); }, 150000);
@@ -58,7 +59,13 @@ const SCENES = {
   settings3: `prep(3); openSettingsModal();`,
   help: `prep(2); openHelpModal();`,
   modes6: `showStartScreen(); profile = SaveManager.reset(); profile.day = 6; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); showStartScreen(); document.getElementById('btnModes').click();`,
-  challenges9: `showStartScreen(); profile = SaveManager.reset(); profile.day = 9; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); openChallengesModal();`
+  challenges9: `showStartScreen(); profile = SaveManager.reset(); profile.day = 9; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); openChallengesModal();`,
+  // Beyond the first 10 minutes
+  branches10: `prep(10); profile.coins = 900; profile.stars = 120; openShopModal('branches');`,
+  rnd6: `prep(6); openRecipesModal('rnd');`,
+  endless: `showStartScreen(); profile = SaveManager.reset(); profile.day = 8; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); startEndlessMode(true);`,
+  challengePlay: `showStartScreen(); profile = SaveManager.reset(); profile.day = 9; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); hideStartScreen(); startChallenge(1);`,
+  practice: `showStartScreen(); profile = SaveManager.reset(); profile.day = 4; Object.keys(profile.tutorials).forEach(k => { if (k.startsWith('c_')) profile.tutorials[k] = true; }); practicePicker();`
 };
 const only = process.env.SCENES ? new Set(process.env.SCENES.split(',')) : null;
 

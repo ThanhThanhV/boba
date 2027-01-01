@@ -5,7 +5,7 @@
  * with preloading & live pouring drop/glow FX.
  */
 window.DockArt = (() => {
-  const VER = 'barista63';
+  const VER = 'barista85';
 
   function preload({ ownedLiquids, toppingStock }) {
     ownedLiquids.forEach((id) => {
@@ -23,6 +23,7 @@ window.DockArt = (() => {
     const label = liq.short || liq.name;
     return `
       <div class="dispenser-wrap">
+        <span class="dispenser-label" aria-hidden="true">${label}</span>
         <img class="dispenser-img" src="assets/jar_${liq.id}.png?v=${VER}" alt="${label}" draggable="false" />
         <span class="jar-pour-stream" style="--drop-col:${liq.color}"></span>
       </div>`;
@@ -31,6 +32,7 @@ window.DockArt = (() => {
   function createToppingTrayHTML(top) {
     return `
       <div class="tray-wrap">
+        <span class="tray-label" aria-hidden="true">${top.short}</span>
         <img class="tray-img" src="assets/tray_${top.id}.png?v=${VER}" loading="lazy" decoding="async" alt="${top.name}" draggable="false" />
       </div>`;
   }

@@ -1,0 +1,20 @@
+Bạn là UX writer tiếng Anh + game designer cho web game casual trên Poki (người chơi phần lớn nói tiếng Anh), phản biện độc lập cho "Boba Paws Barista" (vanilla JS; code: js/game.js, js/i18n.js (bảng vi bắt đầu dòng 2, bảng en sau đó), js/recipes.js (các trường *_en), js/dock-art.js, index.html, style.css; test: docs/browser-test.cjs, docs/i18n-test.cjs). Lịch sử: docs/agent/plan.md (giai đoạn 21 vừa xong), docs/agent/research.md (mục "Khảo sát lần 18" là khảo sát trước của bạn).
+
+KHÔNG chạy bất kỳ lệnh terminal/Bash/PowerShell nào (sẽ bị từ chối và phiên bị hủy). Chỉ đọc file bằng công cụ đọc file (kể cả ảnh PNG). Trả lời bằng tiếng Việt, dạng markdown.
+
+## Mục tiêu
+Các giai đoạn 18–21 chỉ soát bản tiếng Việt. Lần này soát **bản tiếng Anh**: chữ tiếng Việt còn sót, câu tiếng Anh vụng/khó hiểu với người bản ngữ, chữ tiếng Anh dài hơn gây tràn/rớt dòng, và thuật ngữ không nhất quán.
+
+## Ảnh (giao diện tiếng Anh), hãy MỞ XEM
+Thư mục docs/agent/ui-shots-gd22/, 27 cảnh × 3 khổ (_390x844, _320x568, _1366x768):
+title2, day1first, report1, custom2, vip5, report2, restock4, quests4, recipes4, journal5, settings3, help, modes6, challenges9, shake, layered, layeredZone, snack, tray2, trash, mystery, shop3, branches10, rnd6, endless, challengePlay, practice.
+Ảnh dựng bằng script (docs/agent/scenes.cjs): xu/sao là giả lập; toast "Rush!" đè lên modal ở vài cảnh là do ngày dựng cảnh là ngày cao điểm, không phải lỗi; ở layeredZone ly tràn là do kịch bản để vòi chạy.
+
+Tech lead đã thấy: (1) nhãn in trên bình nước và khay topping vẫn là tiếng Việt ("Cà phê", "Sữa", "Đá viên", "Trân châu", "Kem tươi", "Lát dâu", "Cam/Chanh") khi giao diện tiếng Anh — hãy tìm nơi sinh ra nhãn này (dock-art.js? ảnh PNG có chữ sẵn? canvas?) và cách sửa; (2) ở chế độ Đua (endless) tên món hiện "Cà Phê Đá (iced coffee)" — xác định đây là cố ý (tên Việt kèm chú thích) hay lỗi, và có nhất quán với các nơi khác hiện "Iced Coffee"/"Boba Milk" không.
+
+## Câu hỏi
+A. Với từng cảnh: liệt kê vấn đề của bản tiếng Anh (ảnh + khổ + vị trí + mức độ Cao/Trung bình/Thấp), kèm khóa i18n hoặc file:dòng. Phân biệt điều thấy trong ảnh/code và phán đoán. Bỏ qua chi tiết chỉ do dữ liệu giả lập.
+B. Rà bảng en trong js/i18n.js và các trường *_en trong js/recipes.js: liệt kê tối đa 30 chuỗi tiếng Anh vụng, sai ngữ pháp, khó hiểu, hoặc không nhất quán thuật ngữ (ví dụ cùng một khái niệm gọi nhiều tên: shop/café/branch, tickets/stamps, rush/endless...), kèm đề xuất thay thế. Giữ giới hạn từ của test p18 (coach ≤8, guide ≤7, toast play ≤6, report ≤8, tray ≤3, help ≤8).
+C. Có chuỗi nào trong bảng en còn chữ tiếng Việt (có dấu) hoặc đang trùng nguyên văn bản vi không? Liệt kê (khóa, giá trị).
+D. Gộp thành 4–6 task có id ngắn (tiền tố p22-), mỗi task ghi file sửa, tiêu chí xong đo được, test cần sửa/thêm (ví dụ test tự động phát hiện chữ có dấu tiếng Việt trong bảng en và trên DOM khi lang=en). Thứ tự: lỗi Cao trước.
+E. Những gì KHÔNG nên làm.

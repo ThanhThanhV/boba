@@ -2979,3 +2979,261 @@ Giữ đúng ý đồ thiết kế ban đầu của `testComeback()` (cuối Ng�
 4. **Không ẩn phần `🔐 Mã sao lưu / Chuyển máy` của `#settingsModal` vào `<details>` để tiết kiệm chiều cao:** `testSaveWarning()` và `testPace()` (`rt-bp3`) tương tác trực tiếp với `#saveCodeBox` và `#btnExportSave`; giữ nguyên nội dung trong vùng cuộn giữa + chân modal cố định `Đóng` là sạch và không phá test.
 5. **Không đổi ưu tiên toàn cục của `BaristaGoals.getNextGoal()` (bỏ `daily_meta` khỏi vị trí #1):** Trên HUD trong ca từ Ngày 2+, ưu tiên nhắc quà hôm nay là đúng và được `testPace()` kiểm chặt; chỉ xử lý riêng ở phạm vi báo cáo cuối ngày (`report1` dùng ngày báo cáo, `report2` không lặp nút đã có trong `#dayComeback`).
 6. **Không nhét lại chữ giải thích dài vào `#modesModal`, chip đá `▲`, hay hộp Hướng dẫn:** Các giai đoạn 18–20 đã tối giản chữ có chủ đích và có test giới hạn từ trong `i18n-test.cjs`; chỉ sửa đúng chỗ sai icon (`🧋` → `✨`) và chỗ vỡ dòng.
+
+
+---
+
+## Khảo sát lần 19 · Giai đoạn 22: soát bản tiếng Anh, 2027-01-02
+
+Câu hỏi: [agy-gd22.txt](agy-gd22.txt). Ảnh: [ui-shots-gd22/](ui-shots-gd22/) (81 ảnh, 27 cảnh × 3 khổ, giao diện tiếng Anh). Lệnh: `agy --sandbox --settings <scratchpad>/agy-settings.json --print-timeout 560s -p "$(cat docs/agent/agy-gd22.txt)" < /dev/null`. Câu trả lời nguyên văn của Gemini:
+
+Dưới đây là báo cáo phản biện độc lập bản tiếng Anh của **Boba Paws: Barista** sau khi rà toàn bộ 81 ảnh (`27 cảnh × 3 khổ`) trong `docs/agent/ui-shots-gd22/`, 12 ảnh PNG khay/bình trong `assets/`, cùng các file mã nguồn và test liên quan.
+
+---
+
+## Trả lời nhanh 2 vấn đề Tech Lead nêu
+
+### 1. Nhãn tiếng Việt trên bình nước & khay topping (`Cà phê`, `Sữa`, `Đá viên`, `Trân châu`, `Kem tươi`, `Lát dâu`, `Cam/Chanh`)
+- **Nguyên nhân (đã xác minh trong code và ảnh PNG):** Chữ tiếng Việt **được vẽ chết (baked-in) trực tiếp trong pixel ảnh PNG** của 12 file `assets/jar_*.png` (7 bình) và `assets/tray_*.png` (5 khay), cụ thể:
+  - 5 bình có chữ Việt: [jar_coffee.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/jar_coffee.png) (`Cà phê`), [jar_milk.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/jar_milk.png) (`Sữa`), [jar_strawberry.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/jar_strawberry.png) (`Dâu`), [jar_mango.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/jar_mango.png) (`Đào cam`), [jar_taro.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/jar_taro.png) (`Khoai môn`). Hai bình còn lại ([jar_matcha.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/jar_matcha.png), [jar_soda.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/jar_soda.png)) cũng in chữ cứng nhưng trùng tiếng Anh.
+  - Cả 5 khay có chữ Việt: [tray_ice.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/tray_ice.png) (`Đá viên`), [tray_boba.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/tray_boba.png) (`Trân châu`), [tray_cream.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/tray_cream.png) (`Kem tươi`), [tray_berry.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/tray_berry.png) (`Lát dâu`), [tray_citrus.png](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/assets/tray_citrus.png) (`Cam/Chanh`).
+  - [js/dock-art.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/dock-art.js#L21-L35) hiện chỉ xuất thẻ `<img>`, không vẽ text HTML hay canvas.
+- **Cách sửa khuyến nghị (gọn, 0 thêm file ảnh, tương thích `build-poki.cjs`):**
+  1. Xóa chữ trên nền dải kem phẳng của cả 12 file PNG nguồn (dải nhãn là màu kem đồng nhất nên xóa sạch không lộ vết, giữ nguyên tên file nên [scripts/build-poki.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/scripts/build-poki.cjs) không phải sửa).
+  2. Thêm trường `short` / `short_en` cho `TOPPINGS` trong [js/recipes.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L55-L61) (`Ice`, `Boba`, `Cream`, `Berry`, `Citrus`) vì `Whipped Cream` / `Strawberry Slice` / `Citrus Slice` quá dài cho ô khay rộng ~76px. (`LIQUIDS.*.short_en` hiện đều 4–6 ký tự: `Coffee`, `Milk`, `Matcha`, `Berry`, `Peach`, `Taro`, `Soda` — vừa đẹp.)
+  3. Render `<span class="dispenser-label" aria-hidden="true">` và `<span class="tray-label" aria-hidden="true">` đè đúng tâm dải nhãn kem trong [js/dock-art.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/dock-art.js#L21-L35) + CSS trong [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L1310-L1398). Vì `btnToggleLang` ở [js/game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8883) đã gọi lại `renderDispensers()`, đổi ngôn ngữ giữa ca sẽ cập nhật nhãn tức thì.
+
+### 2. `"Cà Phê Đá (iced coffee)"` ở chế độ Đua (`endless`) và các màn khác
+- **Cố ý hay lỗi?** **Cố ý** từ phía tác giả để giữ bản sắc Việt: [js/recipes.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L134) (`Cà Phê Đá (iced coffee)`), [L142](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L142) (`Bạc Xỉu (sweet milk coffee)`), [L182](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L182) (`Trà Đào (peach orange tea)`), [L461](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L461) (`Mochi’s Cà Phê Muối`), và [docs/i18n-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs#L127) thậm chí có assertion khớp nguyên chuỗi `'Bạc Xỉu (sweet milk coffee)'`.
+- **Có nhất quán không? KHÔNG — và đang gây vỡ bố cục bản tiếng Anh hàng loạt:**
+  - *Mâu thuẫn nội bộ:* `order.coffee` ([js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js)), `alt.coffee`, `CUSTOMERS[0].fav_en` ([js/recipes.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L66): `'Iced Coffee & Sweet Milk Coffee'`) và `CUSTOMERS[2].fav_en` (`'Peach orange tea & soda'`) đều dùng tên thuần tiếng Anh; `story.corgi.3` lại gọi món của Corgi là `"golden Bạc Xỉu"` trong khi `recipes.js` gọi là `"Cheddar’s Golden Latte"`.
+  - *Hậu quả UX & bố cục (thấy rõ trong ảnh):* Chuỗi dài 23–27 ký tự có ngoặc đơn làm rớt dòng lơ lửng `(iced / coffee)` ở `vip5` (3 khổ), `endless_390x844`, `snack_1366x768`, đẩy icon `💌` rớt lẻ xuống dòng 2 ở `layered_1366x768`, `layeredZone_1366x768`, `snack` (390/320), và làm gãy 2 dòng ở `recipes4` (3 khổ).
+  - *Phán đoán UX cho Poki:* Người chơi casual cần đọc tên món trong <0,5 giây dưới áp lực thanh kiên nhẫn; chú thích trong ngoặc đơn giống từ điển hơn là thực đơn game. Nên dùng tên tiếng Anh chuẩn ngắn gọn (`Iced Coffee`, `Sweet Milk Coffee`, `Peach Orange Tea`, `Mochi’s Salted Coffee`) làm `name_en`, và giữ nét Việt trong lời thoại (`quote_en`: `"One ice-cold Vietnamese coffee, please!"`).
+
+---
+
+## A. Soát từng cảnh (27 cảnh × 3 khổ)
+
+> Quy ước: **Thấy** = quan sát trực tiếp trong ảnh/code; **Phán đoán** = đánh giá UX/người chơi bản ngữ. (Bỏ qua dữ liệu giả lập, toast Rush đè modal, và tràn ly ở `layeredZone`.)
+
+1. **`title2`** (`390, 320, 1366`)
+   - **Trung bình** · Thẻ hôm nay (3 khổ): **Thấy** `🔥 Today’s hot drink: Cà Phê Đá (iced coffee) · +30%` (`today.hot` + [js/recipes.js:134](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L134)); ở `320x568` chữ sát mép phải thẻ. **Phán đoán:** dài và lạc tông với các món tiếng Anh còn lại.
+   - **Thấp** · Nhãn chi nhánh góc trên trái (3 khổ): **Thấy** `☕ Sunset Café` (`branch.0` ở [js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js), gọi tại [js/game.js:8784](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8784)), lệch với `BRANCHES[0].name_en` = `'Afternoon Sun Café'` ([js/recipes.js:322](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L322)).
+   - **Thấp** · Thẻ hôm nay (3 khổ): **Thấy** `🎁 Daily gift · Day 1: +40 🪙` (`today.gift`) nằm ngay dưới `Day 3 · Lv.1 · 120 🪙` (`start.summary`). **Phán đoán:** hai mốc "Day" khác nghĩa cạnh nhau dễ khiến người mới tưởng nhầm bị reset về Ngày 1.
+
+2. **`day1first`** (`390, 320, 1366`)
+   - **Cao** · Khu bình nước & khay topping đáy màn hình (3 khổ): **Thấy** nhãn tiếng Việt `Cà phê`, `Sữa`, `Đá viên`, `Trân châu`, `Kem tươi`, `Lát dâu`, `Cam/Chanh` từ `assets/jar_*.png` & `assets/tray_*.png` ([js/dock-art.js:21-35](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/dock-art.js#L21-L35)), trong khi thẻ đơn ghi `Milk 100%` / `Boba`. **Phán đoán:** người chơi nói tiếng Anh ngay ở ly đầu tiên bị buộc phải đoán nhãn bằng màu sắc/hình vẽ, gây ấn tượng chưa hoàn thiện bản địa hóa.
+   - **Thấp** · Bảng trái desktop (`1366x768`): **Thấy** `1. Fresh Milk 100%` (`LIQUIDS.milk.name_en`) trong khi chip trên thẻ đơn ghi `Milk 100%` (`short_en`).
+
+3. **`report1`** (`390, 320, 1366`)
+   - **Thấp** · Dòng hé lộ Ngày 2 (3 khổ): **Thấy** `🎁 Day 2: check in +40 🪙 · Hot drink` (`report.day2Preview`). **Phán đoán:** cụm động từ `check in +40` hơi cụt ngữ pháp với người bản ngữ (nên là `daily gift +40 🪙` hoặc `check-in +40 🪙`).
+   - **Thấp** · Nút xanh chính (3 khổ): **Thấy** `▶ Next day · 2` (`report.tomorrow`). **Phán đoán:** dịch sát từ tiếng Việt `Ngày tiếp theo · 2`; tự nhiên hơn là `▶ Start Day 2`.
+
+4. **`custom2`** (`390, 320, 1366`)
+   - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt (`Kem tươi` trong khi đơn yêu cầu `+ 🍦 Whipped Cream`).
+   - **Trung bình** · Bong bóng hướng dẫn góc trái (3 khổ): **Thấy** `✨ New! 📝 Special request: purple chips` (`guide.custom`). **Phán đoán:** `"chips"` là thuật ngữ UI của lập trình viên (Material Design), người chơi casual hiểu là khoai tây chiên/socola chip; đồng thời lệch tên với nhãn cam `CUSTOM` (`order.custom`).
+   - **Thấp** · Bảng trái & phải desktop (`1366x768`): **Thấy** `Cà Phê / Đá (iced coffee)` gãy đôi tên tiếng Việt; `Reach FEVER x3 today` (`shift.reach_combo`) dùng chữ `x` thường thay vì `×`; nút `Next goal` hiện `Rewards ready · tap` (`goal.daily`) trên màn hình dùng chuột.
+
+5. **`vip5`** (`390, 320, 1366`)
+   - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt.
+   - **Trung bình** · Tiêu đề thẻ đơn (3 khổ): **Thấy** `👑 VIP ×1.8 Cà Phê Đá (iced` / `coffee)` gãy dòng ngay trong dấu ngoặc đơn ([js/recipes.js:134](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L134), [style.css:3882](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css#L3882)).
+   - **Trung bình** · Toast giữa màn hình + bảng phải desktop (`1366x768` và 3 khổ): **Thấy** toast ghi `🔥 Rush! 7 guests · 2 VIPs ×1.8` (`play.rush`, chỉ Ngày cao điểm trong Sự nghiệp), đồng thời bảng phải ghi `Tomorrow: 🧪 R&D · ⚡ Rush` (`gate.endless`, chỉ chế độ Đua vô tận). **Phán đoán:** đụng thuật ngữ nặng — hai tính năng hoàn toàn khác nhau cùng mang tên `Rush` trên cùng một khung hình.
+   - **Trung bình** · Bảng phải desktop (`1366x768`): **Thấy** nhiệm vụ `Serve 2 Custom Mix or modified orders` (`shift.serve_special`) gọi đơn dặn riêng là `modified orders` (tên thứ 3 bên cạnh `CUSTOM` và `Special request`).
+
+6. **`report2`** (`390, 320, 1366`)
+   - **Thấp** · Chip nhắc tiền thuê (3 khổ): **Thấy** `🏠 Rent 22 🪙/night from tomorrow` (`report.rentTomorrow`). **Phán đoán:** `"from tomorrow"` hơi gượng (tự nhiên hơn: `starts tomorrow`), và dùng `/night` trong khi màn Chi nhánh (`branches10`, `shop.rent`) dùng `/day`.
+   - **Thấp** · Nút xanh chính (3 khổ): **Thấy** `▶ Next day · 3` (`report.tomorrow`).
+
+7. **`restock4`** (`390, 320, 1366`)
+   - **Thấp** · Tiêu đề nhóm đồ uống (3 khổ): **Thấy** `🧴 Drinks · keep 3 days` (`stock.liquids`) — hơi gượng so với `last 3 days` (và không đồng bộ với `stock.toppings: "Toppings last a day."`).
+   - **Thấp** · Thanh ví (3 khổ): **Thấy** `🪙 Wallet: 160 🪙` (`stock.wallet` + [index.html:629](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L629)) lặp icon đồng xu hai đầu. (Bố cục nút dính `Open Day 4!` và danh sách thẻ rất gọn, không lòi thẻ.)
+
+8. **`quests4`** (`390, 320, 1366`)
+   - **Thấp** · Thẻ Hạng quán (3 khổ): **Thấy** `🔥 Rank C — Trending Tea Shop` (`SHOP_RANKS[2].name_en`, [js/recipes.js:354](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L354)) dùng `Tea Shop` thay vì `Café` như toàn bộ game.
+   - **Thấp** · Thẻ nhiệm vụ (`390`, `1366`): **Thấy** `Reach FEVER x3 today` (`shift.reach_combo`, chữ `x` thường thay vì `×`).
+
+9. **`recipes4`** (`390, 320, 1366`)
+   - **Cao** · Danh sách 5 món đầu (cả 3 khổ): **Thấy** lỗi rớt dòng nặng mà bản tiếng Việt không bị (test ở [docs/browser-test.cjs:552-559](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs#L552-L559) chỉ chạy bản Việt ở gđ 21):
+     - `Cà Phê Đá (iced coffee)` / `(22 🪙)` (390, 320) và `Cà Phê Đá (iced` / `coffee) (22 🪙)` (1366).
+     - `Bạc Xỉu (sweet milk` / `coffee) (26 🪙)` gãy 2 dòng ở cả 3 khổ.
+     - `Matcha Cream`: dòng nguyên liệu `🍵 Matcha + 🧊 ×2 + 🌀Shake` / `+ 🍦` rớt lẻ `+ 🍦` xuống dòng 2 ở cả 3 khổ.
+     - `Layered Matcha Latte`: tên rớt `(31 🪙)` xuống dòng 2 (390, 320) và dòng nguyên liệu rớt lẻ `🍦` xuống dòng 2 ở cả 3 khổ.
+     - `Trà Đào (peach orange tea)` rớt `(34 🪙)` ở 390.
+     - Nguyên nhân trong code: [js/game.js:8440-8460](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8440-L8460) — nút `Practice` (`book.train`) rộng hơn `Luyện`, ` + 🌀Shake` (`book.shake`, còn thiếu khoảng trắng sau `🌀`) dài hơn ` + 🌀Lắc`, cộng tên món có ngoặc đơn.
+
+10. **`journal5`** (`390, 320, 1366`)
+    - **Thấp** · Thanh tab trên cùng (3 khổ): **Thấy** tab `Décor` (`journal.decor`) có dấu sắc `é`, trái với `Decor` (không dấu) ở tab Cửa hàng (`shop.decor`) và dòng Ngày mai (`pace.k.decor`).
+    - **Thấp** · Thẻ sự kiện tuần (3 khổ): **Thấy** `Serve 12 drinks worth 2⭐ or more` (`week.task.good`) và `Make 8 drinks worth 3⭐` (`week.task.excellent`). **Phán đoán:** `"drinks worth 3⭐"` nghe hơi gượng kiểu giá tiền; `"at 3⭐"` hoặc `"with 3⭐"` tự nhiên hơn và khớp `shift.serve_3star`.
+
+11. **`settings3`** (`390, 320, 1366`)
+    - **Thấp** · Dòng giải thích Cozy Mode (3 khổ): **Thấy** `In career shifts, customers wait forever. No speed bonus.` (`settings.cozyHelp`) dùng `"customers"`, trong khi gần như toàn bộ bản tiếng Anh dùng `"guests"`. (Nút `Close` thấy rõ ở cả 3 khổ, bố cục tốt.)
+
+12. **`help`** (`390, 320, 1366`)
+    - **Trung bình** · Bước 4 (3 khổ): **Thấy** `🏪 Coins buy flavors, a helper cat, branches` (`help.spend`) dùng `"branches"` (trong khi Shop gọi tab là `Cafés`), và `⚡ Rush: free stock · 1⭐ costs a life` (`help.rush`) trùng từ `Rush` với Ngày cao điểm.
+    - **Thấp** · Thẻ phím tắt (`1366x768`): **Thấy** `Z X C treats` (`keys.snacks`, các nơi khác gọi `Pastries`) và `[ ] switch taps.` (`keys.switch`, các nơi khác gọi `Tray` / `SWITCH TRAYS!`).
+
+13. **`modes6`** (`390, 320, 1366`)
+    - **Thấp** · Nút `⚡ Rush` (`start.rush`): bố cục gọn sạch ở cả 3 khổ; chỉ mang chung vấn đề trùng tên `Rush` với Ngày cao điểm.
+
+14. **`challenges9`** (`390, 320, 1366`)
+    - **Thấp** · Màn 5 `VIP Rush` (`challenge.vip_rush`): dễ hiểu trong ngữ cảnh, không lỗi bố cục. Toàn bộ danh sách 30 màn ở cả 3 khổ hiển thị rất sạch, không rớt dòng hay lặp ổ khóa.
+
+15. **`shake`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt (`Kem tươi` dù thẻ đơn yêu cầu `Whipped Cream` và khay đang phát sáng hướng dẫn). Bố cục nút `SHAKE`/`SERVE`/`Remake` tốt ở cả 3 khổ.
+
+16. **`layered`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt (`Sữa`, `Cà phê`, ...).
+    - **Trung bình** · Tiêu đề thẻ đơn (`1366x768`): **Thấy** `Bạc Xỉu (sweet milk coffee)` quá dài đẩy icon `💌` (`orderLoyalTag()`, [js/game.js:4096](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L4096)) rớt **đứng một mình ở dòng 2**.
+
+17. **`layeredZone`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt.
+    - **Trung bình** · Tiêu đề thẻ đơn (`1366x768`): **Thấy** cùng lỗi icon `💌` rớt đứng một mình dòng 2 dưới `Bạc Xỉu (sweet milk coffee)`.
+
+18. **`snack`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt.
+    - **Trung bình** · Tiêu đề thẻ đơn (cả 3 khổ): **Thấy** `Cà Phê Đá (iced coffee)` + giá `24 🪙 (+18 🪙)` đẩy `💌` rớt đứng một mình dòng 2 ở `390x844` & `320x568`, còn ở `1366x768` gãy thành `Cà Phê Đá (iced` / `coffee) 💌` khiến chip `🥐 Croissant` bị đẩy xuống hàng 2. (Nhãn tay chỉ `ADD PASTRY!` vừa khung ở cả 3 khổ.)
+
+19. **`tray2`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** 4/5 bình trang 1 có nhãn Việt (`Cà phê`, `Sữa`, `Dâu`, `Đào cam`) + cả 5 khay topping tiếng Việt.
+    - **Trung bình** · Bảng phải desktop (`1366x768`): **Thấy** `Tomorrow: 🕵️ Riddle guests · 🐾 Helper cat · 🔥 Rush day` (`pace.k.mystery`) gọi là `"Riddle guests"` trong khi thẻ đơn, hướng dẫn, thử thách và báo cáo ngày đều gọi là `"Mystery"`.
+
+20. **`trash`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt. Phần `REMAKE!` và nút `🗑️ Remake` gọn gàng ở cả 3 khổ.
+
+21. **`mystery`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt.
+    - **Trung bình** · Bảng trái desktop (`1366x768`): **Thấy** dưới mục `Current recipe`, chữ in đậm `Guess` dính liền cùng dòng với câu đố không dấu hai chấm hay xuống dòng: `Guess Wake me up with something dark brown and bitter!...` Nguyên nhân: [index.html:25-27](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html#L25-L27) đặt `<strong id="desktopDrink">` và `<span id="desktopExtras">` là hai phần tử inline liền nhau khi `<ol id="desktopLayers">` bị `hidden` ([js/game.js:3939-3948](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L3939-L3948)). Ngoài ra `order.guess` = `"Guess"` là động từ cụt, nên đổi thành `"Mystery drink"` và cho `#desktopDrink { display: block; }`.
+
+22. **`shop3`** (`390, 320, 1366`)
+    - **Thấp** · Thẻ thiết bị cuối (3 khổ): **Thấy** `Cat Helper 🐱` (`EQUIPMENT[4].name_en`, [js/recipes.js:295](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L295)) đảo ngược so với `Helper Cat` / `helper cat` ở mọi nơi khác (`play.helper`, `pace.k.helper`, `help.spend`, `challenge.no_helper.desc`).
+    - **Thấp** · Thẻ bảo trì trên cùng (3 khổ): **Thấy** `Health: 100%` (`gear.condition`). **Phán đoán:** máy pha chế dùng `Condition:` tự nhiên hơn `Health:` (khớp `play.repair`: `"Machine worn"`).
+
+23. **`branches10`** (`390, 320, 1366`)
+    - **Trung bình** · Mô tả cả 2 chi nhánh (cả 3 khổ): **Thấy** `• Rent: 48` / `🪙/day` và `• Rent: 82` / `🪙/day` tách rời con số khỏi đơn vị `🪙/day` ở `390x844` & `320x568` (ở `1366x768` tách `Rent:` / `48 🪙/day`), đồng thời trộn hai loại dấu chấm `·` và `•` trên cùng dòng ([js/game.js:8400](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8400) nối `b.desc` bằng `•` không có `<span class="nowrap">`).
+    - **Trung bình** · Tên chi nhánh (3 khổ): **Thấy** `City Lights Rooftop ✨` ([js/recipes.js:340](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js#L340)) lệch với `branch.2` (`☕ Rooftop Café ✨` ở [js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js)); tab ghi `Cafés` còn khi đã mở nút ghi `Branch open ✓` (`shop.open`).
+
+24. **`rnd6`** (`390, 320, 1366`)
+    - **Thấp** · Thẻ `Secret Signature #1` (3 khổ): **Thấy** `Hint: Unlock ☕ + 🍵 and test above!` (`lab.hint`) dù Cà phê và Matcha đã có sẵn từ Ngày 1. (Cùng logic với bản Việt, chỉ là chữ `"Unlock"` hơi gây hiểu nhầm nhỏ; bố cục modal rất sạch ở cả 3 khổ.)
+
+25. **`endless`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** cả 5 khay topping và 2/3 bình nước có nhãn tiếng Việt.
+    - **Trung bình** · Tiêu đề thẻ đơn (`390x844`): **Thấy** `📝 CUSTOM Cà Phê Đá (iced` / `coffee)` gãy đôi trong ngoặc đơn. (Ở `320x568`, `📝 CUSTOM Layered Matcha` / `Latte` xuống dòng gọn theo từ, chấp nhận được; thanh mục tiêu `⚡ 0 drinks · Best 0 · 5 for +15 🪙 · 2⭐+ pays 65%` vừa đẹp 1 dòng ở cả 3 khổ.)
+
+26. **`challengePlay`** (`390, 320, 1366`)
+    - **Cao** · Đáy màn hình (3 khổ): **Thấy** nhãn bình/khay tiếng Việt.
+    - **Trung bình** · Thanh mục tiêu dưới HUD (cả 3 khổ): **Thấy** `🎯 Stage 1 · Precision · 0/2 drinks · Aim for 3⭐ on every` / `drink! (2 guests)` rớt xuống 2 dòng ở cả 3 khổ và **lặp số khách** (`0/2 drinks` lẫn `(2 guests)`), do [js/game.js:2376](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2376) ghép `st.desc` (vốn đã chứa `({count} guests)`) vào sau `0/2 drinks`.
+
+27. **`practice`** (`390, 320, 1366`)
+    - **Thấp** · Danh sách chọn món (3 khổ): **Thấy** `Cà Phê Đá (iced coffee)` và `Bạc Xỉu (sweet milk coffee)` (vừa 1 dòng ở modal này, nhưng không nhất quán với `Iced Coffee & Sweet Milk Coffee` ở hồ sơ khách và `order.coffee`).
+
+---
+
+## B. Danh sách chuỗi tiếng Anh cần sửa (28 chuỗi, giữ chặt giới hạn từ p18)
+
+> Giới hạn p18 ([docs/i18n-test.cjs:234-245](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs#L234-L245)): `coach ≤ 8`, `guide ≤ 7`, `play ≤ 6`, `report ≤ 8`, `tray ≤ 3`, `help ≤ 8` (không đếm emoji, thẻ HTML và `{placeholder}`).
+
+| # | Nguồn / Khóa | Hiện tại | Vấn đề | Đề xuất thay thế | Kiểm tra p18 |
+|---|---|---|---|---|---|
+| 1 | `recipes.js` `RECIPES[0].name_en` | `Cà Phê Đá (iced coffee)` | Tiếng Việt + ngoặc dài gây vỡ dòng (`vip5`, `recipes4`, `snack`, `endless`); lệch `fav_en` | `Iced Coffee` | — |
+| 2 | `recipes.js` `RECIPES[1].name_en` & `quote_en` | `Bạc Xỉu (sweet milk coffee)` / `A Bạc Xỉu, please! Milk first, coffee on top.` | Tiếng Việt + ngoặc dài đẩy `💌` rớt dòng (`layered`, `recipes4`); lệch `cat.fav_en` | `Sweet Milk Coffee` / `Sweet milk coffee, please! Milk first, coffee on top.` | — |
+| 3 | `recipes.js` `RECIPES[6].name_en` | `Trà Đào (peach orange tea)` | Tiếng Việt + ngoặc dài vỡ dòng (`recipes4`); lệch `LIQUIDS.mango.name_en` | `Peach Orange Tea` | — |
+| 4 | `recipes.js` `CHARACTER_RECIPES[0].name_en` | `Mochi’s Cà Phê Muối` | Tiếng Việt lạc lõng với `quote_en` (`Mochi’s salted coffee`) | `Mochi’s Salted Coffee` | — |
+| 5 | `i18n.js` `grad.drinkDefault` | `Cà Phê Đá (iced coffee)` | Còn chữ Việt, đồng bộ với mục #1 | `Iced Coffee` | — |
+| 6 | `i18n.js` `story.corgi.3` | `Cheddar ordered a golden Bạc Xỉu for a champion’s energy boost!` | Còn `Bạc Xỉu` trong khi món của Corgi là `Cheddar’s Golden Latte` & `tale.corgi.ch1` ghi `golden latte` | `Cheddar ordered a golden latte for a champion’s energy boost!` | — |
+| 7 | `i18n.js` `guide.custom` | `📝 Special request: purple chips` | `"chips"` là jargon dev; lệch tên với badge `CUSTOM` | `📝 Custom order: check purple tags` | 5/7 ✅ |
+| 8 | `i18n.js` `play.rush` | `🔥 Rush! {n} guests · 2 VIPs ×1.8` | Trùng tên `Rush` với chế độ Đua vô tận (`⚡ Rush`) | `🔥 Busy day! {n} guests · 2 VIPs ×1.8` | 6/6 ✅ |
+| 9 | `i18n.js` `pace.k.rush` + `stock.firstRush` / `stock.rush` | `🔥 Rush day` / `FIRST RUSH DAY!` / `RUSH DAY (Day {n}):` | Trùng tên `Rush` với chế độ Đua vô tận | `🔥 Busy day` / `FIRST BUSY DAY!` / `BUSY DAY (Day {n}):` | — |
+| 10 | `i18n.js` `branch.0` & `branch.2` | `☕ Sunset Café` / `☕ Rooftop Café ✨` | Mâu thuẫn với `BRANCHES[0]` (`Afternoon Sun Café`) & `BRANCHES[2]` (`City Lights Rooftop ✨`) | `☕ Afternoon Sun Café` / `☕ City Lights Rooftop ✨` | — |
+| 11 | `recipes.js` `SHOP_RANKS[2].name_en` | `Trending Tea Shop` | Gọi là `Tea Shop` trong khi toàn game gọi là `Café` | `Trending Café` | — |
+| 12 | `i18n.js` `help.spend` & `shop.open` | `🏪 Coins buy flavors, a helper cat, branches` / `Branch open ✓` | Dùng `branches`/`Branch` trong khi tab Cửa hàng là `Cafés` | `🏪 Coins buy flavors, a helper cat, cafés` / `Café open ✓` | 7/8 ✅ |
+| 13 | `i18n.js` `settings.cozyHelp` & `report.cozyHint` | `In career shifts, customers wait forever. No speed bonus.` / `🌿 Try Cozy Mode so customers stay?` | Duy nhất 2 nơi dùng `customers` thay vì `guests` | `In career shifts, guests wait forever. No speed bonus.` / `🌿 Try Cozy Mode so guests stay?` | 6/8 ✅ |
+| 14 | `i18n.js` `journal.bonds`, `counter.soulmate`, `practice.story` | `Besties` / `Bestie mascot (+3% tips)` / `💌 Close friend · 2 stars · Free supplies · No timer` | 3 tên khác nhau (`Besties`, `Bestie`, `Close friend`) cho bậc 4 `Soulmate`, đụng bậc 3 `Best friend` | `Soulmates` / `Soulmate mascot (+3% tips)` / `💌 Soulmate · 2★ · Free stock · No timer` | — |
+| 15 | `i18n.js` `pace.k.mystery` | `🕵️ Riddle guests` | Lệch với `Mystery` ở mọi nơi khác | `🕵️ Mystery guests` | — |
+| 16 | `i18n.js` `shift.serve_special` | `Serve 2 Custom Mix or modified orders` | `"modified orders"` là tên thứ 3 cho đơn `Custom` | `Serve 2 Mix or Custom orders` | — |
+| 17 | `recipes.js` `EQUIPMENT[4].name_en` | `Cat Helper 🐱` | Đảo ngược so với `Helper Cat` ở 4 nơi khác | `Helper Cat 🐱` | — |
+| 18 | `i18n.js` `order.guess` | `Guess` | Động từ cụt, dính vào câu đố trên bảng trái desktop | `Mystery drink` | — |
+| 19 | `i18n.js` `report.tomorrow` | `▶ Next day · {n}` | Calque từ tiếng Việt, cụt với người bản ngữ | `▶ Start Day {n}` | 2/8 ✅ |
+| 20 | `i18n.js` `report.rentTomorrow` | `🏠 Rent {n}🪙/night from tomorrow` | `"from tomorrow"` gượng; `/night` lệch `/day` của `shop.rent` | `🏠 Rent {n}🪙/day starts tomorrow` | 4/8 ✅ |
+| 21 | `i18n.js` `report.day2Preview` | `🎁 Day 2: check in {label} · Hot drink` | `"check in +40"` thiếu tự nhiên về ngữ pháp | `🎁 Day 2: daily gift {label} · Hot drink` | 6/8 ✅ |
+| 22 | `i18n.js` `today.gift` | `🎁 Daily gift · Day {day}: {label}` | `Day 1` nằm sát dưới `Day 3` ở màn tiêu đề dễ gây nhầm ngày quán | `🎁 Check-in {day}/7: {label}` | — |
+| 23 | `i18n.js` `week.task.good`, `week.task.excellent`, `daily.real_3star` | `Serve 12 drinks worth 2⭐ or more` / `Make 8 drinks worth 3⭐` / `Make 8 drinks worth 3⭐ today` | `"worth 3⭐"` nghe gượng như định giá tiền | `Serve 12 drinks at 2⭐+` / `Make 8 drinks at 3⭐` / `Make 8 drinks at 3⭐ today` | — |
+| 24 | `i18n.js` `gear.condition` | `Health:` | Máy móc không dùng `Health` bằng `Condition` | `Condition:` | — |
+| 25 | `i18n.js` `stock.liquids` | `🧴 Drinks · keep {n} days` | Không đồng nhất với `Toppings last a day.` (`stock.toppings`) | `🧴 Drinks · last {n} days` | — |
+| 26 | `i18n.js` `practice.night` | `🌙 2 stars · Correct order · Each layer ±5 pp` | `"pp"` (percentage points) là thuật ngữ thống kê khó hiểu với người chơi casual | `🌙 2★ · Correct order · ±5% per layer` | — |
+| 27 | `i18n.js` `ws.prompt.lab` | `Pick the variant that matches both tips, then make it at the tasting bar` | `"tips"` (gợi ý) trùng từ với `"tips"` (tiền boa) | `Pick the variant matching both clues, then brew it` | — |
+| 28 | `i18n.js` nhóm vụn (`keys.switch`, `keys.snacks`, `play.oneSnack`, `play.snack`, `shift.reach_combo`, `journal.decor`, `pace.studioName`, `pace.k.studio`, `counter.projects`, `coach.restock_shop`, `coach.shop_decor`, `book.shake`, `report.lost`) | `switch taps.` / `treats ·` / `Snack already added` / `snacks` / `FEVER x3` / `Décor` / ` + 🌀Shake` / `Guests: {n}` | Lệch thuật ngữ (`taps` vs `trays`, `treats/snacks` vs `pastries`, `Décor` vs `Decor`), `x` vs `×`, thiếu khoảng trắng sau `🌀`, nhãn phải thừa chữ `Guests:` | `switch trays.` / `pastries ·` / `🥐 Pastry already added` (3/6 ✅) / `pastries` (1/6 ✅) / `Reach FEVER ×3 today` / thống nhất `Decor` (không dấu `é`; `coach.restock_shop` 5/8 ✅, `coach.shop_decor` 3/8 ✅) / ` + 🌀 Shake` (hoặc ` + 🌀`) / `{n} guests` (1/8 ✅) | Đều đạt ✅ |
+
+---
+
+## C. Kiểm kê chữ có dấu tiếng Việt & chuỗi trùng nguyên văn `vi` trong bản `en`
+
+### 1. Chuỗi có dấu tiếng Việt trong bảng `en` ([js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js)) và `*_en` ([js/recipes.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js))
+*(Không tính chữ `é` trong từ mượn chuẩn tiếng Anh `café`/`Café` và `Décor`.)*
+
+- **`js/i18n.js` (bảng `en`):**
+  - `story.corgi.3`: `"Cheddar ordered a golden Bạc Xỉu for a champion’s energy boost!"`
+  - `grad.drinkDefault`: `"Cà Phê Đá (iced coffee)"`
+- **`js/recipes.js` (`*_en`):**
+  - `RECIPES[0]` (`iced_coffee`) · `name_en`: `'Cà Phê Đá (iced coffee)'`
+  - `RECIPES[1]` (`bac_xiu`) · `name_en`: `'Bạc Xỉu (sweet milk coffee)'`
+  - `RECIPES[1]` (`bac_xiu`) · `quote_en`: `'A Bạc Xỉu, please! Milk first, coffee on top.'`
+  - `RECIPES[6]` (`mango_tea`) · `name_en`: `'Trà Đào (peach orange tea)'`
+  - `CHARACTER_RECIPES[0]` (`char_mochi_salted`) · `name_en`: `'Mochi’s Cà Phê Muối'`
+- **Ngoài JS (trong ảnh PNG hiển thị khi `lang=en`):**
+  - 10/12 ảnh `assets/jar_*.png` & `assets/tray_*.png` chứa chữ Việt vẽ chết (`Cà phê`, `Sữa`, `Dâu`, `Đào cam`, `Khoai môn`, `Đá viên`, `Trân châu`, `Kem tươi`, `Lát dâu`, `Cam/Chanh`).
+
+### 2. Khóa có giá trị `en` trùng nguyên văn với `vi` trong [js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js)
+**Không có khóa nào bị quên dịch.** Toàn bộ 28 khóa trùng nguyên văn đều là thương hiệu, số/icon, phím tắt, viết tắt quốc tế hoặc placeholder thuần:
+- Thương hiệu / tiêu đề chung: `app.title` (`"Boba Paws: Barista"`), `app.logo` (`"🐾 Boba Paws"`), `app.ribbon` (`"BARISTA CAFÉ"`), `combo.perfect` (`"PERFECT! ✨"`), `order.vipBadge` (`"👑 VIP"`), `counter.level` (`"🏆 LV.50"`), `counter.board` (`"🏆 BARISTA LV.50"`), `book.lab` (`"🧪 R&D"`), `gate.rnd` (`"R&D"`).
+- Phím tắt: `keys.toppingKeys` (`"Q W E R T"`), `keys.snackKeys` (`"Z X C"`), `keys.space` (`"Space"`), `keys.enter` (`"Enter"`), `keys.h` (`"H"`).
+- Số / placeholder thuần: `tray.fill` (`"💧 0%"`), `tray.ice` (`"🧊 ×0"`), `tray.percent` (`"💧 {n}%"`), `tray.scoop` (`"🧊 ×{n}"`), `tray.scoops` (`"🧊 ×{n}"`), `check.ice` (`"{icon} {count}/{total}"`), `score.liquid` (`"💧 {n}/50"`), `score.ice` (`"🧊 {n}/25"`), `score.toppings` (`"✨ {n}/25"`), `save.schema` (`"v{version}"`), `play.added` (`"+{icon} {item}"`), `stock.stepEach` (`"+{qty} · {price}🪙"`), `stock.qtyVal` (`"+{qty}"`), `stock.costLine` (`"{price} 🪙"`), `plan.guests` (`"👤 {range}"`), `proj.intro` (`"💰 <b>{coins} 🪙</b> · <b>{tickets} 🎟️</b>"`).
+
+---
+
+## D. Kế hoạch 5 task `p22-*` (ưu tiên lỗi Cao trước)
+
+### 1. `p22-dock-labels` *(Cao)* — Gỡ chữ Việt khỏi 12 ảnh bình/khay và render nhãn động theo ngôn ngữ
+- **File sửa:** `assets/jar_*.png` (7 file), `assets/tray_*.png` (5 file), [js/recipes.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js), [js/dock-art.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/dock-art.js), [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css), [index.html](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html) (tăng `?v=`), [docs/i18n-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs), [docs/browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs).
+- **Nội dung:** Xóa chữ trên nền kem của 12 ảnh PNG (giữ nguyên tên file); thêm `short`/`short_en` cho `TOPPINGS` (`Ice`, `Boba`, `Cream`, `Berry`, `Citrus`); render `<span class="dispenser-label" aria-hidden="true">` & `<span class="tray-label" aria-hidden="true">` trong `DockArt` và định vị CSS đúng giữa dải kem.
+- **Tiêu chí xong đo được:** Ở `lang=en` và `lang=vi` trên cả 3 khổ (320×568, 390×844, 1366×768), mọi `.dispenser-label` và `.tray-label` nằm trọn 1 dòng bên trong vùng nhãn kem (`scrollWidth <= clientWidth`), không che badge kho hay phím tắt `1–5`/`Q–T`; bấm đổi ngôn ngữ giữa ca đổi nhãn ngay; `scripts/build-poki.cjs` không tăng số file ảnh.
+- **Test sửa/thêm:** Unit test trong `docs/i18n-test.cjs` xác nhận mọi `TOPPINGS.*.short_en` và `LIQUIDS.*.short_en` không rỗng và ≤ 8 ký tự; check DOM trong `docs/browser-test.cjs` (`LANG=en` & `LANG=vi`) đo tràn và khớp nhãn.
+
+### 2. `p22-en-recipe-names` *(Cao)* — Chuẩn hóa tên món tiếng Anh & xóa sạch dấu Việt sót trong catalog EN
+- **File sửa:** [js/recipes.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js), [js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js), [index.html](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html) (`?v=`), [docs/i18n-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs).
+- **Nội dung:** Áp dụng mục #1–#6 ở bảng B (`Iced Coffee`, `Sweet Milk Coffee`, `Peach Orange Tea`, `Mochi’s Salted Coffee`, `grad.drinkDefault`, `story.corgi.3`).
+- **Tiêu chí xong đo được:** 0 ký tự dấu tiếng Việt trong toàn bộ bảng `en` và toàn bộ `*_en` của `recipes.js`; ở `vip5`, `layered`, `layeredZone`, `snack`, `endless` trên cả 3 khổ không còn gãy ngoặc đơn hay icon `💌` rớt lẻ dòng 2.
+- **Test sửa/thêm:** Cập nhật assertion `bacXiu.name` ở [docs/i18n-test.cjs:127](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs#L127).
+
+### 3. `p22-en-layout-wrap` *(Trung bình–Cao)* — Sửa 4 lỗi rớt dòng/dính chữ của bản EN ở Sổ công thức, Chi nhánh, Mystery desktop, Thử thách
+- **File sửa:** [style.css](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/style.css), [js/game.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js), [js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js), [index.html](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/index.html) (`?v=`), [docs/browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs).
+- **Nội dung:**
+  1. `recipes4`: thu gọn padding ngang `.recipe-item .practice-small` và rút `book.shake` (thành `" + 🌀"` hoặc hạ nhẹ font/gap `.recipe-item .d`) để 5 món đầu (gồm `Matcha Cream`, `Layered Matcha Latte`) vừa 1 dòng tên và 1 dòng nguyên liệu trên cả 3 khổ.
+  2. `branches10` ([js/game.js:8400](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L8400)): đổi `•` thành `·` và bọc `t('shop.rent', ...)` bằng `<span class="nowrap">`.
+  3. `mystery_1366x768`: thêm `#desktopDrink { display: block; margin-bottom: 4px; }` trong `style.css` và đổi `order.guess` → `"Mystery drink"`.
+  4. `challengePlay` ([js/game.js:2376](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/game.js#L2376)): dùng mô tả loại màn (`t('challenge.' + st.type + '.desc')`) thay vì `st.desc` trên `#goalStrip` để bỏ lặp `(2 guests)` sau `0/2 drinks`.
+- **Tiêu chí xong đo được:** Với `LANG=en` ở 3 khổ 320/390/1366: test 5 món đầu `recipesModal` trong `browser-test.cjs` đạt 1 dòng; `.branch-card .bd .nowrap` chỉ có 1 client rect; `#desktopExtras` nằm dưới `#desktopDrink` khi đơn là Mystery; `#goalStrip` của `challengePlay` vừa 1 dòng.
+- **Test sửa/thêm:** Mở rộng `docs/browser-test.cjs` kiểm tra 3 điều kiện mới (`branches10` nowrap, `mystery` block heading, `challengePlay` 1 dòng) khi chạy với `LANG=en`.
+
+### 4. `p22-en-terminology` *(Trung bình)* — Đồng bộ thuật ngữ & sửa câu vụng/jargon bản EN
+- **File sửa:** [js/i18n.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/i18n.js), [js/recipes.js](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/js/recipes.js), [docs/i18n-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs).
+- **Nội dung:** Áp dụng các mục #7–#28 ở bảng B (tách `Busy day` khỏi `Rush`, sửa `purple chips`/`±5 pp`/`tips`→`clues`, thống nhất `guests`, `Soulmate`, `Café`, `Decor`, `Helper Cat`, `Pastries`, `Mystery`, `Custom`, `trays`, `×3`, và tự nhiên hóa `Start Day {n}`, `Rent {n}🪙/day starts tomorrow`, `Check-in {day}/7`, `Condition:`, `last {n} days`, `at 3⭐`).
+- **Tiêu chí xong đo được:** `node --test docs/i18n-test.cjs` (bao gồm `p18-limit`) PASS 100%; tìm trong bảng `en` và `*_en` ra 0 kết quả cho `purple chips`, `±5 pp`, `customers`, `Bestie`, `Riddle guests`, `Cat Helper`, `Décor`, `Tea Shop`.
+- **Test sửa/thêm:** Cập nhật assertion `report.day2Preview` ở [docs/i18n-test.cjs:32](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs#L32).
+
+### 5. `p22-en-guard-tests` *(Trung bình)* — Khóa kiểm thử tự động chống lọt tiếng Việt & hồi quy bản EN
+- **File sửa:** [docs/i18n-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/i18n-test.cjs), [docs/browser-test.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/docs/browser-test.cjs).
+- **Nội dung:**
+  1. Trong `docs/i18n-test.cjs`: thêm test quét mọi giá trị bảng `en` và mọi `*_en` trong `recipes.js` cấm dấu tiếng Việt (`/[đĐăĂâÂêÊôÔơƠưƯạ-ỹàáãảèẻẽìíĩỉòóõỏùúũủỳýỵỷỹ]/u`, chỉ cho phép chữ `é` trong `café`/`Café`); thêm test whitelist các khóa `en === vi` để phát hiện khóa mới quên dịch.
+  2. Trong `docs/browser-test.cjs`: khi `LANG=en`, quét `innerText` hiển thị trên DOM ở màn tiêu đề, ca chơi, báo cáo, nhập kho, cửa hàng, sổ công thức, cài đặt — fail ngay nếu thấy dấu tiếng Việt. Chạy đầy đủ `LANG=en` ở 3 khổ (320×568, 390×844, 1366×768).
+- **Tiêu chí xong đo được:** `node --test docs/i18n-test.cjs` và `LANG=en node docs/browser-test.cjs` (3 khổ) đều PASS; cố tình chèn 1 từ tiếng Việt có dấu vào `en` hoặc DOM làm test FAIL tức thì.
+
+---
+
+## E. Những gì KHÔNG nên làm
+
+1. **Không nhân đôi 10 file PNG bản tiếng Anh (`jar_*_en.png`, `tray_*_en.png`):** Làm tăng dung lượng gói Poki, phải sửa cơ chế kiểm tra asset trong [scripts/build-poki.cjs](file:///C:/Users/ADMIN/.gemini/antigravity/scratch/boba-paws-barista/scripts/build-poki.cjs), và không tái sử dụng được nếu sau này thêm ngôn ngữ thứ 3. Dùng 1 bộ ảnh nền nhãn trơn + text HTML/CSS là sạch nhất.
+2. **Không gộp `tickets` (`🎟️`) và `stamps` (`🐾`) thành một từ:** Đây là hai loại đơn vị tách biệt (`🎟️` mua đồ Studio/màu Dự án; `🐾` tích lũy ở Hành trình mở nhãn ly). Bản tiếng Anh tách sẵn `tickets` và `stamps` là đúng; chỉ cần thống nhất viết thường `tickets` (trừ đầu câu).
+3. **Không viết lại đại trà lời thoại nhân vật (`voice.*`), bưu thiếp (`letter.*`), hay Chuyện Tri kỷ (`tale.*`, `story.*`):** Ngoại trừ lỗi `Bạc Xỉu` ở `story.corgi.3`, phần truyện và thoại tiếng Anh hiện tại có giọng điệu rất tốt và cá tính riêng từng nhân vật — sửa tràn lan vừa rủi ro mất chất vừa vượt phạm vi giai đoạn 22.
+4. **Không nới giới hạn từ của test `p18-limit`:** Tiếng Anh vốn dài hơn tiếng Việt, nên giữ nguyên trần từ là hàng rào quan trọng để giao diện 320×568 không bị tràn trở lại. Mọi phương án thay thế ở mục B đều đã nằm gọn trong trần p18.
+5. **Không đổi kích thước `.game-frame`, không thiết kế lại bảng phụ desktop, và không động vào logic kinh tế/lịch mở khóa (`PACE`, `SALE`, `forecastStock`):** Mọi lỗi bố cục bản EN đều xử lý gọn bằng rút chuỗi + vài dòng CSS cục bộ.
+6. **Không dán miếng vá CSS đè lên ảnh PNG còn nguyên chữ Việt:** Dải nhãn trên bình có độ cong nhẹ; đè nền CSS lên ảnh cũ dễ lộ rìa chữ cũ khi co giãn ở 320×568 / DPR cao. Xóa chữ trực tiếp trên 12 file PNG nguồn rồi phủ chữ HTML sẽ sắc nét ở mọi tỷ lệ.
