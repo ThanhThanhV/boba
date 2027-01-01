@@ -1,0 +1,22 @@
+Bạn là UX writer + game designer casual/hyper-casual cho web game trên Poki, phản biện độc lập cho "Boba Paws Barista" (vanilla JS; code: js/game.js, js/i18n.js (bảng vi bắt đầu dòng 2, en sau đó), js/coach.js, js/goals.js, js/daily-meta.js, js/journal-view.js, js/tales-view.js, js/journey-view.js, js/workshop.js, js/projects.js, index.html, style.css). Lịch sử: docs/agent/plan.md (giai đoạn 17 vừa xong), docs/agent/research.md (các khảo sát trước).
+
+KHÔNG chạy bất kỳ lệnh terminal/Bash/PowerShell nào (sẽ bị từ chối và phiên bị hủy). Chỉ dùng công cụ đọc file, liệt kê thư mục, tìm kiếm. KHÔNG sửa/tạo/xóa file. Trả lời tiếng Việt, dẫn file:dòng; chỗ nào là phán đoán ghi rõ "phán đoán".
+
+VẤN ĐỀ: người chơi phản ánh game QUÁ NHIỀU CHỮ nên lười, không muốn chơi. Mục tiêu giai đoạn 18: TỐI GIẢN — ít chữ mà người chơi vẫn hiểu và muốn chơi. Người chơi Poki phần lớn là trẻ em/teen, chơi trên điện thoại, không đọc đoạn văn; đối thủ tốt nhất thể loại dạy bằng hình ảnh, icon, animation, bàn tay chỉ, số to, màu sắc — không bằng câu chữ.
+
+SỐ LIỆU tech lead đo (bảng vi): 1412 khóa, 9727 từ. Theo nhóm (khóa/từ): tale 97/916, ws 55/531, story 28/520, coach 42/506, goal 70/427, stock 62/420, grad 42/409, report 53/366, proj 48/295, stats 43/289, help 29/282, play 41/273, save 36/261, rank 35/260, guide 25/216, practice 28/211, order 41/186, challenge 35/176, voice 42/172, daily 26/172, lab 15/172, plan 21/159. Chuỗi dài nhất thường gặp: help.rush 46 từ, help.tray 24, stock.emergency 23, stock.summary 21, help.expiry 21, report.rentTomorrow 20, help.line 20, help.guests 20, report.first 20, guide.out 19, plan.note 19, report.firstPace 18, report.repair 18, coach.marketing 18, start.welcome 17, plan.summary 17, report.mystery 17, report.shop 17, plan.short 16, plan.ready 16, coach.mystery_hint 16, coach.trash 16 ...
+Ảnh màn Ngày 1 ở 390×844 (bản en): docs/agent/ui-shots-gd18/day1_390x844.png — màn này tương đối gọn (phiếu order dạng chip, bong bóng coach 2 dòng, nút SERVE/Remake). Các ảnh cũ hơn ở docs/agent/ui-shots/.
+
+Ràng buộc: không có họa sĩ (chỉ icon emoji, SVG/CSS vẽ bằng code, PNG có sẵn trong assets/). Không đổi kinh tế (giá, XP, tiền thuê, lịch mở khóa PACE.v2). Vẫn phải có đủ vi/en. Không xóa tính năng; được phép ẩn/thu gọn/đổi chữ thành icon/đổi đoạn văn thành 1 dòng hoặc "bấm để xem thêm". Nội dung truyện (tale/story/letter) là phần thưởng tự chọn đọc — có thể giữ nhưng không được chặn người chơi.
+
+Hãy trả lời 5 mục, ngắn gọn, ưu tiên bằng chứng trong code:
+
+1. BẢN ĐỒ CHỮ THEO HÀNH TRÌNH: theo thứ tự người mới gặp (màn tiêu đề → Ngày 1 đang pha → báo cáo Ngày 1 → sáng Ngày 2 (màn tiêu đề + điểm danh + nhập kho) → Ngày 2–3 đang pha (coach, toast, khách dặn riêng) → báo cáo ngày → cửa hàng → nhiệm vụ → Sổ quán), mỗi màn: ước lượng số chữ người chơi PHẢI đọc để chơi tiếp, số chữ hiện ra nhưng không cần, và điểm "tường chữ" tệ nhất (file:dòng).
+
+2. NGUYÊN TẮC TỐI GIẢN cho game này (tối đa 8 quy tắc cụ thể, đo được), ví dụ: mỗi thông báo ≤ N từ; không quá 1 bong bóng/màn; số + icon thay câu; đoạn giải thích chỉ hiện khi bấm "?"; toast tự tắt; báo cáo ngày mặc định chỉ 3 con số. Đối chiếu cách đối thủ làm (Papa's, Good Pizza, game café trên Poki).
+
+3. DANH SÁCH CẮT/ĐỔI CỤ THỂ: bảng các chuỗi/khối UI nên (a) XÓA, (b) RÚT còn ≤ 6 từ (đưa câu mới vi và en), (c) ĐỔI THÀNH ICON/SỐ, (d) GIẤU sau nút "?"/"Xem thêm". Ưu tiên những gì người mới thấy trong 10 phút đầu và màn lặp lại mỗi ngày (HUD, phiếu order, báo cáo ngày, nhập kho, toast). Ít nhất 30 dòng, mỗi dòng có khóa i18n hoặc file:dòng.
+
+4. DẠY BẰNG HÌNH THAY CHỮ: những cơ chế nào đang dạy bằng câu chữ (rót theo vạch, tầng, đá, topping, lắc, hết hàng, nhập kho, khách dặn riêng, khách Ẩn Ý, VIP, thời tiết, tiền thuê...) có thể dạy bằng bàn tay chỉ / highlight / animation / icon minh họa? Đề xuất cách làm bằng code, chỗ cắm.
+
+5. ĐỀ XUẤT ƯU TIÊN: tối đa 7 việc, mỗi việc: tên ngắn, màn bị ảnh hưởng, số từ ước giảm, công sức (S/M/L), rủi ro test (browser-test.cjs, i18n-test.cjs, vi-context.cjs kiểm tra chữ cụ thể), file chính. Nêu 3 chỗ KHÔNG nên cắt vì người chơi sẽ mất hiểu biết quan trọng.
