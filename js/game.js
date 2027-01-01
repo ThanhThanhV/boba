@@ -148,6 +148,7 @@
     profile.baristaXp = Math.min(99999999, (profile.baristaXp || 0) + finalAmt);
     const afterInfo = baristaXp.getLevelInfo(profile.baristaXp);
     if (afterInfo.level > before) {
+      window.GameSDK.happyTime();
       const graduated = graduation && graduation.sync(profile, currentShiftDay(), getUnlockedRecipes());
       if (dayLevels) {
         dayLevels.before ??= before;
@@ -556,8 +557,8 @@
       const lvInfo = baristaXp.getLevelInfo(profile.baristaXp || 0);
       xpCard.innerHTML = `
         <div class="rank-head">
-          <span>${lvInfo.icon} Barista Lv.${lvInfo.level} — ${lvInfo.title}</span>
-          <span class="xp-pill">${lvInfo.nextXp ? `${lvInfo.curXp}/${lvInfo.nextXp} XP` : 'MAX Lv.50'}</span>
+          <span>${lvInfo.icon} ${t('rank.levelLabel', { level: lvInfo.level })} — ${lvInfo.title}</span>
+          <span class="xp-pill">${lvInfo.nextXp ? `${lvInfo.curXp}/${lvInfo.nextXp} XP` : t('rank.maxLabel', { level: lvInfo.level })}</span>
         </div>
         <div class="rank-sub">${baristaXp.nextMilestoneReward(lvInfo.level)}</div>
         <div class="quest-bar"><div class="xp-bar-fill" style="width:${lvInfo.pct}%"></div></div>
@@ -775,7 +776,7 @@
       chips.push(`<span class="day-buff-chip">${mkt.icon} ${mkt.name}</span>`);
     }
     if (hasHotTrend()) {
-      chips.push(`<span class="day-buff-chip hot-trend">🔥 HOT TREND +30%</span>`);
+      chips.push(`<span class="day-buff-chip hot-trend">${t('play.trendBadge')}</span>`);
     }
     if (chips.length > 0) {
       bar.innerHTML = chips.join('');
@@ -1206,6 +1207,10 @@
       }
       const count = getToppingStock(id);
       const isEmpty = count <= 0;
+      if (!isEmpty) {
+        const placeholder = btn.querySelector('.tray-placeholder');
+        if (placeholder) placeholder.outerHTML = window.DockArt.createToppingTrayHTML(TOPPINGS[id]);
+      }
       const isLow = count === 1;
       // Toppings are never locked, so an empty bin is only an alarm when the current order asks for it.
       // Otherwise it reads as a calm "0" and new players don't think the shop is already broken.
@@ -1994,6 +1999,13 @@
   let currentShopTab = 'ingredients';
   let currentBookTab = 'recipes';
   let comboStreak = 0;
+  let shiftCelebrated = false;
+
+  function celebrateShift() {
+    if (shiftCelebrated) return;
+    shiftCelebrated = true;
+    window.GameSDK.happyTime();
+  }
   let serveSeqId = 0;
 
   function createEmptyCup() {
@@ -2455,6 +2467,7 @@
   function buildDayQueue(dayNum, weatherId = 'sunny', marketingId = 'none', hotTrend = false, sampleRandom = null) {
     const random = sampleRandom || Math.random;
     const unlocked = getUnlockedRecipes();
+    const openingOrders = dayNum === 1 ? Math.min(isLegacyPace() ? 3 : 4, unlocked.length) : 0;
     const branch = getCurrentBranch();
     const weather = WEATHERS[weatherId] || WEATHERS.sunny;
     const marketing = MARKETING_PACKS.find((m) => m.id === marketingId) || MARKETING_PACKS[0];
@@ -2547,7 +2560,7 @@
       let baseRecipe;
       if (isFavGuaranteed) {
         baseRecipe = favRecipe;
-      } else if (dayNum === 1 && i < Math.min(3, unlocked.length)) {
+      } else if (i < openingOrders) {
         baseRecipe = unlocked[i];
       } else if (!isMystery && !isCritic && profile.ownedLiquids.length >= 2 && random() < customMixChance) {
         baseRecipe = generateCustomMixRecipe(random) || unlocked[0];
@@ -2627,7 +2640,7 @@
         const onlyViable = viable.length === 1 ? viable[0] : null;
         const slots = queue.map((_, i) => i).filter(i => {
           const o = queue[i];
-          return i !== favSlot && !(dayNum === 1 && i < Math.min(3, unlocked.length)) &&
+          return i !== favSlot && i >= openingOrders &&
             (o !== onlyViable || canMakeRecipe(hot)) &&
             !o.isVip && !o.isMystery && !o.isCritic && !o.isHouseSignature && !o.isGradPartner;
         });
@@ -3159,6 +3172,9 @@
     const resumed = restoreCareer(profile.career);
     if (!resumed || shiftHearts?.day !== dayNum) shiftHearts = { day: dayNum, hearts: { ...(profile.hearts || {}) } };
     comboStreak = resumed?.comboStreak || 0;
+    // Reconstruct previous FEVER entries even if the combo has since ended.
+    shiftCelebrated = resumed?.reviews.some(({ stars }, i, reviews) =>
+      stars === 3 && reviews[i - 1]?.stars === 3 && reviews[i - 2]?.stars === 3) ?? false;
     doubleAdClaimed = false;
     closeAllModals();
 
@@ -3254,11 +3270,13 @@
     endlessState = {
       score: 0,
       lives: 3,
+      reviveUsed: false,
       coinsEarned: 0,
       previousBest: profile.bestEndless,
       bonus: 0,
       active: true
     };
+    shiftCelebrated = false;
 
     document.getElementById('btnEndless').classList.add('active-endless');
     document.getElementById('btnEndless').textContent = t('meta.exit');
@@ -3285,8 +3303,7 @@
   }
 
   function preloadCustomerExpressions() {
-    // Only preload the 4 base idle portraits at startup to avoid saturating mobile connections
-    CUSTOMERS.forEach((c) => {
+    getUnlockedCustomers().forEach((c) => {
       if (c.img) cacheImage(c.img);
     });
   }
@@ -3471,11 +3488,11 @@
       const subBadge = order.recipe.isTripleLayer
         ? `<span class="triple-badge">${t('order.triple')}</span>`
         : order.isCustomMix
-          ? `<span class="custom-badge">🎨 MIX</span>`
+          ? `<span class="custom-badge">${t('order.mixBadge')}</span>`
           : isCustomizedOrder(order)
             ? `<span class="mod-badge">${t('order.custom')}</span>`
             : '';
-      document.getElementById('orderTitle').innerHTML = `<span class="vip-badge">👑 VIP${inChallenge ? '' : ' ×1.8'}</span>${subBadge}${order.recipe.name}${loyalTag}`;
+      document.getElementById('orderTitle').innerHTML = `<span class="vip-badge">${t(inChallenge ? 'order.vipBadge' : 'order.vipBonusBadge')}</span>${subBadge}${order.recipe.name}${loyalTag}`;
       document.getElementById('orderQuote').textContent = inChallenge || order.isCustomMix || isCustomizedOrder(order) || order.snack
         ? t('order.vip', { quote: order.quote })
         : t('order.vipFast');
@@ -3486,7 +3503,7 @@
       document.getElementById('orderTitle').innerHTML = `<span class="char-badge">${t('order.friend')}</span>${order.recipe.name}${loyalTag}`;
       document.getElementById('orderQuote').textContent = order.quote;
     } else if (order.recipe.isSignature) {
-      document.getElementById('orderTitle').innerHTML = `<span class="sig-badge">⭐ SIGNATURE</span>${order.recipe.name}${loyalTag}`;
+      document.getElementById('orderTitle').innerHTML = `<span class="sig-badge">${t('order.signatureBadge')}</span>${order.recipe.name}${loyalTag}`;
       document.getElementById('orderQuote').textContent = order.quote;
     } else if (order.isCustomMix) {
       document.getElementById('orderTitle').innerHTML = `<span class="custom-badge">${t('order.own')}</span>${order.recipe.name}${loyalTag}`;
@@ -4524,7 +4541,10 @@
     window.BaristaAudio.playResult(2);
 
     const isNewRecord = endlessState.score > endlessState.previousBest;
-    if (isNewRecord) saveProfile(true);
+    if (isNewRecord) {
+      saveProfile(true);
+      celebrateShift();
+    }
 
     document.getElementById('endlessSub').textContent = isNewRecord
       ? t('rush.record', { n: endlessState.score })
@@ -4539,6 +4559,7 @@
       </div>
     `;
     closeAllModals();
+    syncRewardButtons();
     document.getElementById('endlessModal').classList.add('open');
   }
 
@@ -4741,10 +4762,12 @@
     }
 
     // Combo & Fever update
-    const prevCombo = comboStreak;
     if (stars === 3) {
       comboStreak++;
-      if (comboStreak === 3 && prevCombo < 3) window.BaristaAudio.playFever();
+      if (comboStreak === 3) {
+        window.BaristaAudio.playFever();
+        celebrateShift();
+      }
     } else {
       comboStreak = 0;
     }
@@ -4922,7 +4945,6 @@
           box.classList.remove('sipping');
           setCustomerExpression(exprKey, true);
           window.BaristaAudio.playResult(stars);
-          if (stars === 3) window.GameSDK.happyTime();
 
           if (stars >= 2) box.classList.add('happy');
           else box.classList.add('sad');
@@ -5114,6 +5136,9 @@
     journalOrigin = null;
     syncGameplay();
     window.BaristaAudio.playResult(3);
+
+    if (dayState.servedCount > 0 && dayState.servedCount === dayState.queue.length &&
+        dayState.starsSum === dayState.servedCount * 3) celebrateShift();
 
     const branch = getCurrentBranch();
     const rent = getDailyRent(dayState.day);
@@ -5351,8 +5376,28 @@
       frame.classList.remove('mobile-fit');
       frame.style.transform = `scale(${currentFrameScale})`;
     }
+    fitHudTargets();
     resizeCanvas();
     placeGradSignboard();
+  }
+
+  function fitHudTargets() {
+    // Pack from the right edge, sharing the HUD padding instead of overlapping adjacent targets.
+    const actions = document.querySelector('.hud-actions');
+    // Allow half a layout pixel for fractional hit-test boundaries. Cap for short desktop windows.
+    const size = Math.min(44, Math.ceil(32 / currentFrameScale) + 0.5);
+    document.getElementById('gameFrame').style.setProperty('--tap-size', `${size}px`);
+    let edge = actions.getBoundingClientRect().right / currentFrameScale
+      + parseFloat(getComputedStyle(actions.parentElement).paddingRight);
+    for (const button of [...actions.children].reverse()) {
+      if (!button.offsetWidth) continue;
+      const rect = button.getBoundingClientRect();
+      const width = parseFloat(getComputedStyle(button).width);
+      const right = (rect.left + rect.width / 2) / currentFrameScale + width / 2;
+      edge = Math.min(edge, right + Math.max(0, size - width) + button.clientLeft);
+      button.style.setProperty('--tap-right', `${right - edge - button.clientLeft}px`);
+      edge -= Math.max(size, button.clientWidth);
+    }
   }
 
   // The station art uses preserveAspectRatio "slice": tall phones crop both sides of the 440-wide scene.
@@ -5399,16 +5444,13 @@
     const shelf = document.getElementById('studioBarShelf');
     if (shelf) shelf.setAttribute('transform', `translate(${Math.round(Math.max(240, Math.min(260, 440 - visibleLeft - 162)))}, 74)`);
     let y = 160;
-    // Short screens: the snack tray (anchored to the bottom-left) can reach the board; lift it above the tray,
-    // but never into the pour-guide bubble at the top-left.
+    // Reserve the full board height plus a gap above the snack tray.
     const tray = document.getElementById('snackTrayBar');
     const ctm = svg.getScreenCTM();
     if (tray && tray.style.display !== 'none' && tray.offsetHeight && ctm) {
       const toY = (py) => new DOMPoint(0, py).matrixTransform(ctm.inverse()).y;
       const trayTop = toY(tray.getBoundingClientRect().top);
-      const guide = document.getElementById('pourGuide');
-      const guideBottom = guide && guide.offsetHeight ? toY(guide.getBoundingClientRect().bottom) : 0;
-      if (trayTop < y + 40) y = Math.max(guideBottom + 2, trayTop - 42);
+      y = Math.min(y, trayTop - 42);
     }
     // Very tall phones push the board right; shrink it so it never runs into the cup rim (drawn on the canvas).
     const x = Math.round(Math.max(8, visibleLeft + 6));
@@ -5442,8 +5484,13 @@
   }
 
   if (typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(() => resizeCanvas());
+    const ro = new ResizeObserver(() => {
+      resizeCanvas();
+      placeGradSignboard();
+    });
     ro.observe(canvas);
+    ro.observe(document.getElementById('snackTrayBar'));
+    new ResizeObserver(fitHudTargets).observe(document.querySelector('.hud-actions'));
   }
 
   function spawnSplashParticles(x, y, color, count) {
@@ -6669,7 +6716,9 @@
         // Gentle 0.7x decay only on very first tutorial drink ever so new players can read calmly
         const isFirstEver = gameMode === 'career' && dayState && dayState.day === 1 && dayState.index === 0 && profile.stars === 0;
         const decayRate = isFirstEver ? 0.7 : 1.0;
-        order.patience = Math.max(0, order.patience - timerDelta * decayRate);
+        const gentleDay = gameMode === 'career' && dayState?.day === 1 && !isLegacyPace();
+        const minPatience = gentleDay ? order.maxPatience * 0.15 : 0;
+        order.patience = Math.max(minPatience, order.patience - timerDelta * decayRate);
         if (gameMode === 'career' && ts - lastCheckpoint >= (pouringLiquid ? 750 : 5000)) {
           saveProfile();
           lastCheckpoint = ts;
@@ -6814,7 +6863,10 @@
       if (KEY_TOPPINGS[i]) btn.dataset.kbd = KEY_TOPPINGS[i];
       btn.title = t('tray.tap', { name: top.name });
       btn.setAttribute('aria-label', top.name);
-      btn.innerHTML = window.DockArt.createToppingTrayHTML(top)
+      const tray = !isInventoryActive() || getToppingStock(top.id) > 0
+        ? window.DockArt.createToppingTrayHTML(top)
+        : `<div class="tray-wrap tray-placeholder">${top.icon}</div>`;
+      btn.innerHTML = tray
         + `<span class="stock-tag">${top.unlimited ? '∞' : '×0'}</span>`;
       btn.onclick = () => addTopping(top.id, false);
       topRow.appendChild(btn);
@@ -7695,7 +7747,7 @@
             ? t('friend.next', { icon: nextTier.icon, name: nextTier.name, h, min: nextTier.minHearts, perk: nextTier.perk })
             : `${t('friend.max')}${charRec ? t('friend.recipe', { name: charRec.name }) : ''}`;
         row.innerHTML = `
-          <img src="${c.img}" alt="${unlocked ? c.name : t('friend.hidden')}"/>
+          <img src="${unlocked ? c.img : CUSTOMERS[0].img}" alt="${unlocked ? c.name : t('friend.hidden')}"/>
           <div class="shop-info">
             <div class="t">${unlocked ? c.name : '❓ ???'} ${unlocked
               ? `<span class="heart-tag">❤️ ${h}</span><span class="friend-tier-pill">${tier.icon} ${tier.name || t('friend.tier.' + tier.level)}</span>`
@@ -7958,7 +8010,7 @@
     document.getElementById('saveTimeText').textContent = st.lastSavedAt
       ? new Date(st.lastSavedAt).toLocaleTimeString(window.I18N.locale)
       : t('save.never');
-    document.getElementById('saveSchemaText').textContent = 'Schema v' + st.schemaVersion;
+    document.getElementById('saveSchemaText').textContent = t('save.schema', { version: st.schemaVersion });
     refreshAudioLabels();
     document.getElementById('btnResetSave').textContent = t('save.reset');
   }
@@ -8447,6 +8499,9 @@
     document.getElementById('btnHelpPractice').textContent = guidedTutorialActive
       ? t('guide.handOn')
       : t('guide.handOff');
+    document.getElementById('helpGuests').textContent = t('help.guests', {
+      vip: paceDay('vip'), mystery: paceDay('mystery')
+    });
     document.getElementById('helpModal').classList.add('open');
   }
 
@@ -8690,10 +8745,35 @@
     leaveEndless();
   };
 
+  function sponsorReward() {
+    return Math.max(45, Math.round(getDailyRent(profile.day) * 2.5));
+  }
+
+  function canRevive() {
+    return profile.day >= 2 && !window.GameSDK.adBlocked && gameMode === 'endless'
+      && endlessState?.lives === 0 && !endlessState.active && !endlessState.reviveUsed;
+  }
+
+  document.getElementById('btnReviveAd').onclick = async () => {
+    if (adBusy || !canRevive()) return;
+    const run = endlessState;
+    run.reviveUsed = true;
+    syncRewardButtons();
+    if (!await runAd(true) || gameMode !== 'endless' || endlessState !== run) return;
+    run.lives = 1;
+    run.active = true;
+    closeAllModals();
+    loadNextCustomer();
+    syncGameplay();
+  };
+
   function syncRewardButtons() {
     const blocked = window.GameSDK.adBlocked;
-    document.getElementById('btnDoubleCoinsAd').style.display = blocked || doubleAdClaimed ? 'none' : 'block';
-    document.getElementById('btnSponsorAd').style.display = blocked || profile.sponsorUsedDay === profile.day ? 'none' : 'block';
+    document.getElementById('btnDoubleCoinsAd').style.display = blocked || doubleAdClaimed || dayState?.day === 1 ? 'none' : 'block';
+    document.getElementById('btnReviveAd').style.display = canRevive() ? 'block' : 'none';
+    const sponsor = document.getElementById('btnSponsorAd');
+    sponsor.textContent = t('shop.ad', { n: sponsorReward() });
+    sponsor.style.display = blocked || profile.day < 2 || profile.sponsorUsedDay === profile.day ? 'none' : 'block';
   }
 
   let adBusy = false;
@@ -8728,7 +8808,7 @@
 
   document.getElementById('btnDoubleCoinsAd').onclick = async () => {
     const finished = dayState;
-    if (adBusy || doubleAdClaimed || !finished || finished.active || pendingRestockDay) return;
+    if (adBusy || doubleAdClaimed || !finished || finished.day === 1 || finished.active || pendingRestockDay) return;
     if (!await runAd(true) || finished !== dayState || doubleAdClaimed) return;
     doubleAdClaimed = true;
     addCoins(Math.max(35, finished.earnedTips));
@@ -8740,10 +8820,11 @@
   document.getElementById('btnSponsorAd').onclick = async () => {
     const owner = profile;
     const day = profile.day;
-    if (adBusy || owner.sponsorUsedDay === day) return;
+    if (adBusy || day < 2 || owner.sponsorUsedDay === day) return;
+    const reward = sponsorReward();
     if (!await runAd(true) || owner !== profile || day !== profile.day || owner.sponsorUsedDay === day) return;
     profile.sponsorUsedDay = day;
-    addCoins(45);
+    addCoins(reward);
     saveProfile(true);
     window.BaristaAudio.playPerfect();
     openShopModal(currentShopTab);
@@ -8760,7 +8841,7 @@
     beginSession(true);
     journal.recordDate(profile.journal, todayIsoDate());
     preloadCustomerExpressions();
-    if (window.DockArt && window.DockArt.preload) window.DockArt.preload();
+    window.DockArt?.preload?.(profile);
     window.BaristaAudio.setEnabled(profile.settings.sound);
     window.BaristaAudio.setMusicEnabled(profile.settings.music !== false);
     window.BaristaAudio.setMasterMuted(document.hidden);

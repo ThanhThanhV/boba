@@ -5,16 +5,15 @@
  * with preloading & live pouring drop/glow FX.
  */
 window.DockArt = (() => {
-  const JAR_IDS = ['coffee', 'milk', 'matcha', 'strawberry', 'mango', 'taro', 'soda'];
-  const TRAY_IDS = ['ice', 'boba', 'cream', 'berry', 'citrus'];
   const VER = 'barista63';
 
-  function preload() {
-    JAR_IDS.forEach((id) => {
+  function preload({ ownedLiquids, toppingStock }) {
+    ownedLiquids.forEach((id) => {
       const im = new Image();
       im.src = `assets/jar_${id}.png?v=${VER}`;
     });
-    TRAY_IDS.forEach((id) => {
+    Object.values(window.BARISTA_DATA.TOPPINGS).forEach(({ id, unlimited }) => {
+      if (!unlimited && !(toppingStock[id] > 0)) return;
       const im = new Image();
       im.src = `assets/tray_${id}.png?v=${VER}`;
     });

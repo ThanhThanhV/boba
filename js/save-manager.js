@@ -61,7 +61,7 @@ window.SaveManager = (() => {
         milk: [{ amount: 4, daysLeft: 3 }],
         matcha: [{ amount: 4, daysLeft: 3 }]
       },
-      toppingStock: { boba: 0, cream: 3, berry: 0, citrus: 0 },
+      toppingStock: { boba: 3, cream: 3, berry: 0, citrus: 0 },
       snackStock: { croissant: 0, mochi: 0, macaron: 0 },
       hotTrendDays: 0,
       nextWeather: 'sunny',

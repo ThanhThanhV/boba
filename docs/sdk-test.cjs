@@ -6,10 +6,48 @@ const vm = require('node:vm');
 const read = name => fs.readFileSync(path.join(__dirname, '../js', name), 'utf8');
 const game = read('game.js');
 
+test('startup loads only owned jars, stocked trays, ice and unlocked portraits', () => {
+  const urls = [];
+  const profile = {
+    stars: 0, ownedLiquids: ['coffee', 'milk', 'matcha'],
+    toppingStock: { boba: 3, cream: 3, berry: 0, citrus: 0 }
+  };
+  const context = vm.createContext({
+    window: {}, profile, preloadedImgs: new Map(),
+    Image: class { set src(url) { urls.push(url.split('?')[0]); } }
+  });
+  vm.runInContext(read('recipes.js'), context);
+  vm.runInContext(read('dock-art.js'), context);
+  const { DockArt, BARISTA_DATA } = context.window;
+  context.CUSTOMERS = BARISTA_DATA.CUSTOMERS;
+  for (const name of ['getUnlockedCustomers', 'cacheImage', 'preloadCustomerExpressions']) {
+    const start = game.indexOf('  function ' + name + '(');
+    assert.ok(start >= 0);
+    vm.runInContext(game.slice(start, game.indexOf('\n  }', start) + 4), context);
+  }
+  DockArt.preload(profile);
+  context.preloadCustomerExpressions();
+  assert.deepEqual(urls.sort(), [
+    'jar_coffee', 'jar_milk', 'jar_matcha', 'tray_ice', 'tray_boba', 'tray_cream',
+    'cust_cat', 'cust_bear', 'cust_fox', 'cust_bunny'
+  ].map(name => 'assets/' + name + '.png').sort());
+
+  profile.stars = 15;
+  context.preloadCustomerExpressions();
+  assert.equal(urls.at(-1), 'assets/cust_corgi.svg');
+  for (const html of [
+    DockArt.createLiquidDispenserHTML(BARISTA_DATA.LIQUIDS.strawberry),
+    DockArt.createToppingTrayHTML(BARISTA_DATA.TOPPINGS.berry)
+  ]) {
+    const src = html.match(/src="([^"?]+)/)[1];
+    assert.ok(fs.existsSync(path.join(__dirname, '..', src)), src);
+  }
+});
+
 // Exercise the game's own lifecycle and UI functions without starting the renderer.
 function setup(blocked = false) {
   const calls = [];
-  const buttons = { btnDoubleCoinsAd: { style: {} }, btnSponsorAd: { style: {} } };
+  const buttons = { btnDoubleCoinsAd: { style: {} }, btnSponsorAd: { style: {} }, btnReviveAd: { style: {} } };
   const document = {
     hidden: false, modal: false,
     querySelector: selector => selector === '.modal-overlay.open' && document.modal,
@@ -25,11 +63,14 @@ function setup(blocked = false) {
   };
   const context = vm.createContext({
     window: { PokiSDK }, document, ready: true, onStartScreen: false, adBusy: false,
-    isSessionActive: () => true, profile: { day: 1 }, doubleAdClaimed: false
+    isSessionActive: () => true, profile: { day: 6 }, doubleAdClaimed: false,
+    gameMode: 'endless', endlessState: { lives: 0, active: false }, dayState: null,
+    getDailyRent: () => 22
   });
   require('./vi-context.cjs')(context);
   vm.runInContext(read('sdk.js'), context);
-  for (const name of ['syncGameplay', 'syncRewardButtons']) {
+  context.t = context.window.I18N.t;
+  for (const name of ['syncGameplay', 'sponsorReward', 'canRevive', 'syncRewardButtons']) {
     const start = game.indexOf('  function ' + name + '(');
     assert.ok(start >= 0);
     vm.runInContext(game.slice(start, game.indexOf('\n  }', start) + 4), context);
@@ -81,7 +122,25 @@ test('modal and tab visibility pause once and resume only when both clear', asyn
   assert.deepEqual(calls.slice(4), ['stop', 'rewarded', 'start']);
 });
 
-test('failed init hides both rewards and cannot pay out', async () => {
+test('race and shop rewards respect day, rent and prior use', () => {
+  const { context, buttons } = setup();
+  context.profile.day = 1;
+  context.syncRewardButtons();
+  assert.equal(buttons.btnSponsorAd.style.display, 'none');
+  assert.equal(buttons.btnReviveAd.style.display, 'none');
+  context.profile.day = 6;
+  context.getDailyRent = () => 23;
+  context.syncRewardButtons();
+  assert.match(buttons.btnSponsorAd.textContent, /\+58 /);
+  assert.equal(buttons.btnReviveAd.style.display, 'block');
+  context.endlessState.reviveUsed = true;
+  context.profile.sponsorUsedDay = 6;
+  context.syncRewardButtons();
+  assert.equal(buttons.btnSponsorAd.style.display, 'none');
+  assert.equal(buttons.btnReviveAd.style.display, 'none');
+});
+
+test('failed init hides all rewards and cannot pay out', async () => {
   const { sdk, context, buttons, calls } = setup(true);
   await sdk.init();
   assert.equal(sdk.adBlocked, true);
@@ -123,20 +182,51 @@ test('alternate SDK keeps the three-minute commercial cooldown', async () => {
 
 test('master mute leaves first unlock lazy and suspends even without music', () => {
   const calls = [];
-  const { window } = require('./vi-context.cjs')();
+  const window = new EventTarget();
   window.AudioContext = class {
     constructor() { calls.push('create'); this.state = 'suspended'; }
     suspend() { calls.push('suspend'); }
     resume() { calls.push('resume'); }
   };
-  const source = read('audio.js').replace('    setMasterMuted,', '    ensureCtx, setMasterMuted,');
-  vm.runInNewContext(source, { window });
+  vm.runInNewContext(read('audio.js'), { window });
   const audio = window.BaristaAudio;
   audio.setMasterMuted(true);
   audio.setMasterMuted(false);
   assert.deepEqual(calls, []);
-  audio.ensureCtx();
+  window.dispatchEvent(new Event('keydown'));
   audio.setMasterMuted(true);
   audio.setMasterMuted(false);
   assert.deepEqual(calls, ['create', 'resume', 'suspend', 'resume']);
 });
+
+for (const first of ['pointerdown', 'keydown']) {
+  test('music waits for running context and unlocks once on ' + first, () => {
+    const window = new EventTarget();
+    let ctx, resumes = 0, timers = 0;
+    window.AudioContext = class {
+      constructor() { ctx = this; this.state = 'suspended'; }
+      resume() { resumes++; }
+      createGain() { return { gain: { setTargetAtTime() {} }, connect() {} }; }
+    };
+    const source = read('audio.js').replace('function scheduleMusicBeat() {', 'function scheduleMusicBeat() { return;');
+    vm.runInNewContext(source, {
+      window, setInterval() { return ++timers; }, clearInterval() { timers--; }
+    });
+    window.BaristaAudio.setMusicEnabled(true);
+    assert.equal(resumes, 0);
+    assert.equal(timers, 0);
+    window.dispatchEvent(new Event(first));
+    assert.equal(resumes, 1);
+    window.dispatchEvent(new Event('pointerdown'));
+    window.dispatchEvent(new Event('keydown'));
+    assert.equal(resumes, 1);
+    assert.equal(timers, 0);
+    ctx.state = 'running';
+    ctx.onstatechange();
+    ctx.onstatechange();
+    assert.equal(timers, 1);
+    ctx.state = 'suspended';
+    ctx.onstatechange();
+    assert.equal(timers, 0);
+  });
+}

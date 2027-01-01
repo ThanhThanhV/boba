@@ -21,6 +21,46 @@ test('every HTML key has nonempty Vietnamese and English copy', () => {
   assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->|<[^>]*>/g, ''), /[đĐạ-ỹ]/u);
 });
 
+test('guest help follows the active VIP and mystery unlock days in both languages', () => {
+  const game = fs.readFileSync('js/game.js', 'utf8');
+  const pace = game.match(/const PACE = [\s\S]*?const paceDay = [^;]+;/)[0];
+  const help = game.match(/function openHelpModal\(\) \{[\s\S]*?\n  \}/)[0];
+  const guests = {};
+  const stub = { style: {}, classList: { add() {} } };
+  for (const lang of ['vi', 'en']) {
+    const { t } = load('?lang=' + lang);
+    const profile = { tutorials: { pace: 'v2' } };
+    const context = vm.createContext({
+      t, profile, guidedTutorialActive: false, closeAllModals() {},
+      window: { BaristaAudio: { playPop() {} } },
+      document: { getElementById: id => id === 'helpGuests' ? guests : stub }
+    });
+    vm.runInContext(pace + '\n' + help, context);
+    for (const mode of ['v2', 'legacy']) {
+      profile.tutorials.pace = mode;
+      const days = vm.runInContext('openHelpModal(); PACE[profile.tutorials.pace]', context);
+      if (mode === 'v2') assert.deepEqual([days.vip, days.mystery], [5, 10]);
+      const label = lang === 'vi' ? 'Ngày ' : 'Day ';
+      assert.ok(guests.textContent.includes(label + days.vip), guests.textContent);
+      assert.ok(guests.textContent.includes(label + days.mystery), guests.textContent);
+      assert.equal(guests.textContent, t('help.guests', days));
+    }
+  }
+});
+
+test('game labels and plain-language backup messages exist in both languages', () => {
+  for (const table of Object.values(load().tables)) {
+    for (const key of ['rank.levelLabel', 'rank.maxLabel', 'play.trendBadge', 'order.mixBadge',
+      'order.vipBadge', 'order.vipBonusBadge', 'order.signatureBadge', 'save.schema']) {
+      assert.ok(table[key]?.trim(), key);
+    }
+    for (const [key, value] of Object.entries(table)) {
+      if (key.startsWith('save.')) assert.doesNotMatch(value, /localstorage|schema|checksum|base64/i, key);
+    }
+    assert.match(table['save.fail.prefix'], /BP3\./);
+  }
+});
+
 test('URL, saved preference, browser, then English', () => {
   assert.equal(load('?lang=vi').resolveLang('en'), 'vi');
   assert.equal(load('?lang=en', 'vi-VN').resolveLang('vi'), 'en');

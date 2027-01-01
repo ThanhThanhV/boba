@@ -9,7 +9,7 @@ const env = {
   console, performance, assert, Math:Object.create(Math), resetSeed:n=>{seed=n;},
   URLSearchParams, location: { search: '?lang=vi' },
   document: require('./game-document.cjs')(),
-  BaristaAudio:new Proxy({},{get:()=>noop}),GameSDK:{gameplayStop:noop}
+  BaristaAudio:new Proxy({},{get:()=>noop}),GameSDK:{gameplayStop:noop, happyTime: () => {}}
 };
 env.window = env;
 env.Math.random = () => (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;

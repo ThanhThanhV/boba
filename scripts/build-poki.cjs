@@ -6,8 +6,12 @@ const sdk = '<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></sc
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-for (const name of ['assets', 'js', 'style.css', 'manifest.json', 'apple-touch-icon.png']) {
-  fs.cpSync(path.join(root, name), path.join(out, name), { recursive: true });
+const installIcons = new Set(['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']);
+for (const name of ['assets', 'js', 'style.css']) {
+  fs.cpSync(path.join(root, name), path.join(out, name), {
+    recursive: true,
+    filter: src => !installIcons.has(path.basename(src))
+  });
 }
 
 function transform(name, convert) {
@@ -21,6 +25,7 @@ transform('index.html', html => {
     throw Error('Expected one offline js/sdk.js script in index.html');
   }
   return html.replace(anchor, sdk + '\n' + anchor)
+    .replace(/^ *<link rel="(?:manifest|apple-touch-icon)"[^>]*>\r?\n/gm, '')
     .replace(/<div id="adSimulation"[^>]*>[^<]*<\/div>/, '<div id="adSimulation" hidden></div>');
 });
 transform('js/sdk.js', js => js.replace(/\/\/ BEGIN alternate platform[\s\S]*?\/\/ END alternate platform/, ''));

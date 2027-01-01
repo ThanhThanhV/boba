@@ -9,18 +9,34 @@ window.BaristaAudio = (() => {
   let masterMuted = false; // auto-muted during ads or hidden browser tab
   let pourNodes = null;
   let musicTimer = null;
+  let musicRequested = false;
   let musicMasterGain = null;
   let musicStep = 0;
 
-  function ensureCtx() {
+  function ensureCtx(resumeOnCreate = false) {
     if (masterMuted) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) ctx = new AC();
+      if (AC) {
+        ctx = new AC();
+        ctx.onstatechange = syncMusic;
+      }
+      if (!resumeOnCreate) return ctx;
     }
-    if (ctx && ctx.state === 'suspended') ctx.resume();
+    if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+      ctx.resume()?.catch(() => {});
+    }
     return ctx;
   }
+
+  function unlockAudio() {
+    const c = ensureCtx(true);
+    if (!c) return;
+    window.removeEventListener('pointerdown', unlockAudio, { capture: true });
+    window.removeEventListener('keydown', unlockAudio, { capture: true });
+  }
+  window.addEventListener('pointerdown', unlockAudio, true);
+  window.addEventListener('keydown', unlockAudio, true);
 
   function ensureSfxCtx() {
     if (!enabled || masterMuted) return null;
@@ -126,9 +142,19 @@ window.BaristaAudio = (() => {
   }
 
   function startMusic() {
-    if (!musicEnabled || masterMuted) return;
-    const c = ensureCtx();
-    if (!c) return;
+    if (!musicEnabled) return;
+    musicRequested = true;
+    ensureCtx();
+    syncMusic();
+  }
+
+  function syncMusic() {
+    const c = ctx;
+    if (!musicRequested || masterMuted || c?.state !== 'running') {
+      if (musicTimer) clearInterval(musicTimer);
+      musicTimer = null;
+      return;
+    }
     if (!musicMasterGain) {
       musicMasterGain = c.createGain();
       musicMasterGain.gain.value = 0.72;
@@ -143,10 +169,8 @@ window.BaristaAudio = (() => {
   }
 
   function stopMusic() {
-    if (musicTimer) {
-      clearInterval(musicTimer);
-      musicTimer = null;
-    }
+    musicRequested = false;
+    syncMusic();
     if (musicMasterGain && ctx) {
       musicMasterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.08);
     }
@@ -156,14 +180,14 @@ window.BaristaAudio = (() => {
     if (masterMuted === !!muted) return;
     masterMuted = !!muted;
     if (masterMuted) {
+      syncMusic();
       stopPour();
       if (musicMasterGain && ctx) musicMasterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.04);
       ctx?.suspend();
     } else {
+      if (musicRequested && !ctx) ensureCtx();
       ctx?.resume();
-      if (musicEnabled && musicTimer && musicMasterGain && ctx) {
-        musicMasterGain.gain.setTargetAtTime(0.72, ctx.currentTime, 0.08);
-      }
+      syncMusic();
     }
   }
 

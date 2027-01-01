@@ -11,6 +11,19 @@ const F = env.window.BaristaFriendship;
 const XP = env.window.BaristaXP;
 const D = env.window.BARISTA_DATA;
 
+test('Fourth regular recipe is Boba Milk with starter ingredients', () => {
+  const r = D.RECIPES[3];
+  assert.equal(r.id, 'boba_milk');
+  assert.deepEqual([...r.reqLiquids], ['milk']);
+  assert.deepEqual([...r.toppings], ['boba']);
+  assert.deepEqual(Array.from(r.layers, l => [l.liquid, l.amount]), [['milk', 1]]);
+  assert.equal(r.ice, 2);
+  assert.equal(r.needsShake, false);
+  assert.equal(r.basePrice, 24);
+  assert.ok(fs.existsSync(r.img));
+  for (const key of ['name', 'quote', 'riddle']) assert.ok(r[key] && r[key + '_en']);
+});
+
 test('Friendship 5 tiers, stories, gifting rules & character recipes', () => {
   assert.equal(F.getTier(0).level, 0);
   assert.equal(F.getTier(3).level, 1);

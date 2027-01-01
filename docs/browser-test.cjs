@@ -1,5 +1,7 @@
 // Run with Node 22 and CHROME_PATH set to Chrome/Edge. Only a fresh temporary
 // browser profile and a temporary game copy are used. No player data is opened.
+// TQ_TOUCH_ONLY=1 runs just the touch targets, festival board and (at 320x568) rotation checks.
+// TQ_ADS_ONLY=1 runs just sponsored supplies and race revival.
 // VIEWPORT=390,844 (default) | 320,568 | 360,800 | 412,915 phones, 1366,768 desktop. PROBE_RETENTION=1 for the
 // retention-boundary pass. The run fails if the emulated viewport does not match VIEWPORT exactly.
 // The standalone Chrome pass is run separately from node --test docs/*-test.cjs.
@@ -22,6 +24,8 @@ fs.writeFileSync(game, source.replaceAll('requestAnimationFrame(tick);', '').rep
 const page = path.join(dir, 'index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', `<body>
   <pre hidden id="result">WAIT</pre><script>
+  window.touchOnly = ${process.env.TQ_TOUCH_ONLY === '1'};
+  window.adsOnly = ${process.env.TQ_ADS_ONLY === '1'};
   window.probeRetention = ${process.env.PROBE_RETENTION === '1'};
   window.toastOnly = ${process.env.RT_TOAST_ONLY === '1'};
   window.oosOnly = ${process.env.RT_OOS_ONLY === '1'};
@@ -93,6 +97,19 @@ async function runInChrome() {
     const deadline = Date.now() + 60000;
     let text = 'WAIT';
     while (text === 'WAIT' && Date.now() < deadline) { await sleep(250); text = await read(); }
+    if (vw === 320 && vh === 568 && text.startsWith('PASS')) {
+      await send('Emulation.setDeviceMetricsOverride', { width: 568, height: 320, deviceScaleFactor: 2, mobile: true });
+      const promptVisible = async () => (await send('Runtime.evaluate', {
+        expression: `innerWidth === 568 && innerHeight === 320 &&
+          document.elementFromPoint(284,160) === document.getElementById('rotatePrompt')`,
+        returnByValue: true
+      })).result.value;
+      if (!await promptVisible()) return 'ERROR missing touch landscape prompt';
+      await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await send('Emulation.setEmulatedMedia', { features: [] });
+      if (await promptVisible()) return 'ERROR landscape prompt on mouse';
+      text += ', 568x320 touch and mouse';
+    }
     return text === 'WAIT' ? 'ERROR timeout: tests did not finish' : text;
   } finally {
     try { ws?.close(); } catch { /* closed */ }
@@ -157,6 +174,19 @@ async function browserTests() {
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (!button.contains(hit)) throw Error(id + ' covered by ' + hit?.outerHTML.slice(0,80) + JSON.stringify(r));
     return r.width && r.height && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+  }
+  function checkTap(id) {
+    // The button rect excludes ::before. Probe the browser's actual hit area from its visible center.
+    const button = el(id), rect = button.getBoundingClientRect();
+    const x = Math.floor(rect.left + rect.width / 2), y = Math.floor(rect.top + rect.height / 2);
+    const hits = (x, y) => button.contains(document.elementFromPoint(x, y));
+    let left = x, right = x, top = y, bottom = y;
+    while (left > 0 && hits(left - 1, y)) left--;
+    while (right < innerWidth && hits(right, y)) right++;
+    while (top > 0 && hits(x, top - 1)) top--;
+    while (bottom < innerHeight && hits(x, bottom)) bottom++;
+    check(reachable(id) && right - left >= 32 && bottom - top >= 32,
+      id + ' target ' + (right - left) + 'x' + (bottom - top));
   }
   function checkReport() {
     const box = el('dayModal').querySelector('.modal-box');
@@ -1332,6 +1362,57 @@ async function browserTests() {
     window.paceV2 = true;
     showStartScreen();
     profile = SaveManager.reset();
+    const title = el('startScreen');
+    check(getComputedStyle(title).visibility === 'visible', 'title visible before play');
+    click('btnStartPlay');
+    await delay(450);
+    check(getComputedStyle(title).visibility === 'hidden' &&
+      getComputedStyle(el('btnStartPlay')).animationPlayState === 'paused', 'title hidden and paused after fade');
+    for (let i = 0; i <= order.maxPatience / 0.7; i++) tick(lastTs + 1000);
+    check(order.patience === order.maxPatience * 0.15 && el('patienceBar').style.width === '15%'
+      && !order.serving && !dayState.walkouts, 'day 1 customer waits at 15%');
+    const originalHappyTime = GameSDK.happyTime;
+    let celebrations = 0;
+    GameSDK.happyTime = () => celebrations++;
+    profile.baristaXp = 99999999; // Exclude level-ups from the shift limit.
+    for (let i = 0; i < 4; i++) {
+      if (i) {
+        dayState.index++;
+        loadNextCustomer();
+      }
+      comboStreak = 0; // Isolate the perfect-shift event from FEVER.
+      cup.layers = structuredClone(order.layers);
+      cup.iceScoops = order.ice;
+      order.toppings.forEach(t => addTopping(t));
+      if (order.needsShake) cup.shakes = 3;
+      serveDrink();
+      await delay(1000); // Include the delayed customer reaction.
+      check(dayState.starsSum === (i + 1) * 3 && celebrations === 0, 'no per-cup celebration ' + i);
+    }
+    finishDay();
+    check(celebrations === 1, 'perfect shift without FEVER celebrates once');
+    GameSDK.happyTime = originalHappyTime;
+    check(!shown('btnDoubleCoinsAd'), 'day 1 report hides double coins');
+    closeAllModals();
+    profile.tutorials.c_quests = profile.tutorials.c_shop = true;
+    startDay(2);
+    order.patience = 0.1;
+    tick(lastTs + 1000);
+    check(order.serving && dayState.walkouts === 1, 'day 2 customer leaves at timeout');
+    finishDay();
+    check(shown('btnDoubleCoinsAd'), 'day 2 report offers double coins');
+    const after = profile.coins;
+    const originalAd = GameSDK.showRewardedAd;
+    GameSDK.showRewardedAd = async () => { throw Error('offline'); };
+    await el('btnDoubleCoinsAd').onclick();
+    check(profile.coins === after && !adBusy && !doubleAdClaimed, 'failed ad pays nothing');
+    GameSDK.showRewardedAd = async () => true;
+    await Promise.all([el('btnDoubleCoinsAd').onclick(),el('btnDoubleCoinsAd').onclick()]);
+    check(saved().coins === after + Math.max(35,dayState.earnedTips), 'double click day ad');
+    check(!shown('btnDoubleCoinsAd'), 'claimed double coins stays hidden');
+    GameSDK.showRewardedAd = originalAd;
+    showStartScreen();
+    profile = SaveManager.reset();
     showStartScreen();
     check(['btnStartEndless', 'btnStartChallenges', 'btnPractice', 'btnStartJournal'].every(id => el(id).hidden)
       && !el('startLocked').hidden && el('startLocked').textContent.includes('Ngày mai') && el('startLocked').textContent.includes('Cửa hàng')
@@ -1539,6 +1620,11 @@ async function browserTests() {
     order.needsShake = needsShake;
     ice.blur();
 
+    check(dayState.queue.map(o => o.recipe.id).join(',') === 'iced_coffee,bac_xiu,matcha_cream,boba_milk'
+      && order.recipe.id === 'iced_coffee' && profile.toppingStock.boba === 3, 'first day menu and boba stock');
+    check(window.SaveManager.migrateAndSanitize({ day: 12, toppingStock: { boba: 0 } }).toppingStock.boba === 0,
+      'existing save gets no free boba');
+
     // Second order (two layers): after a short first layer the guide asks for the second liquid, not serve
     dayState.index = 1;
     loadNextCustomer();
@@ -1560,6 +1646,20 @@ async function browserTests() {
     order.toppings.forEach(t => addTopping(t));
     serveDrink();
     check(profile.tutorials.layer === true, 'serving marks the layered note as learned');
+    dayState.index = 3;
+    loadNextCustomer();
+    check(order.recipe.id === 'boba_milk' && !order.isMystery && !order.isCritic && !order.isCustomMix, 'regular boba order');
+    cup.layers = [{ liquid: 'milk', amount: consumeLiquid('milk', 1) }];
+    addTopping('ice');
+    addTopping('ice');
+    updateChecklistAndHints();
+    const bobaTray = document.querySelector('.top-btn[data-top="boba"]').getBoundingClientRect();
+    const handX = el('gameFrame').getBoundingClientRect().left + parseFloat(el('tutPointer').style.left) * currentFrameScale;
+    check(shown('tutPointer') && handX > bobaTray.left && handX < bobaTray.right, 'hand points to boba');
+    addTopping('boba');
+    const starsBeforeBoba = profile.stars;
+    click('btnServe');
+    check(saved().stars === starsBeforeBoba + 3 && saved().toppingStock.boba === 2, 'three-star boba milk');
     showStartScreen();
 
     // Unlock glow from the opening day until first use
@@ -2948,7 +3048,8 @@ async function browserTests() {
     check(el('recipesList').textContent.includes('Matcha Mây Kem Gấu Bơ'), 'character recipe unlocked at 25 hearts');
     closeAllModals();
     openQuestsModal();
-    check(el('baristaXpCard').textContent.includes('Barista Lv.'), 'barista xp card visible in quests modal');
+    const xpLevel = baristaXp.getLevelInfo(profile.baristaXp || 0).level;
+    check(el('baristaXpCard').textContent.includes(t('rank.levelLabel', { level: xpLevel })), 'barista xp card visible in quests modal');
     closeAllModals();
     profile.equip.nozzle = 3;
     profile.baristaXp = 0;
@@ -3345,8 +3446,9 @@ async function browserTests() {
     saveProfile();
     const rich = localStorage.getItem(storageKey);
     click('btnPractice');
-    check(el('practiceList').children.length === 18, 'all regular and signature recipes');
-    for (let i=0; i<18; i++) {
+    const practiceCount = el('practiceList').children.length;
+    check(practiceCount === 19, 'all regular and signature recipes');
+    for (let i=0; i<practiceCount; i++) {
       el('practiceList').children[i].click();
       cup.layers=structuredClone(order.layers);
       maybeTriggerHelperCat();
@@ -3356,10 +3458,10 @@ async function browserTests() {
       if (order.needsShake) for(let n=0;n<3;n++) shakeCup();
       click('btnServe');
       if (!el('practiceScore').textContent.includes('100/100')) throw Error(order.recipe.id);
-      if (i<17) click('btnChangePractice');
+      if (i+1<practiceCount) click('btnChangePractice');
     }
     click('btnFinishPractice');
-    check(localStorage.getItem(storageKey)===rich, '18 perfect practices without save changes');
+    check(localStorage.getItem(storageKey)===rich, 'all perfect practices without save changes');
     click('btnStartEndless');
     handleEndlessStrike('test');
     handleEndlessStrike('test');
@@ -3367,7 +3469,115 @@ async function browserTests() {
     check(el('endlessModal').classList.contains('open') && saved().bestEndless===88, 'higher existing record retained');
   }
 
+  async function testRewardAds() {
+    profile = SaveManager.reset();
+    showStartScreen();
+    const original = GameSDK.showRewardedAd;
+    let calls = 0;
+    GameSDK.showRewardedAd = async () => { calls++; return true; };
+    const sponsor = el('btnSponsorAd');
+    const revive = el('btnReviveAd');
+    startEndlessMode(true);
+    endlessState.lives = 1;
+    handleEndlessStrike('test');
+    await sponsor.onclick();
+    await revive.onclick();
+    check(!shown(sponsor.id) && !shown(revive.id) && !calls, 'no day 1 ads');
+    click('btnExitEndless');
+    for (const [day, branch, reward] of [[2,0,45],[6,0,55],[30,1,120],[90,2,205]]) {
+      Object.assign(profile, { day, branch });
+      openShopModal();
+      check(shown(sponsor.id) && sponsor.textContent.includes('+' + reward + ' 🪙'), 'shop label ' + day);
+      const before = profile.coins;
+      await Promise.all([sponsor.onclick(), sponsor.onclick()]);
+      check(saved().coins === before + reward && !shown(sponsor.id), 'shop pays once ' + day);
+      closeAllModals();
+    }
+    startEndlessMode(true);
+    Object.assign(endlessState, { lives: 1, score: 9, bonus: 15, coinsEarned: 200 });
+    profile.bestEndless = 9;
+    const before = profile.coins;
+    handleEndlessStrike('test');
+    check(shown(revive.id) && revive.getBoundingClientRect().width > 0, 'revive offered');
+    await Promise.all([revive.onclick(), revive.onclick()]);
+    check(calls === 5 && endlessState.active && endlessState.lives === 1 && !order.serving
+      && !el('endlessModal').classList.contains('open'), 'resume once with one life');
+    order = makeSingleOrder(RECIPES[0],CUSTOMERS[0],false,false,1,-1,{basic:true});
+    cup.layers = structuredClone(order.layers);
+    cup.iceScoops = order.ice;
+    serveDrink();
+    check(saved().bestEndless === 10 && endlessState.bonus === 45 && profile.coins > before
+      && endlessState.coinsEarned === 200 + profile.coins - before, 'record and rewards continue');
+    handleEndlessStrike('test');
+    await revive.onclick();
+    check(!shown(revive.id) && !endlessState.active && calls === 5, 'no second revive');
+    for (const failure of ['skip', 'offline']) {
+      startEndlessMode();
+      endlessState.lives = 1;
+      handleEndlessStrike('test');
+      check(shown(revive.id), 'fresh run offers revive ' + failure);
+      GameSDK.showRewardedAd = async () => {
+        if (failure === 'offline') throw Error(failure);
+        return false;
+      };
+      await revive.onclick();
+      check(!adBusy && !endlessState.active && !shown(revive.id)
+        && el('endlessModal').classList.contains('open'), 'race ends on ' + failure);
+    }
+    GameSDK.showRewardedAd = original;
+    click('btnExitEndless');
+  }
+
   try {
+    if (window.adsOnly) {
+      await testRewardAds();
+      el('result').textContent = 'PASS ' + checks.join(', ');
+      return;
+    }
+    if (window.touchOnly) {
+      check(!shown('rotatePrompt') && el('rotatePrompt').textContent === t('hud.rotate'), 'portrait');
+      profile.day = 10;
+      click('btnStartPlay');
+      await delay(500);
+      const hud = ['btnQuests', 'btnShop', 'btnRecipes', 'btnSettings'];
+      hud.forEach(checkTap);
+      profile.tutorials.pace = 'v2';
+      profile.tutorials.restock = profile.tutorials.c_quick_restock = false;
+      profile.day = 2;
+      openRestockModal(2);
+      await delay(500);
+      el('restockModal').querySelector('.modal-box').getAnimations().forEach(a => a.finish());
+      CoachGuide.positionCoach();
+      checkTap('btnCoachOk');
+      click('btnCoachOk');
+      if (!el('coachBubble').hidden) click('btnCoachOk');
+      el('btnDismissRestockTut').scrollIntoView({ block: 'center' });
+      checkTap('btnDismissRestockTut');
+      closeAllModals();
+      profile.day = 10;
+      startEndlessMode();
+      await delay(500);
+      checkTap('btnEndless');
+      hud.forEach(checkTap);
+      click('btnEndless');
+      showStartScreen();
+      profile.baristaXp = 76199;
+      profile.graduation = graduation.clean({ graduated: true, celebrated: true, sigDrinkId: 'matcha_latte' });
+      const round = workshop.current(profile, 'festival');
+      privateOrder = workshop.ticket(profile, 'festival', round.id, workshop.choices(round).answer);
+      startPractice(privateOrder.recipe);
+      await delay(500);
+      const board = el('gradSignboard'), frame = board.querySelector('rect').getBoundingClientRect();
+      const tray = el('snackTrayBar').getBoundingClientRect();
+      check(frame.width && tray.height && frame.bottom < tray.top, 'board above tray');
+      for (const line of board.querySelectorAll('text')) {
+        const r = line.getBoundingClientRect();
+        check(r.width && r.left >= frame.left && r.right <= frame.right, 'board fits ' + line.textContent);
+      }
+      showStartScreen();
+      el('result').textContent = 'PASS ' + checks.join(', ');
+      return;
+    }
     if (window.replayOnly) {
       testReplay();
       el('result').textContent = 'PASS ' + checks.join(', ');
@@ -3762,7 +3972,7 @@ async function browserTests() {
       check(saved().career.index === 1, '95 percent accepted');
       await phaseTwo();
       await phaseThree();
-      if (!window.probeRetention) { await testJourney(); await testTales(); testGradFixes(); testReplay(); await testWorkshop(); await testOnboarding(); await testResultExit(); await testToast(); testOutOfStock(); }
+      if (!window.probeRetention) { await testJourney(); await testTales(); testGradFixes(); testReplay(); await testWorkshop(); await testOnboarding(); await testResultExit(); await testRewardAds(); await testToast(); testOutOfStock(); }
       if (el('result').textContent === 'WAIT') el('result').textContent = 'PASS '+checks.length+' '+checks.join(', ');
       return;
     }
@@ -3838,9 +4048,10 @@ async function browserTests() {
     resetCurrentCup();
     await delay(800);
     check(!cup.iceScoops, 'cancel helper');
-    handleCareerWalkout();
+    order.patience = 0.1;
+    tick(lastTs + 1000);
     await reload();
-    check(dayState.index === 2 && dayState.walkouts === 1, 'walkout');
+    check(dayState.index === 2 && dayState.walkouts === 1, 'legacy day 1 walkout');
     profile.toppingStock.cream = 0;
     refuseOutOfStockOrder();
     await reload();
@@ -3851,14 +4062,7 @@ async function browserTests() {
     const after = profile.coins;
     finishDay();
     check(profile.coins === after, 'no second rent');
-    const originalAd = GameSDK.showRewardedAd;
-    GameSDK.showRewardedAd = async () => { throw Error('offline'); };
-    await el('btnDoubleCoinsAd').onclick();
-    check(profile.coins === after && !adBusy && !doubleAdClaimed, 'failed ad pays nothing');
-    GameSDK.showRewardedAd = async () => true;
-    await Promise.all([el('btnDoubleCoinsAd').onclick(),el('btnDoubleCoinsAd').onclick()]);
-    check(saved().coins === after + Math.max(35,dayState.earnedTips), 'double click day ad');
-    GameSDK.showRewardedAd = originalAd;
+    check(!shown('btnDoubleCoinsAd'), 'legacy day 1 report hides double coins');
     profile.coins = 500;
     profile.liquidBatches.coffee = [{amount:11,daysLeft:2}];
     click('btnStartNextDay');

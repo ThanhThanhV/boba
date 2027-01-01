@@ -43,6 +43,24 @@ html, body {
   justify-content: center;
 }
 
+#rotatePrompt { display: none; }
+@media (any-pointer: coarse) and (orientation: landscape) and (height < 500px) {
+  #rotatePrompt {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-content: center;
+    gap: 12px;
+    background: var(--wood-deep);
+    color: var(--cream);
+    text-align: center;
+    font-size: 20px;
+    font-weight: 800;
+  }
+  #rotatePrompt::before { content: '📱'; font-size: 42px; }
+}
+
 .game-frame {
   position: relative;
   width: 430px;
@@ -393,6 +411,24 @@ html, body {
   white-space: nowrap;
 }
 .hud-btn:active { transform: translateY(1px) scale(0.95); }
+
+/* The transparent targets scale with the frame. Keep the painted controls in place. */
+.hud-actions button, .coach-ok, .restock-tut-close { position: relative; }
+.hud-actions button::before, .coach-ok::before, .restock-tut-close::before {
+  content: '';
+  position: absolute;
+  width: max(100%, var(--tap-size));
+  height: max(100%, var(--tap-size));
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.hud-actions button::before {
+  left: auto;
+  right: var(--tap-right, 0px);
+  transform: translateY(-50%);
+  z-index: 1;
+}
 
 /* =========================================================
    TOP COUNTER SCENE: CUSTOMER + LIVE ORDER CHECKLIST
@@ -1611,13 +1647,21 @@ html, body {
   justify-content: space-between;
   padding: 20px 22px 24px;
   text-align: center;
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  transition: opacity 0.35s ease, transform 0.35s ease, visibility 0s;
 }
 
 .start-screen.hidden {
   opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 0.35s;
   transform: scale(1.04);
   pointer-events: none;
+}
+
+.start-screen.hidden *,
+.start-screen.hidden *::before,
+.start-screen.hidden *::after {
+  animation-play-state: paused !important;
 }
 
 .start-top-bar {
@@ -2197,7 +2241,8 @@ html, body {
   position: relative;
   background: linear-gradient(180deg, #ffe27a 0%, #f5b324 100%) !important;
   border-color: #b7740c !important;
-  animation: stockEmptyPulse 1.2s ease-in-out infinite;
+  /* Pulse the glow without scaling the tightly packed hit area. */
+  animation: justUnlockedGlow 1.2s ease-in-out infinite;
 }
 .hud-btn.has-claim::after {
   content: '';

@@ -164,6 +164,15 @@ window.BARISTA_DATA = {
       layers: [{ liquid: 'matcha', amount: 1.00 }], ice: 2, toppings: ['cream']
     },
     {
+      id: 'boba_milk', name: 'Sữa Tươi Trân Châu', name_en: 'Boba Milk', img: 'assets/cup_coffee.png',
+      reqLiquids: ['milk'], basePrice: 24, needsShake: false,
+      quote: 'Cho mình một ly sữa tươi trân châu nhé!',
+      quote_en: 'One boba milk, please!',
+      riddle: 'Cho mình một ly trắng như tuyết, thêm hạt đen dai dai và 2 muỗng đá, không lắc nhé!',
+      riddle_en: 'Snowy white with chewy black pearls and 2 scoops of ice. No shaking, please!',
+      layers: [{ liquid: 'milk', amount: 1.00 }], ice: 2, toppings: ['boba']
+    },
+    {
       id: 'matcha_latte', name: 'Matcha Latte 2 Tầng', name_en: 'Layered Matcha Latte', img: 'assets/cup_matcha.png',
       reqLiquids: ['milk', 'matcha'], basePrice: 31, needsShake: false,
       quote: 'Rót Sữa tươi trước rồi thêm Matcha lên trên nhé!',

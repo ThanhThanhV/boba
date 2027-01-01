@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=barista63" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=barista63" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=barista63" />
-  <link rel="stylesheet" href="style.css?v=barista74" />
+  <link rel="stylesheet" href="style.css?v=barista78" />
 </head>
 <body>
 
@@ -440,7 +440,7 @@
         <line x1="22" y1="0" x2="22" y2="8" stroke="#7a4c2a" stroke-width="2"/>
         <line x1="72" y1="0" x2="72" y2="8" stroke="#7a4c2a" stroke-width="2"/>
         <rect x="0" y="8" width="94" height="30" rx="6" fill="#f5c542" stroke="#9e6808" stroke-width="2.5"/>
-        <text x="47" y="21" text-anchor="middle" font-size="9.5" font-weight="900" fill="#543104" data-i18n="counter.board"></text>
+        <text x="47" y="21" text-anchor="middle" textLength="82" lengthAdjust="spacingAndGlyphs" font-size="9.5" font-weight="900" fill="#543104" data-i18n="counter.board"></text>
         <text class="grad-board-drink" x="47" y="33" text-anchor="middle" font-size="7.5" font-weight="700" fill="#6b4124"></text>
       </g>
 
@@ -653,7 +653,7 @@
         <button class="shop-tab" data-shop-tab="branches" data-i18n="shop.branches"></button>
       </div>
       <div class="list-col" id="shopList"></div>
-      <button class="btn-amber" id="btnSponsorAd" style="padding:8px;font-size:12px;" data-i18n="shop.ad"></button>
+      <button class="btn-amber" id="btnSponsorAd" style="padding:8px;font-size:12px;display:none"></button>
       <button class="btn-soft" data-close-modal data-i18n="common.close"></button>
     </div>
   </div>
@@ -713,6 +713,7 @@
       <h2 data-i18n="rush.title"></h2>
       <p id="endlessSub" data-i18n="rush.note"></p>
       <div class="score-breakdown" id="endlessBreakdown"></div>
+      <button class="btn-amber" id="btnReviveAd" data-i18n="rush.revive" style="display:none"></button>
       <button class="btn-main" id="btnRetryEndless" data-i18n="rush.replay"></button>
       <button class="btn-soft" id="btnExitEndless" data-i18n="rush.home"></button>
     </div>
@@ -725,7 +726,7 @@
       <div class="save-status-box">
         <div class="score-line"><span data-i18n="save.mode"></span><span id="saveModeText" data-i18n="save.storage"></span></div>
         <div class="score-line"><span data-i18n="save.last"></span><span id="saveTimeText" data-i18n="save.now"></span></div>
-        <div class="score-line"><span data-i18n="save.version"></span><span id="saveSchemaText" data-i18n="save.schema"></span></div>
+        <div class="score-line"><span data-i18n="save.version"></span><span id="saveSchemaText"></span></div>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
@@ -774,7 +775,7 @@
           <div class="howto-num">3</div>
           <div>
             <div class="ht" data-i18n="help.streak"></div>
-            <div class="hd"><span data-i18n="help.fever"></span> <b data-i18n="help.bonus"></b><span data-i18n="help.guests"></span></div>
+            <div class="hd"><span data-i18n="help.fever"></span> <b data-i18n="help.bonus"></b><span id="helpGuests"></span></div>
           </div>
         </div>
         <div class="howto-step kbd-only">
@@ -835,8 +836,9 @@
   </div>
 </div>
 
+<div id="rotatePrompt" role="status" data-i18n="hud.rotate"></div>
 <script src="js/sdk.js?v=barista63"></script>
-<script src="js/i18n.js?v=barista77"></script>
+<script src="js/i18n.js?v=barista78"></script>
 <script src="js/journal.js?v=barista63"></script>
 <script src="js/friendship.js?v=barista70"></script>
 <script src="js/barista-xp.js?v=barista63"></script>
@@ -852,12 +854,12 @@
 <script src="js/tales.js?v=barista63"></script>
 <script src="js/tales-view.js?v=barista63"></script>
 <script src="js/coach.js?v=barista73"></script>
-<script src="js/save-manager.js?v=barista77"></script>
+<script src="js/save-manager.js?v=barista78"></script>
 <script src="js/liquid-physics.js?v=barista63"></script>
-<script src="js/audio.js?v=barista63"></script>
-<script src="js/recipes.js?v=barista63"></script>
-<script src="js/dock-art.js?v=barista63"></script>
+<script src="js/audio.js?v=barista78"></script>
+<script src="js/recipes.js?v=barista78"></script>
+<script src="js/dock-art.js?v=barista78"></script>
 <script src="js/journal-view.js?v=barista73"></script>
-<script src="js/game.js?v=barista77"></script>
+<script src="js/game.js?v=barista78"></script>
 </body>
 </html>
