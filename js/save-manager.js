@@ -281,7 +281,7 @@ window.SaveManager = (() => {
             ? rawTutorials.pace : (day > 1 ? 'legacy' : 'v2');
           const unlockDays = pace === 'legacy'
             ? { shop: 2, rnd: 2, practice: 2, journal: 2, endless: 3, challenges: 4 }
-            : { shop: 2, rnd: 6, practice: 3, journal: 4, endless: 6, challenges: 9 };
+            : { shop: 2, rnd: 6, practice: 3, journal: 7, endless: 6, challenges: 12 };
           return {
             // "Just unlocked" glow on newly opened modes; older saves past the opening day count as seen.
             ...Object.fromEntries(Object.entries(unlockDays).map(([k, d]) =>

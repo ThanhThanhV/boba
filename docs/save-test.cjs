@@ -539,8 +539,10 @@ test('pk-pace: saves past day 1 keep the legacy pace, new saves keep v2 across r
   assert.ok(old.ownedLiquids.includes('taro'), 'owned flavors are kept');
   assert.equal(old.tutorials.u_rnd, true, 'old saves past day 2 see R&D as already open');
   assert.equal(old.tutorials.u_journal, true, 'old saves past day 2 treat u_journal as seen');
-  assert.equal(sm.migrateAndSanitize({ day: 3, tutorials: { pace: 'v2' } }).tutorials.u_journal, false, 'v2 day 3 keeps u_journal unseen');
-  assert.equal(sm.migrateAndSanitize({ day: 5, tutorials: { pace: 'v2' } }).tutorials.u_journal, true, 'v2 past day 4 marks u_journal seen');
+  assert.equal(sm.migrateAndSanitize({ day: 6, tutorials: { pace: 'v2' } }).tutorials.u_journal, false, 'v2 day 6 keeps u_journal unseen');
+  assert.equal(sm.migrateAndSanitize({ day: 8, tutorials: { pace: 'v2' } }).tutorials.u_journal, true, 'v2 past day 7 marks u_journal seen');
+  assert.equal(sm.migrateAndSanitize({ day: 11, tutorials: { pace: 'v2' } }).tutorials.u_challenges, false, 'v2 day 11 keeps u_challenges unseen');
+  assert.equal(sm.migrateAndSanitize({ day: 13, tutorials: { pace: 'v2' } }).tutorials.u_challenges, true, 'v2 past day 12 marks u_challenges seen');
 });
 
 test('hd-core: coach flags default false, migrate cleanly, and save-manager works without CoachGuide', () => {

@@ -134,6 +134,7 @@ window.JournalView = (() => {
   }
 
   function renderTelemetrySummary(j) {
+    if (!isDebugUrl()) return '';
     const m = j.metrics || {};
     const ms = m.milestones || {};
     const playMin = Math.round((m.playSec || 0) / 60);
@@ -145,8 +146,8 @@ window.JournalView = (() => {
       ${t('stats.garden')}: <b>${fmtMs(ms.branch1Day, ms.branch1Min)}</b> · Rooftop: <b>${fmtMs(ms.branch2Day, ms.branch2Min)}</b><br>
       ${t('stats.rank')}: <b>${fmtMs(ms.rankSDay, ms.rankSMin)}</b> · ${t('stats.cards')}: <b>${fmtMs(ms.allCardsDay, ms.allCardsMin)}</b><br>
       ${t('stats.shop')}: <b>${fmtMs(ms.allShopDay, ms.allShopMin)}</b> · ${t('stats.gear')}: <b>${fmtMs(ms.masterShopDay, ms.masterShopMin)}</b><br>
-      ${t('stats.studio')}: <b>${fmtMs(ms.studioDay, ms.studioMin)}</b> · ${t('stats.full')}: <b>${fmtMs(ms.fullShopDay, ms.fullShopMin)}</b>${isDebugUrl() ? `<br>
-      <button data-copy-metrics="1" style="margin-top:6px;">${t('stats.copy')}</button>` : ''}
+      ${t('stats.studio')}: <b>${fmtMs(ms.studioDay, ms.studioMin)}</b> · ${t('stats.full')}: <b>${fmtMs(ms.fullShopDay, ms.fullShopMin)}</b><br>
+      <button data-copy-metrics="1" style="margin-top:6px;">${t('stats.copy')}</button>
     </div>`;
   }
 

@@ -72,7 +72,7 @@ test('guest help follows the active VIP and mystery unlock days in both language
     for (const mode of ['v2', 'legacy']) {
       profile.tutorials.pace = mode;
       const days = vm.runInContext('openHelpModal(); PACE[profile.tutorials.pace]', context);
-      if (mode === 'v2') assert.deepEqual([days.vip, days.mystery], [5, 10]);
+      if (mode === 'v2') assert.deepEqual([days.vip, days.mystery], [5, 11]);
       const label = lang === 'vi' ? 'Ngày ' : 'Day ';
       assert.ok(guests.textContent.includes(label + days.vip), guests.textContent);
       assert.ok(guests.textContent.includes(label + days.mystery), guests.textContent);

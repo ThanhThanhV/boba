@@ -1574,6 +1574,36 @@ html.reduced-motion #customerVoice { animation: none; }
   flex-direction: column;
   gap: 4px;
 }
+.save-status-line {
+  font-weight: 800;
+  color: #5a3214;
+  line-height: 1.3;
+}
+.save-status-box.is-warning {
+  background: #fff4ec;
+  border-color: #d97a4a;
+}
+.save-status-box.is-warning .save-status-line {
+  color: #a8321a;
+}
+.save-backup-details {
+  background: #fff8ec;
+  border: 1.5px solid #dfc19a;
+  border-radius: 12px;
+  padding: 8px 9px;
+  margin-bottom: 10px;
+  text-align: left;
+}
+.save-backup-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+  color: #5a3214;
+  list-style-position: inside;
+}
+.save-backup-body {
+  margin-top: 8px;
+}
 
 .save-textarea {
   width: 100%;
@@ -4021,6 +4051,7 @@ html.reduced-motion .just-unlocked { box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.7
 .nowrap { white-space: nowrap; }
 .unlock-news { text-align: center; padding: 4px 6px; margin-bottom: 4px; line-height: 1.3; }
 .unlock-news > b { display: inline; margin: 0; }
+.tomorrow-note { margin-top: 2px; font-size: 11px; font-weight: 800; color: #7a3e06; }
 /* Keep actions outside the scrolling report. */
 #dayModal .modal-box { display:flex; flex-direction:column; max-height:94%; padding:12px; overflow:hidden; }
 #dayModal h2, .day-actions { flex:none; }

@@ -1,111 +1,157 @@
-# Giai đoạn 22: Bản tiếng Anh sạch cho người chơi Poki
+# Giai đoạn 23: Rà soát toàn bộ chức năng, tinh gọn 5 ngày đầu cho người mới
 
-Nguồn: khảo sát lần 19 của Gemini trong [research.md](research.md) (câu hỏi ở [agy-gd22.txt](agy-gd22.txt)), dựa trên 81 ảnh giao diện tiếng Anh ở [ui-shots-gd22/](ui-shots-gd22/) (27 cảnh × 390×844, 320×568, 1366×768), chụp bằng `UI_LANG=en-US node docs/agent/scenes.cjs`. Plan giai đoạn 21 lưu tại [plan-gd21.md](plan-gd21.md).
+Nguồn: khảo sát lần 20 của Gemini trong [research.md](research.md) (mục "Khảo sát lần 20", câu hỏi ở [agy-tinhgon.txt](agy-tinhgon.txt)). Plan giai đoạn 22 lưu tại [plan-gd22.md](plan-gd22.md).
 
 Nhánh gốc `nguoi-moi-onboarding`, làm thẳng trên nhánh. Không tạo nhánh, không tạo worktree.
 
-## Phân vai
+## Phân vai (phiên này Gemini code thay Codex)
 
-- **Codex viết code.** Mỗi lần chỉ làm một task, theo thứ tự bên dưới.
+- **Gemini (`agy`) viết code.** Mỗi lần chỉ làm một task, theo thứ tự bên dưới. Lệnh giao:
+  `agy -p "Đọc docs/agent/plan.md, chỉ làm task <id>. Chỉ chạy test liên quan, KHÔNG chạy toàn bộ test. Không commit, không git add, không đổi nhánh." < /dev/null`
   - **Chỉ chạy test liên quan đến task. KHÔNG chạy toàn bộ bộ test.**
-  - **KHÔNG `git commit`, `git push`, `git add`. Không đổi hay tạo nhánh.**
-- **Tech lead (Claude):** review diff, chạy test liên quan, chụp lại cảnh (cả tiếng Anh và tiếng Việt) sau mỗi task; sửa tối đa 2 vòng. **Việc chạy đủ bộ test là của tech lead**, chạy một lần ở cuối giai đoạn.
+  - **KHÔNG `git commit`, `git push`, `git add`. Không đổi hay tạo nhánh. Không xóa file.**
+- **Tech lead (Claude):** review diff, chạy test liên quan, chụp lại cảnh (vi và en) sau mỗi task; sửa tối đa 2 vòng rồi hỏi người dùng. **Việc chạy đủ bộ test là của tech lead**, chạy một lần ở cuối giai đoạn. Cần tải thư viện thì tech lead làm.
 
-## Ràng buộc chung
+## Kết luận rà soát (tóm tắt cho người dùng)
 
-- **Không đổi kinh tế, không đổi lịch mở khóa.** Mốc `economy.cjs` / `journey-balance.cjs` giữ nguyên (stamps 103.1, xp 7.68, career 486→492, endless 581→418).
-- **Bản tiếng Việt không được xấu đi:** mọi thay đổi hiển thị phải chụp lại cả tiếng Việt.
-- **Không nhân đôi ảnh** thành bản `_en`; dùng một bộ ảnh nhãn trơn + chữ HTML.
-- **Không viết lại thoại, thư, truyện** (`voice.*`, `letter.*`, `tale.*`, `story.*`), trừ chỗ còn chữ Việt trong bản en.
-- **Không nới giới hạn từ của test p18.**
-- 320×568, 390×844, 1366×768 không vỡ bố cục. **Cache `?v=` file nào sửa thì đặt `barista85`**; ảnh bình/khay dùng mã riêng `VER` trong `js/dock-art.js`, cũng đặt `barista85`.
+Game có **48 nhóm chức năng nhìn thấy được** trên một vòng lõi 3 thao tác (rót, chạm topping, lắc). Chia làm 3 vùng:
+
+| Vùng | Chức năng | Đánh giá |
+|---|---|---|
+| **Lõi, giữ nguyên** | Rót tách tầng, đá/topping, lắc, chấm sao, combo/FEVER, khách thú, kiên nhẫn + chế độ Thư giãn, xu + sao, vị mới, thiết bị, chi nhánh, thời tiết, VIP/Ngày cao điểm, Đua Điểm, Lab R&D, mèo phụ bếp, quảng cáo thưởng | Cần thiết và hấp dẫn người mới. Đây là phần giống các game thành công (Papa's, Good Pizza): mở nguyên liệu mới, nâng cấp để "đỡ tay, đẹp quán". |
+| **Late-game, đã ẩn kín, giữ** | Hành trình, Ca chủ đề, Dự án tường, Truyện Tri kỷ, Tốt nghiệp, Decor Studio | Chỉ mở từ Ngày 14 hoặc Lv.15–50, người mới không thấy. Trùng vai trò nhau (đều là "thanh tiến độ dài hạn/sưu tầm"), nhưng xóa thì hỏng save v9 và hơn 500 assertion mà không giúp 5 phút đầu. **Không đụng giai đoạn này.** |
+| **Vấn đề thật: Ngày 2–4 dồn quá nhiều** | Điểm danh + nhiệm vụ ngày + Tem 🎟️ (Ngày 2), mòn máy + sửa máy (Ngày 3), đơn dặn riêng + luyện pha + thiết bị + thời tiết + tiền thuê (Ngày 3), dự báo + Sổ quán 5 tab + trang trí + vị mới (Ngày 4), Khách Ẩn Ý rơi đúng Ngày cao điểm 10 | Người mới chơi 90 giây vui ở Ngày 1 rồi gặp "bức tường kế toán". Các game cùng thể loại mở khoảng 1 thứ mới mỗi 1–2 ngày và giữ trong ca gần như không có nút meta. |
+
+Số đo đã kiểm chứng: 5 loại tiền/điểm người chơi thấy ở Ngày 2 (xu, sao, XP, tim, Tem), modal 🎯 có 5 thanh tiến độ cùng lúc (ảnh `ui-shots-gd22/after/quests4_320x568.png`), báo cáo Ngày 2 có 2 dải "Ngày mai" lặp ý (`report2_320x568.png`), máy mòn 6%/ly từ Ngày 1 ở chế độ career ([game.js:193](../../js/game.js), [game.js:5417](../../js/game.js)) nên sáng Ngày 3 có thể đã dưới 70% và hiện hộp sửa máy ([game.js:1920](../../js/game.js)), Ngày 10 vừa là Ngày cao điểm vừa là ngày đầu có Khách Ẩn Ý ([game.js:2911](../../js/game.js), [game.js:2943](../../js/game.js)).
 
 ## Quyết định của tech lead (đồng ý / không đồng ý với Gemini)
 
-**Đồng ý (đã kiểm chứng):**
-- **Nhãn bình/khay tiếng Việt vẽ cứng trong 10/12 ảnh PNG** (`assets/jar_*.png`, `assets/tray_*.png`). Tech lead đã phóng to `jar_coffee.png`, `tray_ice.png`: dải nhãn là hình chữ nhật màu kem phẳng, xóa chữ bằng PIL (có sẵn trên máy) là khả thi. `js/dock-art.js` chỉ xuất `<img>`.
-- **Tên món trong bản en còn chữ Việt và ngoặc đơn dài:** `Cà Phê Đá (iced coffee)`, `Bạc Xỉu (sweet milk coffee)`, `Trà Đào (peach orange tea)`, `Mochi’s Cà Phê Muối`, cùng `grad.drinkDefault`, `story.corgi.3`. Chúng gây rớt dòng ở phiếu order, Sổ công thức, bảng desktop. Nơi khác (hồ sơ khách `fav_en`, `order.coffee`) lại dùng tên tiếng Anh, nên đang không nhất quán.
-- **Thuật ngữ đụng nhau:** "Rush" vừa là Ngày cao điểm vừa là chế độ Đua; "Riddle guests" / "Mystery"; "branches" / "Cafés"; "customers" / "guests"; "Cat Helper" / "Helper Cat"; "Décor" / "Decor"; "purple chips" là từ của lập trình viên.
-- **Lỗi bố cục bản en:** Sổ công thức rớt dòng; tiền thuê chi nhánh tách số khỏi đơn vị; bảng desktop đơn Ẩn Ý dính chữ "Guess" vào câu đố; thanh mục tiêu Thử thách rớt 2 dòng và lặp số khách.
-
-**Quyết định đã được người dùng xác nhận (2027-01-02: "dùng tên tiếng Anh"):**
-- **Tên món tiếng Anh:** tech lead chọn tên tiếng Anh ngắn, bỏ chữ Việt trong bản en: `Iced Coffee`, `Sweet Milk Coffee`, `Peach Orange Tea`, `Mochi’s Salted Coffee`. Bản tiếng Việt giữ nguyên tên Việt. Lý do: người chơi Poki đọc tên món dưới áp lực thời gian, chú thích trong ngoặc gây rớt dòng, và tên tiếng Anh đã dùng sẵn ở hồ sơ khách. Việc này đổi một assertion có chủ ý trong `docs/i18n-test.cjs:130` (`'Bạc Xỉu (sweet milk coffee)'`). Nếu muốn giữ nét Việt trong bản en, phương án thay thế là chỉ rút ngoặc, giữ tên Việt không dấu.
+**Đồng ý (đã kiểm chứng trên code/ảnh):**
+- Ngày 2–4 quá tải; cách sửa là **dời mốc, ẩn, gộp giao diện**, không xóa dữ liệu hay hệ thống.
+- Mòn máy từ Ngày 1 là phạt người đang tập chơi, game cùng thể loại không làm vậy.
+- Tem 🎟️ hiện từ Ngày 2 nhưng nơi tiêu (Decor Studio) mở Ngày 14: "tiền chết" gây rối.
+- Rank F–S và Barista Lv.1 cùng hiện trong modal 🎯 ở phút đầu gây rối.
+- Báo cáo ngày có dải "Ngày mai" lặp.
+- Thông số kỹ thuật (phiên bản save, telemetry "số ngày kẹt bưu thiếp") lộ ra cho người chơi.
+- Không xóa late-game, không viết lại kinh tế kho, không xóa khóa i18n, không thêm tính năng mới.
 
 **Không đồng ý / để sau:**
-- **Đổi `today.gift` thành `Check-in {day}/7`:** để sau, cần xem chu kỳ điểm danh có đúng 7 bước không.
-- **Đổi tên Hạng quán, tên chi nhánh trong `branch.*`:** chỉ làm cho khớp giữa các nơi hiển thị, không đặt tên mới.
+- **Gộp Hạng quán F–S với Barista XP:** không làm. Hai trục gắn với giá bán, mở khóa thiết bị Bậc Thầy và `journey-balance.cjs`; gộp là viết lại kinh tế. Chỉ **ẩn thẻ XP ở 4 ngày đầu** (task `t23-quests`).
+- **Bỏ hẳn điểm danh ở Ngày 2–4:** không làm. Quà điểm danh bằng xu trên báo cáo ngày ("Today's gift +40 🪙 / Claim") là hook quay lại, dễ hiểu, giữ. Chỉ dời **tab Hôm nay, nhiệm vụ ngày, ví Tem, Món Hot trên màn tiêu đề** sang Ngày 5.
+- **"Mở tab Hôm nay khi quay lại vào ngày thực khác":** không làm, thêm một nhánh logic khó test. Dùng mốc ngày game.
+- **Gộp Bưu thiếp vào tab Khách quen, bỏ một lối vào Luyện pha:** để giai đoạn sau. Đụng nhiều test coach (`invite`, `practice_book`), lợi ích cho người mới nhỏ vì Sổ quán sẽ dời sang Ngày 7.
+- **Dời Luyện pha khỏi Ngày 3:** không làm; nó không thêm khái niệm, chỉ là nút phụ.
+- **Cấm Khách Ẩn Ý mọi Ngày cao điểm:** chỉ cấm ở Ngày cao điểm **trước Ngày 20**, để kinh tế cuối game gần như không đổi.
+
+## Ràng buộc chung
+
+- **Chỉ áp dụng cho hồ sơ mới (`pace = 'v2'`).** Hồ sơ `legacy` giữ nguyên lịch cũ. Hồ sơ v2 đã từng dùng/sở hữu một tính năng thì không bị khóa lại (giữ cơ chế `isFeatureOpen` hiện có).
+- **Không xóa trường nào trong save** (`js/save-manager.js`), không đổi schema v9.
+- **Không xóa khóa i18n**; khóa mới phải có đủ vi và en.
+- **Kinh tế:** `economy.cjs` / `journey-balance.cjs` được phép lệch nhẹ do dời mốc; tech lead ghi số mới. Mốc cũ: stamps 103.1, xp 7.68, career 486→492, endless 581→418. Nếu `journey-balance.cjs` FAIL thì dừng, báo tech lead, không tự chỉnh hệ số kinh tế.
+- 320×568, 390×844, 1366×768 không vỡ bố cục. **Cache `?v=` file nào sửa thì đặt `barista86`.**
+- Test nào kiểm tra mốc ngày cũ thì sửa assertion theo mốc mới, ghi rõ trong báo cáo; không xóa test.
 
 ---
 
 ## Thứ tự task
 
-### `p22-dock-labels`: nhãn bình/khay theo ngôn ngữ
+### `t23-pace`: dãn lịch mở khóa v2, mỗi ngày tối đa 2 thứ mới
 
-**File:** `assets/jar_*.png`, `assets/tray_*.png`, `scripts/` (script xóa nhãn, để chạy lại được), `js/recipes.js`, `js/dock-art.js`, `style.css`, `index.html` (cache), `docs/browser-test.cjs`, `docs/i18n-test.cjs`.
+**Sửa:** `js/game.js` (`PACE.v2`, `buildDayQueue` chỗ chọn `mysterySlots`), `js/save-manager.js` nếu có bảng ngày mở khóa trùng (bảng `unlockDays` ở `js/save-manager.js:282-287` phải khớp `PACE.v2` mới), các test kiểm tra mốc ngày.
 
-1. Viết script Python (PIL) xóa chữ trên dải nhãn kem của 12 ảnh, giữ nguyên tên file, kích thước, viền dải nhãn và phần ảnh còn lại. Lưu script vào `scripts/` để chạy lại được (chỉ đọc/ghi `assets/`).
-2. Thêm `short` / `short_en` cho `TOPPINGS` (ví dụ `Đá`/`Ice`, `Trân châu`/`Boba`, `Kem`/`Cream`, `Dâu`/`Berry`, `Cam`/`Citrus`); `LIQUIDS` dùng `short`/`short_en` có sẵn.
-3. `js/dock-art.js`: hiện nhãn bằng `<span class="dispenser-label">` / `<span class="tray-label">` (`aria-hidden`), đặt đúng giữa dải nhãn; tăng `VER` để trình duyệt tải ảnh mới. Đổi ngôn ngữ giữa ca thì nhãn đổi theo.
-4. Thêm test: ở cả `lang=vi` và `lang=en`, nhãn hiện đúng ngôn ngữ, nằm trọn 1 dòng trong dải nhãn (không tràn), không che badge kho hay phím tắt.
+**Nội dung:**
+- `PACE.v2` mới: `custom 3→4`, `forecast 4→8`, `journal 4→7`, `challenges 9→12`, `mystery 10→11`. Thêm khóa mới `daily: 5` và `wear: 6` vào v2; legacy đặt `daily: 2`, `wear: 1` (giữ hành vi cũ). Các khóa khác giữ nguyên.
+- Lịch v2 sau khi sửa: N2 shop · N3 gear, weather, practice · N4 decor, custom · N5 branches, vip, daily · N6 endless, rnd, (wear, không hiện) · N7 snacks, journal · N8 marketing, mix, forecast · N10 helper · N11 mystery · N12 challenges · N13 critic.
+- Khách Ẩn Ý không xuất hiện vào Ngày cao điểm (`day % 5 === 0`) khi `day < 20`.
+- Bảng "Ngày mai mở gì" (`PACE_MECHANICS`, `reportTomorrow`) tự đi theo mốc mới; `daily`, `wear` không cần vào danh sách báo trước.
 
-**Tiêu chí xong:** ảnh không còn chữ nào; tiếng Việt nhìn gần như cũ (chữ HTML thay chữ in sẵn); tiếng Anh hiện `Coffee`, `Milk`, `Ice`, `Boba`…; build Poki không tăng số file.
-**Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs`, `node --test docs/i18n-test.cjs`, `node scripts/build-poki.cjs`; tech lead chụp lại `day1first`, `tray2`, `endless` ở vi và en.
+**Xong khi:** với hồ sơ mới, Ngày 3 không còn "Khách dặn riêng", Ngày 4 không còn Dự báo và Sổ quán, Ngày 10 không có Khách Ẩn Ý; hồ sơ legacy y như cũ.
 
-### `p22-en-recipe-names`: tên món tiếng Anh, bỏ chữ Việt sót trong bản en
+**Kiểm tra:** `node --test docs/save-test.cjs docs/progression-test.cjs`, `node docs/browser-test.cjs` (chú ý `testPace`, `testOnboarding`, `testCoachA`, `testCoachB`), `node docs/audit.cjs`.
 
-**File:** `js/recipes.js`, `js/i18n.js`, `index.html` (cache), `docs/i18n-test.cjs`.
+### `t23-wear`: mòn máy bắt đầu từ Ngày 6, ẩn chấm Bậc Thầy khi còn xa
 
-1. `name_en`: `Iced Coffee`, `Sweet Milk Coffee`, `Peach Orange Tea`, `Mochi’s Salted Coffee`; `quote_en` của Bạc Xỉu bỏ chữ Việt.
-2. `grad.drinkDefault` (en) → `Iced Coffee`; `story.corgi.3` (en) → `golden latte` cho khớp món của Corgi.
-3. Sửa assertion ở `docs/i18n-test.cjs` theo tên mới.
+**Sửa:** `js/game.js` (`degradeMachine`, tab Thiết bị trong `openShopModal` quanh dòng 8120–8165).
 
-**Tiêu chí xong:** không còn chữ có dấu tiếng Việt trong bảng en và các trường `*_en`; phiếu order, Sổ công thức, bảng desktop bản en không rớt ngoặc hay để icon 💌 đứng lẻ dòng.
-**Kiểm tra:** `node --test docs/i18n-test.cjs`, `node docs/browser-test.cjs`
+**Nội dung:**
+- `degradeMachine` không trừ độ bền khi `profile.day < paceDay('wear')`.
+- Tab Thiết bị: khi `level < MASTER_UNLOCK_LEVEL - 2` (tức dưới Lv.10) thì chỉ hiện 3 chấm cấp thường, không hiện 2 chấm khóa và chữ khóa Bậc Thầy. Từ Lv.10 hiện như cũ.
 
-### `p22-en-layout`: 4 lỗi rớt dòng/dính chữ của bản en
+**Xong khi:** hồ sơ mới chơi hết Ngày 5 vẫn 100% độ bền, không hiện hộp/coach sửa máy; Ngày 3 tab Thiết bị không có 🔒 Lv.12; save cũ đang mòn vẫn sửa được.
 
-**File:** `style.css`, `js/game.js`, `js/i18n.js`, `index.html` (cache), `docs/browser-test.cjs`.
+**Kiểm tra:** `node docs/browser-test.cjs` (`testShopGear`, `testRestockCoaches`, `testCoachA`), `node docs/journey-balance.cjs`, `node docs/economy.cjs`.
 
-1. Sổ công thức: 5 món đầu vừa 1 dòng tên + 1 dòng nguyên liệu ở 3 khổ (rút `book.shake`, chỉnh padding nút Luyện/Practice nếu cần).
-2. Chi nhánh: dùng một kiểu dấu chấm `·`; cụm tiền thuê không tách số khỏi đơn vị.
-3. Bảng desktop đơn Ẩn Ý: tên món xuống dòng riêng, tách khỏi câu đố; `order.guess` (en) thành `Mystery drink`.
-4. Thanh mục tiêu Thử thách: bỏ lặp số khách, vừa 1 dòng.
+### `t23-daily`: dời tab Hôm nay, nhiệm vụ ngày, Tem và Món Hot sang Ngày 5
 
-**Tiêu chí xong:** 4 chỗ trên sạch ở cả en và vi, 3 khổ.
-**Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs`, `VIEWPORT=1366,768 node docs/browser-test.cjs`
+**Sửa:** `js/game.js` (`isDailyTabOpen` dùng `paceDay('daily')`, `renderStartToday`, `updateQuestBadgeUI`, chỗ hiện ví Tem), `js/goals.js` (mục tiêu `daily_meta` không ưu tiên trước mốc `daily`).
 
-### `p22-en-terms`: thống nhất thuật ngữ và câu tiếng Anh
+**Nội dung:**
+- Trước mốc `daily`: không hiện tab "Hôm nay" trong modal 🎯, không hiện khối `#startToday` (Món Hot, nhiệm vụ ngày, thử thách ngày) trên màn tiêu đề, không hiện Tem 🎟️ ở bất cứ đâu, Goal Strip không trỏ "Có quà hôm nay", không bật chấm đỏ 🎯 vì quà ngày.
+- **Giữ** quà điểm danh bằng xu trên báo cáo ngày (dòng "Quà hôm nay +N 🪙 · Nhận"). Nếu quà điểm danh các ngày đầu có phần Tem, cộng ngầm vẫn được nhưng không hiện.
+- Món Hot vẫn tính giá bình thường (🔥 trên phiếu đơn được phép hiện), chỉ ẩn phần giới thiệu trên màn tiêu đề trước mốc.
+- Save đã có Tem > 0 hoặc legacy: hiện như cũ.
 
-**File:** `js/i18n.js`, `js/recipes.js`, `docs/i18n-test.cjs`.
+**Xong khi:** hồ sơ mới Ngày 2–4: màn tiêu đề tối đa 3 nút (Mở quán, ⚙️, và nút Chế độ khi đã mở), không thấy 🎟️; Goal Strip Ngày 2–4 trỏ vào vị mới / thiết bị / chi nhánh.
 
-1. Ngày cao điểm đổi thành **Busy day** (`play.rush`, `pace.k.rush`, `stock.firstRush`, `stock.rush` bản en); "Rush" chỉ còn cho chế độ Đua.
-2. Thống nhất: `Mystery` (bỏ `Riddle guests`), `guests` (bỏ `customers`), `cafés` (bỏ `branches` ở nơi người chơi thấy), `Helper Cat`, `Decor`, `pastries` (bỏ `treats`/`snacks` ở nơi hiển thị), `trays` (bỏ `taps` ở phím tắt), `×3` thay `x3`, `Custom` cho đơn dặn riêng.
-3. Sửa câu vụng theo mục B của khảo sát: `guide.custom` (bỏ "chips"), `report.tomorrow` → `▶ Start Day {n}`, `report.rentTomorrow`, `report.day2Preview`, `week.task.*`/`daily.real_3star` ("at 3⭐"), `gear.condition` → `Condition:`, `stock.liquids` ("last {n} days"), `practice.night` (bỏ "pp"), `ws.prompt.lab` ("clues"), `shift.serve_special`, tên chi nhánh/hạng khớp giữa `branch.*` và `BRANCHES`/`SHOP_RANKS`.
+**Kiểm tra:** `node --test docs/daily-meta-test.cjs docs/daily-hot-test.cjs`, `node docs/browser-test.cjs` (`testDailyHot`, `testHotTitle`, `testComeback`, `testPace`).
 
-**Tiêu chí xong:** `i18n-test` (gồm giới hạn từ p18) đạt; tìm trong bảng en không còn `purple chips`, `pp`, `customers`, `Riddle guests`, `Cat Helper`, `Décor` (trừ nếu cố ý), `Tea Shop`.
-**Kiểm tra:** `node --test docs/i18n-test.cjs`, `node docs/browser-test.cjs`
+### `t23-quests`: modal 🎯 gọn hơn ở 4 ngày đầu
 
-### `p22-en-guard`: test chặn chữ Việt lọt vào bản en
+**Sửa:** `js/game.js` (chỗ render `#rankSummaryCard` / `#baristaXpCard` quanh dòng 366–400, nhãn `Lv.` trên màn tiêu đề).
 
-**File:** `docs/i18n-test.cjs`, `docs/browser-test.cjs`.
+**Nội dung:** khi `profile.day < 5` và Barista chưa tới Lv.3: ẩn `#baristaXpCard` và chữ `Lv.N` trên màn tiêu đề. XP vẫn cộng bình thường. Thông báo lên cấp cuối ngày (`#dayLevelNotice`) giữ như cũ.
 
-1. `i18n-test`: quét bảng en và mọi `*_en` trong `recipes.js`, cấm chữ có dấu tiếng Việt (cho phép `é` trong `café`); danh sách trắng các khóa en trùng vi (thương hiệu, phím, số) để phát hiện khóa mới quên dịch.
-2. `browser-test`: thêm chế độ chạy tiếng Anh (hoặc một khối test chuyển sang en) quét chữ hiển thị trên DOM ở màn tiêu đề, ca chơi, báo cáo, nhập kho, cửa hàng, Sổ công thức, Cài đặt; có chữ Việt thì fail.
+**Xong khi:** modal 🎯 Ngày 1–4 có tối đa 4 thanh tiến độ (Rank + 3 nhiệm vụ ca); từ Ngày 5 hoặc Lv.3 hiện thẻ XP như cũ.
 
-**Tiêu chí xong:** test mới đạt; cố ý chèn một chữ có dấu vào bảng en thì test fail (kiểm thử một lần rồi hoàn lại).
-**Kiểm tra:** `node --test docs/i18n-test.cjs`, `node docs/browser-test.cjs`
+**Kiểm tra:** `node docs/browser-test.cjs` (`testLevelNotice`), `node --test docs/progression-test.cjs`.
+
+### `t23-report`: báo cáo ngày chỉ còn một dải "Ngày mai"
+
+**Sửa:** `js/game.js` (`finishDay`, `renderTomorrow`, `reportTomorrow`, chỗ điền `#dayUnlockNote`, `#dayUnlockNews`), `style.css` nếu cần.
+
+**Nội dung:** gộp `#dayUnlockNote` và `#dayUnlockNews` thành **một** dòng "Ngày mai: …" (tối đa 2 mục, mục thứ 3 trở đi bỏ). Cảnh báo tiền thuê vẫn được giữ nhưng ghép vào cùng dòng đó hoặc ngay dưới, không thêm khối. Không đổi bảng Thu/Chi, quà điểm danh, nút mục tiêu, nút Ngày tiếp và nút quảng cáo.
+
+**Xong khi:** báo cáo Ngày 1–4 ở 320×568 có tối đa 1 dải "Ngày mai" và không cần cuộn để thấy nút "Bắt đầu ngày".
+
+**Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs` (`testPace`, `testRentReport`, `testOnboarding`), `node --test docs/i18n-test.cjs`.
+
+### `t23-restock`: màn Nhập kho gọn tới hết Ngày 5
+
+**Sửa:** `js/game.js` (`openRestockModal` quanh dòng 1930 `compact-restock`, `createQuickRestockCard`), `style.css`.
+
+**Nội dung:** mở rộng chế độ `compact-restock` tới hết Ngày 5 với hồ sơ v2; ở chế độ compact bỏ dòng báo khóa "Bánh mở Ngày 7 · Quảng bá mở Ngày 8". Giữ nút Nhập nhanh, số khách dự kiến, phần nhập tự chọn (gập) và hộp cứu trợ. Không đổi logic giỏ, giá, trừ tiền.
+
+**Xong khi:** Nhập kho Ngày 2–5 ở 320×568 thấy nút Nhập nhanh và nút Mở ngày không cần cuộn; không còn dòng báo khóa.
+
+**Kiểm tra:** `node docs/browser-test.cjs`, `VIEWPORT=320,568 node docs/browser-test.cjs` (`testRestockLabels`, `testRestockCoaches`, `testOnboarding`).
+
+### `t23-devinfo`: giấu thông số kỹ thuật khỏi người chơi
+
+**Sửa:** `index.html` (`.save-status-box` quanh dòng 770, khung xuất/nhập mã), `js/game.js` (render trạng thái save quanh dòng 8848, coach `backup`), `js/journal-view.js` (`renderTelemetrySummary` dòng 136), `js/i18n.js` nếu cần khóa mới.
+
+**Nội dung:**
+- Cài đặt: thay 3 dòng Storage / Last saved / Save version bằng 1 dòng "💾 Đã tự lưu lúc HH:MM" (cảnh báo lỗi lưu vẫn hiện nếu có). Khung xuất/nhập mã BP3 đặt trong `<details>` "Chuyển máy / sao lưu". Khi coach `backup` hoặc cảnh báo save trỏ tới `#btnExportSave` thì tự mở `<details>`.
+- Thống kê trong Sổ quán: `renderTelemetrySummary` chỉ hiện khi URL có `?debug=1`.
+
+**Xong khi:** Cài đặt ở 320×568 không lộ chữ `v9`, `Storage`; tab Thống kê không có dòng telemetry; xuất/nhập mã vẫn chạy.
+
+**Kiểm tra:** `node docs/browser-test.cjs` (`testSaveWarning`, `testCoachB`), `node --test docs/journal-test.cjs docs/save-test.cjs docs/i18n-test.cjs`.
 
 ---
 
 ## Bộ test đầy đủ (tech lead chạy ở cuối)
 
-`node --test docs/*-test.cjs`, `node docs/browser-test.cjs` (ở 320,568, 390,844, 1366,768) và chế độ tiếng Anh mới, `node docs/audit.cjs`, `node docs/journey-balance.cjs`, `node docs/economy.cjs`, `node docs/vi-context.cjs`, `node scripts/build-poki.cjs`. Chụp lại 27 cảnh tiếng Anh vào `ui-shots-gd22/after/`, và các cảnh có bình/khay bằng tiếng Việt để xác nhận không xấu đi.
+`node --test docs/*-test.cjs`, `node docs/browser-test.cjs` ở 320,568 / 390,844 / 1366,768 và chế độ `LANG=en`, `node docs/audit.cjs`, `node docs/journey-balance.cjs`, `node docs/economy.cjs`, `node docs/vi-context.cjs`, `node scripts/build-poki.cjs`. Chụp lại các cảnh Ngày 1–5 (`title2`, `custom2`, `report2`, `quests4`, `shop3`, `journal5`, `mystery`, `settings3`) vào `docs/agent/ui-shots-gd23/` bằng `node docs/agent/scenes.cjs`, cả vi và en, so với `ui-shots-gd22/after/`.
+
+Đo lại sau giai đoạn: số nút màn tiêu đề Ngày 2/3, số loại tiền thấy ở Ngày 1–4, số thanh tiến độ trong 🎯 Ngày 1–4, số thứ mới mỗi ngày N2–N5.
 
 ## Ghi chú kết quả
 
-- **Người viết code:** Codex, mỗi lần một task theo thứ tự. Tech lead review diff, chạy test liên quan, chụp lại cảnh ở cả tiếng Anh và tiếng Việt sau mỗi task.
-- **Sửa sau review (vòng 1):** `p22-dock-labels`: nhãn khay lát dâu trùng chữ với bình Sữa Dâu (`Dâu`/`Berry`); đổi thành `Lát dâu`/`Berries`, `Cam chanh`/`Citrus`.
-- **Sửa thêm trong `p22-en-guard`:** check `Vietnamese HUD after switch` hỏng khi chạy `LANG=en` (do giai đoạn 18 đổi `guide.pour`); đã đổi sang so theo `t()`. Chế độ `LANG=en` giờ chạy hết.
-- **Ảnh sau khi sửa:** [ui-shots-gd22/after/](ui-shots-gd22/after/) (27 cảnh tiếng Anh × 3 khổ), [ui-shots-gd22/after-vi/](ui-shots-gd22/after-vi/) (4 cảnh tiếng Việt có bình/khay).
-- **Bộ test đầy đủ:** unit 159 (158 pass, 1 skip); browser tiếng Việt PASS 1574 (390×844), 1573 (320×568), 1570 (1366×768); browser tiếng Anh PASS "English scan" 205 màn (390×844), 197 màn (1366×768), đạt ở 320×568; audit PASS; vi-context OK; build 1.759.686 byte, 73 file.
-- **Kinh tế:** stamps 103.1, xp 7.68; career 486→492, endless 581→418 (khớp mốc).
+- **Người viết code:** Gemini (`agy -p`), mỗi lần một task theo thứ tự. Tech lead review diff, chạy lại test liên quan sau mỗi task.
+- **Sửa sau review (vòng 1):** `t23-pace`: `docs/i18n-test.cjs:75` còn ghim mystery = 10 → 11. `t23-quests`: assertion mới trong `phaseThree` giả định pace v2 trong khi test mặc định legacy; Gemini chỉ chạy `LV_NOTICE_ONLY` nên lọt. Từ `t23-report` yêu cầu Gemini chạy browser-test đầy đủ.
+- **Ghi chú hành vi:** `isDailyTabOpen` cũng mở khi hồ sơ đã có Tem > 0. Trước Ngày 5, quà điểm danh chỉ có Tem thì không hiện (không nhận được), quà có xu chỉ hiện phần xu. Thiết bị dưới Lv.10 hiện `MAX ✓` ở cấp 3, từ Lv.10 mới lộ 2 cấp Bậc Thầy.
+- **Đo lại (hồ sơ mới):** màn tiêu đề Ngày 2–4 tối đa 3 nút (trước 4–5); không thấy 🎟️ trước Ngày 5 (loại tiền/điểm thấy ở Ngày 1–4: xu, sao, tim; trước 5); modal 🎯 Ngày 1–4 còn 4 thanh tiến độ, không có tab Hôm nay (trước 5 thanh, 2 tab); báo cáo Ngày 2 còn 1 dải "Ngày mai" kèm dòng tiền thuê (trước 2 dải); thứ mới theo ngày: N3 3 (gear, weather, practice), N4 2 (decor, custom), N5 3 (branches, vip, daily).
+- **Ảnh sau khi sửa:** [ui-shots-gd23/vi/](ui-shots-gd23/vi/), [ui-shots-gd23/en/](ui-shots-gd23/en/) (27 cảnh, 320×568). Tên cảnh giữ theo bộ cũ (`journal5`, `challenges9`...) dù mốc đã dời.
+- **Bộ test đầy đủ:** unit 160 (159 pass, 1 skip); browser PASS 1657 (390×844), 1656 (320×568), 1653 (1366×768); `LANG=en` PASS "English scan" 207 màn; audit PASS; vi-context OK; build 1.768.538 byte, 73 file.
+- **Kinh tế:** stamps 103.1 → 103.5, xp 7.68 → 7.73 (journey-balance PASS); career 486→492, endless 581→418 (không đổi).

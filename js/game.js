@@ -192,6 +192,7 @@
 
   function degradeMachine(amount = 6) {
     if (!isInventoryActive()) return;
+    if (profile.day < paceDay('wear')) return;
     const prev = getMachineDurability();
     const next = Math.max(0, prev - amount);
     profile.machineDurability = next;
@@ -303,9 +304,11 @@
     if (!btn) return;
     const qs = (gameMode === 'career' && dayState && dayState.quests) ? dayState.quests : [];
     const shiftClaim = qs.some((q) => !q.claimed && q.progress >= q.target);
-    // Day 1 is for learning to pour: the real-day check-in waits (still claimable) instead of a red dot
-    // that pulls a brand-new player away from the first customer.
-    const dailyClaim = dailyMeta && profile.day > 1 ? dailyMeta.hasPendingClaims(profile.dailyMeta, todayIsoDate()) : false;
+    // Day 1 is for learning to pour, and before the daily milestone the real-day tab is hidden:
+    // never show a red dot on 🎯 for daily claims until the daily tab is open.
+    const dailyClaim = dailyMeta && profile.day > 1 && isDailyTabOpen()
+      ? dailyMeta.hasPendingClaims(profile.dailyMeta, todayIsoDate())
+      : false;
     btn.classList.toggle('has-claim', shiftClaim || dailyClaim);
     btn.dataset.claimTab = shiftClaim ? 'shift' : dailyClaim ? 'daily' : '';
     document.querySelectorAll('.shop-tab[data-quest-tab]').forEach((t) => {
@@ -317,7 +320,7 @@
     if (!dailyMeta || gameMode !== 'career') return;
     if (!profile.dailyMeta) profile.dailyMeta = dailyMeta.clean();
     const newlyDone = dailyMeta.addProgress(profile.dailyMeta, todayIsoDate(), type, amount);
-    if (newlyDone) {
+    if (newlyDone && isDailyTabOpen()) {
       popFeedback(t('play.daily'));
     }
     updateQuestBadgeUI();
@@ -543,7 +546,8 @@
     }
 
     rankCard.style.display = 'block';
-    if (xpCard) xpCard.style.display = 'block';
+    const showXp = isBaristaXpVisible();
+    if (xpCard) xpCard.style.display = showXp ? 'block' : 'none';
     const pct = nextRank
       ? Math.min(100, Math.round(((profile.stars - curRank.reqStars) / Math.max(1, nextRank.reqStars - curRank.reqStars)) * 100))
       : 100;
@@ -558,7 +562,7 @@
       <div class="quest-bar"><div class="quest-bar-fill" style="width:${pct}%"></div></div>
     `;
 
-    if (xpCard && baristaXp) {
+    if (xpCard && baristaXp && showXp) {
       const lvInfo = baristaXp.getLevelInfo(profile.baristaXp || 0);
       xpCard.innerHTML = `
         <div class="rank-head">
@@ -568,6 +572,8 @@
         <div class="rank-sub">${baristaXp.nextMilestoneReward(lvInfo.level)}</div>
         <div class="quest-bar"><div class="xp-bar-fill" style="width:${lvInfo.pct}%"></div></div>
       `;
+    } else if (xpCard) {
+      xpCard.innerHTML = '';
     }
 
     const qs = (dayState && Array.isArray(dayState.quests)) ? dayState.quests : [];
@@ -653,15 +659,18 @@
   // Saves that were already past Day 1 when this schedule shipped keep the older, faster one, so nothing
   // they could already see or use is ever locked again (tutorials.pace = 'legacy').
   const PACE = {
-    v2: { shop: 2, gear: 3, decor: 4, branches: 5, journal: 4, practice: 3, weather: 3, custom: 3, forecast: 4, vip: 5, endless: 6, rnd: 6, snacks: 7,
-      marketing: 8, mix: 8, challenges: 9, mystery: 10, critic: 13 },
-    legacy: { shop: 2, gear: 2, decor: 2, branches: 2, journal: 2, practice: 2, weather: 2, custom: 2, forecast: 2, vip: 3, endless: 3, rnd: 2, snacks: 2,
+    v2: { shop: 2, gear: 3, decor: 4, branches: 5, journal: 7, practice: 3, weather: 3, custom: 4, forecast: 8, vip: 5, daily: 5, wear: 6, endless: 6, rnd: 6, snacks: 7,
+      marketing: 8, mix: 8, challenges: 12, mystery: 11, critic: 13 },
+    legacy: { shop: 2, gear: 2, decor: 2, branches: 2, journal: 2, practice: 2, weather: 2, custom: 2, forecast: 2, vip: 3, daily: 2, wear: 1, endless: 3, rnd: 2, snacks: 2,
       marketing: 2, mix: 3, challenges: 4, mystery: 4, critic: 5 }
   };
   const GATE_KEYS = ['shop', 'rnd', 'practice', 'journal', 'endless', 'challenges'];
   const isLegacyPace = () => profile?.tutorials?.pace === 'legacy';
-  const isDailyTabOpen = (day = profile.day) => isLegacyPace() || day >= 2;
+  const isDailyTabOpen = (day = profile.day) =>
+    isLegacyPace() || day >= paceDay('daily') || (profile?.dailyMeta?.tickets || 0) > 0;
   const paceDay = (key) => PACE[isLegacyPace() ? 'legacy' : 'v2'][key];
+  const isBaristaXpVisible = (day = profile.day) =>
+    isLegacyPace() || day >= 5 || (baristaXp ? baristaXp.getLevelInfo(profile.baristaXp || 0).level : 1) >= 3;
   // Shop items that go on sale on a given day, or earlier once the café has enough stars.
   const SALE = {
     strawberry: { day: 2 }, mango: { day: 4, stars: 12 }, taro: { day: 9, stars: 30 }, soda: { day: 12, stars: 45 },
@@ -1044,19 +1053,26 @@
     const items = tomorrowItems(day);
     return items.length ? t('start.tomorrow', { items: items.join(' · ') }) : '';
   }
-  function renderTomorrow(element, label) {
-    element.hidden = !label;
+  function renderTomorrow(element, label, subNote = '') {
+    element.hidden = !label && !subNote;
     element.replaceChildren();
-    if (!label) return;
-    // Keep the prefix with the first item and allow wrapping only after each dot.
-    const parts = label.split(' · ');
-    parts.forEach((part, i) => {
-      const span = document.createElement('span');
-      span.className = 'tomorrow-item';
-      span.textContent = part + (i < parts.length - 1 ? ' ·' : '');
-      if (i) element.append(' ');
-      element.append(span);
-    });
+    if (label) {
+      // Keep the prefix with the first item and allow wrapping only after each dot.
+      const parts = label.split(' · ');
+      parts.forEach((part, i) => {
+        const span = document.createElement('span');
+        span.className = 'tomorrow-item';
+        span.textContent = part + (i < parts.length - 1 ? ' ·' : '');
+        if (i) element.append(' ');
+        element.append(span);
+      });
+    }
+    if (subNote) {
+      const note = document.createElement('div');
+      note.className = 'tomorrow-note';
+      note.textContent = subNote;
+      element.append(note);
+    }
   }
   function applyFeatureGates() {
     for (const [key, ids] of Object.entries(FEATURE_BUTTONS)) {
@@ -1708,7 +1724,7 @@
 
   // One-tap restock on the main restock screen: fills the draft cart from the forecast plan
   // so the player can review and tweak with - / + before opening the shop.
-  function createQuickRestockCard(targetDay) {
+  function createQuickRestockCard(targetDay, compact = false) {
     const draft = clampRestockDraft(targetDay);
     const summary = getRestockDraftSummary();
     const availCoins = Math.max(0, summary.remainingCoins);
@@ -1736,9 +1752,12 @@
       return card;
     }
     const items = plan.rows.filter((r) => r.buy).map((r) => r.item.icon).join(' ');
+    const noteHtml = compact
+      ? `<span class="nowrap">${t('plan.guests', { range })}</span> · <span class="nowrap">${t('plan.left', { n: availCoins - plan.spent })}</span>`
+      : `${items} · <span class="nowrap">${t('plan.guests', { range })}</span> · <span class="nowrap">${t('plan.left', { n: availCoins - plan.spent })}</span>${reserve > 0 && availCoins - plan.spent >= reserve ? ` <span class="nowrap">${t('plan.rent', { n: reserve })}</span>` : ''}`;
     card.innerHTML = `
       <button class="quick-restock-btn" id="btnQuickRestock">${t('plan.quick', { n: plan.spent })}</button>
-      <div class="quick-restock-note">${items} · <span class="nowrap">${t('plan.guests', { range })}</span> · <span class="nowrap">${t('plan.left', { n: availCoins - plan.spent })}</span>${reserve > 0 && availCoins - plan.spent >= reserve ? ` <span class="nowrap">${t('plan.rent', { n: reserve })}</span>` : ''}</div>`;
+      <div class="quick-restock-note">${noteHtml}</div>`;
     card.querySelector('button').onclick = () => {
       if (pendingRestockDay !== targetDay) return;
       const curSummary = getRestockDraftSummary();
@@ -1863,8 +1882,8 @@
     }
     fc.style.display = fc.innerHTML ? '' : 'none';
 
-    // p18: the rules sit behind the ? next to the title and never open on their own.
-    const compact = !isLegacyPace() && (targetDay === 2 || targetDay === 3);
+    // p18/gd23: compact restock runs through Day 5 for v2 profiles; rules sit behind ?.
+    const compact = !isLegacyPace() && targetDay >= 2 && targetDay <= 5;
     setHelpOpen(document.getElementById('btnRestockHelp'), false);
 
     document.getElementById('restockCoins').textContent = profile.coins;
@@ -1931,7 +1950,7 @@
     }
 
     const openButton = document.getElementById('btnConfirmOpenDay');
-    const quick = createQuickRestockCard(targetDay);
+    const quick = createQuickRestockCard(targetDay, compact);
     restockBox.classList.toggle('compact-restock', compact);
     restockBox.querySelector(':scope > .quick-restock')?.remove();
     let list = listRoot;
@@ -2152,7 +2171,7 @@
       });
     }
 
-    if (lockedMessages.length > 0) {
+    if (!compact && lockedMessages.length > 0) {
       const note = document.createElement('div');
       note.className = 'restock-locked-note';
       note.textContent = lockedMessages.join('  •  ');
@@ -2583,7 +2602,7 @@
 
   const hotByProfile = new WeakMap();
   function dailyHotRecipe(date = todayIsoDate()) {
-    if (!isDailyTabOpen()) return null;
+    if (!isLegacyPace() && profile.day < 2) return null;
     const menu = unlockedRegularRecipes();
     const cached = hotByProfile.get(profile);
     if (cached?.date === date) {
@@ -2940,7 +2959,8 @@
     }
 
     const mysterySlots = new Set();
-    if (dayNum >= paceDay('mystery') && specialPool.length > 0) {
+    const skipRushMystery = !isLegacyPace() && isRushDay && dayNum < 20;
+    if (dayNum >= paceDay('mystery') && !skipRushMystery && specialPool.length > 0) {
       mysterySlots.add(specialPool.pop());
     }
 
@@ -5771,6 +5791,8 @@
   };
 
   function focusExportSave() {
+    const details = document.getElementById('saveBackupDetails');
+    if (details) details.open = true;
     const button = document.getElementById('btnExportSave');
     button.focus({ preventScroll: true });
     button.scrollIntoView({ block: 'center' });
@@ -5791,20 +5813,23 @@
       box.hidden = false;
       return;
     }
-    if (dayState.day < 2 || !isDailyTabOpen()) return;
+    if (dayState.day < 2) return;
 
     if (!profile.dailyMeta) profile.dailyMeta = dailyMeta.clean();
     const meta = profile.dailyMeta;
     const today = todayIsoDate();
     dailyMeta.syncDate(meta, today);
     const canClaim = dailyMeta.canCheckin(meta, today);
+    const dailyOpen = isDailyTabOpen(dayState.day);
+    const reward = dailyMeta.CHECKIN_REWARDS[meta.checkinStep];
+    if (!dailyOpen && (!canClaim || !reward.coins)) return;
     const sinceReminder = careerReports - lastReminderReport;
     if (!canClaim && sinceReminder > 0 && sinceReminder < 3) return;
 
-    const reward = dailyMeta.CHECKIN_REWARDS[meta.checkinStep];
     checkin.hidden = !canClaim;
     if (canClaim) {
-      text.textContent = t('report.gift', { label: reward.label });
+      const label = !dailyOpen && reward.tickets ? `+${fmt(reward.coins)} 🪙` : reward.label;
+      text.textContent = t('report.gift', { label });
     } else {
       lastReminderReport = careerReports;
       const regular = CUSTOMERS.find(c => profile.hearts?.[c.id] >= 3);
@@ -5955,35 +5980,37 @@
     document.getElementById('daySummaryTitle').textContent = t('report.title', { n: dayState.day });
     const nextDay = dayState.day + 1;
     const note = document.getElementById('dayUnlockNote');
-    // p18: short lines, one chip each. Day 1 says nothing here: the "tomorrow" line already covers it.
-    let noteLines = [
-      dayState.day === 1
-        ? (isLegacyPace() ? t('report.first') : '')
-        : nextDay === paceDay('custom')
-          ? t('report.custom')
-          : nextDay === paceDay('vip')
-            ? t('report.vip')
-            : nextDay === paceDay('mystery')
-              ? t('report.mystery')
-          : getMachineDurability() < 45
-            ? t('report.repair')
-            : t('report.shop')
-    ];
-    if (!isLegacyPace() && nextDay === OPENING_GRACE_DAYS + 1) {
-      const warning = t('report.rentTomorrow', { n: getDailyRent(nextDay) });
-      noteLines = nextDay === paceDay('custom') ? [...noteLines, warning] : [warning];
-      summary.after(note);
+    document.getElementById('dayBreakdown').before(note);
+    const tomorrowNote = !isLegacyPace()
+      ? (nextDay === OPENING_GRACE_DAYS + 1
+        ? t('report.rentTomorrow', { n: getDailyRent(nextDay) })
+        : getMachineDurability() < 45 ? t('report.repair') : '')
+      : '';
+    if (isLegacyPace()) {
+      const noteLines = [
+        dayState.day === 1
+          ? t('report.first')
+          : nextDay === paceDay('custom')
+            ? t('report.custom')
+            : nextDay === paceDay('vip')
+              ? t('report.vip')
+              : nextDay === paceDay('mystery')
+                ? t('report.mystery')
+                : getMachineDurability() < 45
+                  ? t('report.repair')
+                  : t('report.shop')
+      ].filter(Boolean);
+      note.replaceChildren(...noteLines.map((line) => {
+        const chip = document.createElement('span');
+        chip.className = 'note-chip';
+        chip.textContent = line;
+        return chip;
+      }));
+      note.hidden = !noteLines.length;
     } else {
-      document.getElementById('dayBreakdown').before(note);
+      note.replaceChildren();
+      note.hidden = true;
     }
-    noteLines = noteLines.filter(Boolean);
-    note.replaceChildren(...noteLines.map((line) => {
-      const chip = document.createElement('span');
-      chip.className = 'note-chip';
-      chip.textContent = line;
-      return chip;
-    }));
-    note.hidden = !noteLines.length;
 
     const expirySummaryParts = [];
     if (expiry.expiredLiquidCups > 0) expirySummaryParts.push(t('report.cups', { n: expiry.expiredLiquidCups }));
@@ -6022,7 +6049,7 @@
     adBtn.dataset.bonus = adBonus;
     syncRewardButtons();
 
-    renderTomorrow(document.getElementById('dayUnlockNews'), reportTomorrow(dayState.day));
+    renderTomorrow(document.getElementById('dayUnlockNews'), reportTomorrow(dayState.day), tomorrowNote);
     renderFriendMoments();
     if (gameMode === 'career') careerReports++;
     renderDayComeback();
@@ -8122,6 +8149,7 @@
     } else if (tab === 'equipment') {
       list.appendChild(createMaintenanceCardHTML(() => openShopModal('equipment')));
       const lvInfo = baristaXp ? baristaXp.getLevelInfo(profile.baristaXp || 0) : { level: 1, masterUnlocked: false };
+      const masterUnlockLv = baristaXp ? baristaXp.MASTER_UNLOCK_LEVEL : 12;
       EQUIPMENT.forEach((eq) => {
         const curLv = getEquipLvl(eq.id);
         if (eq.id === 'helper' && !onSale('helper', curLv > 0)) { list.appendChild(saleLockRow(eq.icon, eq.name, 'helper')); return; }
@@ -8129,14 +8157,17 @@
         const allBuffs = [...eq.buffs, ...(eq.masterBuffs || [])];
         const baseCap = eq.prices.length;
         const maxCap = allPrices.length;
-        const isMasterStep = curLv >= baseCap && curLv < maxCap;
+        const showMaster = isLegacyPace() || lvInfo.level >= masterUnlockLv - 2 || curLv > baseCap;
+        const visibleCap = showMaster ? maxCap : baseCap;
+        const visiblePrices = showMaster ? allPrices : eq.prices;
+        const isMasterStep = showMaster && curLv >= baseCap && curLv < maxCap;
         const lockedByMaster = isMasterStep && !lvInfo.masterUnlocked;
-        const maxed = curLv >= maxCap;
+        const maxed = curLv >= visibleCap;
         const nextPrice = maxed ? 0 : allPrices[curLv];
         const desc = maxed
           ? t('gear.max', { buff: allBuffs[curLv - 1] })
           : lockedByMaster
-            ? t('gear.masterLock', { level: baristaXp.MASTER_UNLOCK_LEVEL, next: curLv + 1, buff: allBuffs[curLv] })
+            ? t('gear.masterLock', { level: masterUnlockLv, next: curLv + 1, buff: allBuffs[curLv] })
             : `Lv.${curLv + 1}: ${allBuffs[curLv]}`;
 
         const row = document.createElement('div');
@@ -8147,8 +8178,8 @@
           <div class="shop-info">
             <div class="t">${eq.name}</div>
             <div class="equip-progress">
-              <span class="equip-pips${lvInfo.masterUnlocked ? '' : ' locked'}" role="img" aria-label="Lv.${curLv}/${maxCap}">
-                ${allPrices.map((_, i) => `<i class="equip-pip${i >= baseCap ? ' master' : ''}${i < curLv ? ' lit' : ''}"></i>`).join('')}
+              <span class="equip-pips${showMaster && !lvInfo.masterUnlocked ? ' locked' : ''}" role="img" aria-label="Lv.${curLv}/${visibleCap}">
+                ${visiblePrices.map((_, i) => `<i class="equip-pip${i >= baseCap ? ' master' : ''}${i < curLv ? ' lit' : ''}"></i>`).join('')}
               </span>
               ${isMasterStep ? `<span class="master-tag">${t('gear.master')}</span>` : ''}
             </div>
@@ -8157,7 +8188,7 @@
         `;
         const btn = document.createElement('button');
         btn.className = 'shop-buy' + (maxed ? ' owned' : '');
-        btn.textContent = maxed ? 'MAX ✓' : lockedByMaster ? `🔒 Lv.${baristaXp.MASTER_UNLOCK_LEVEL}` : `${nextPrice} 🪙`;
+        btn.textContent = maxed ? 'MAX ✓' : lockedByMaster ? `🔒 Lv.${masterUnlockLv}` : `${nextPrice} 🪙`;
         btn.disabled = maxed || lockedByMaster || profile.coins < nextPrice;
         if (!lockedByMaster) showShortfall(btn, nextPrice);
         if (!maxed && !lockedByMaster) {
@@ -8687,6 +8718,7 @@
     if (!profile.dailyMeta) profile.dailyMeta = dailyMeta.clean();
     const now = todayIsoDate();
     dailyMeta.syncDate(profile.dailyMeta, now);
+    const wasDailyOpen = isDailyTabOpen(dayState?.day ?? profile.day);
     const r = dailyMeta.claimCheckin(profile.dailyMeta, now);
     if (!r) return null;
     if (r.coins) addCoins(r.coins);
@@ -8695,16 +8727,17 @@
     saveProfile(true);
     updateQuestBadgeUI();
     window.BaristaAudio.playResult(3);
-    popFeedback(t('daily.checked', { label: r.label }));
+    const toastLabel = !wasDailyOpen && r.tickets && r.coins ? `+${fmt(r.coins)} 🪙` : r.label;
+    popFeedback(t('daily.checked', { label: toastLabel }));
     return r;
   }
 
-  // Title card from Day 2: today's gift (one tap), tomorrow's gift and today's quests, so a returning
-  // player sees why coming back paid off before opening the café.
+  // Title card once the daily milestone opens: today's gift (one tap), tomorrow's gift and today's quests,
+  // so a returning player sees why coming back paid off before opening the café.
   function renderStartToday() {
     const box = document.getElementById('startToday');
     if (!box) return;
-    if (!dailyMeta || profile.day < 2) { box.hidden = true; box.replaceChildren(); return; }
+    if (!dailyMeta || profile.day < 2 || !isDailyTabOpen()) { box.hidden = true; box.replaceChildren(); return; }
     if (!profile.dailyMeta) profile.dailyMeta = dailyMeta.clean();
     const today = todayIsoDate();
     dailyMeta.syncDate(profile.dailyMeta, today);
@@ -8781,9 +8814,11 @@
 
   function renderStartLabels() {
     document.getElementById('startBranchTag').textContent = t('branch.' + getCurrentBranch().id);
-    document.getElementById('startSaveSummary').textContent = t('start.summary', {
-      n: profile.day, lv: baristaXp?.getLevelInfo(profile.baristaXp || 0).level || 1, coins: fmt(profile.coins)
-    });
+    document.getElementById('startSaveSummary').textContent = isBaristaXpVisible()
+      ? t('start.summary', {
+          n: profile.day, lv: baristaXp?.getLevelInfo(profile.baristaXp || 0).level || 1, coins: fmt(profile.coins)
+        })
+      : `${t('start.day', { n: profile.day })} · ${fmt(profile.coins)} 🪙`;
 
     const titleWeek = journal.week(profile.journal, profile.day);
     document.getElementById('btnStartJournal').title =
@@ -8820,11 +8855,21 @@
     updateChecklistAndHints();
   }
 
+  function shouldOpenBackupDetails(backup, st) {
+    if (backup || hasSaveWarning(st) || st.cloudError) return true;
+    return !!(window.CoachGuide && gameMode === 'career'
+      && profile?.tutorials?.pace !== 'legacy'
+      && !profile?.tutorials?.c_backup
+      && (profile?.day || 1) >= 2);
+  }
+
   function openSettingsModal({ backup = false } = {}) {
     stopPouring();
     if (window.CoachGuide) window.CoachGuide.hideCoach();
     disarmImport();
     refreshSettingsLabels();
+    const details = document.getElementById('saveBackupDetails');
+    if (details) details.open = shouldOpenBackupDetails(backup, window.SaveManager.getStatus());
     document.getElementById('saveCodeBox').value = '';
     document.getElementById('saveMsg').textContent = '';
     document.getElementById('saveMsg').className = 'save-msg';
@@ -8839,16 +8884,25 @@
     refreshCozyLabel();
     resetArmed = false;
     const st = window.SaveManager.getStatus();
-    document.getElementById('saveModeText').textContent =
-      t(st.mode === 'cloud' ? 'save.cloud' : st.mode === 'local' ? 'save.local' : 'save.ram');
-    if (st.localError || st.cloudError) {
-      const name = t(st.localError && st.cloudError ? 'save.both' : st.localError ? 'save.device' : 'save.online');
-      document.getElementById('saveModeText').textContent = t('save.error', { name });
+    const statusBox = document.getElementById('saveStatusBox');
+    const statusText = document.getElementById('saveStatusText');
+    const isWarn = !!(st.localError || st.cloudError || st.mode === 'memory');
+    if (statusBox) statusBox.classList.toggle('is-warning', isWarn);
+    if (statusText) {
+      if (st.localError || st.cloudError) {
+        const name = t(st.localError && st.cloudError ? 'save.both' : st.localError ? 'save.device' : 'save.online');
+        statusText.textContent = t('save.error', { name });
+      } else if (st.mode === 'memory') {
+        statusText.textContent = t('save.ram');
+      } else if (st.lastSavedAt) {
+        const time = new Date(st.lastSavedAt).toLocaleTimeString(window.I18N.locale, {
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        });
+        statusText.textContent = t('save.autoAt', { time });
+      } else {
+        statusText.textContent = `💾 ${t('save.never')}`;
+      }
     }
-    document.getElementById('saveTimeText').textContent = st.lastSavedAt
-      ? new Date(st.lastSavedAt).toLocaleTimeString(window.I18N.locale)
-      : t('save.never');
-    document.getElementById('saveSchemaText').textContent = t('save.schema', { version: st.schemaVersion });
     refreshAudioLabels();
     document.getElementById('btnResetSave').textContent = t('save.reset');
   }
@@ -9448,6 +9502,9 @@
     document.getElementById('btnImportSave').textContent = t('save.import');
   }
   document.getElementById('saveCodeBox').addEventListener('input', disarmImport);
+  document.getElementById('saveBackupDetails')?.addEventListener('toggle', () => {
+    if (window.CoachGuide) window.CoachGuide.positionCoach();
+  });
   document.getElementById('btnImportSave').onclick = () => {
     const code = document.getElementById('saveCodeBox').value;
     const validateCareer = state => !state.career || !!restoreCareer(state.career, state.day);

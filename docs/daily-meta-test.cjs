@@ -233,25 +233,48 @@ test('game.js BaristaPace.questOk gates v2 Day 2 quests and counts ice-only cust
       assert.ok(!m.quests.some((q) => q.id === 'real_vip' || q.id === 'real_special'), 'Day 2 v2 got locked quest on ' + iso);
     }
 
-    // v2 Day 3 unlocks real_special (custom orders) but still blocks real_vip
+    // v2 Day 3 still blocks real_special (custom orders open Day 4) and real_vip
     profile.day = 3;
+    assert.equal(window.BaristaPace.questOk('real_special'), false);
+    assert.equal(window.BaristaPace.questOk('real_vip'), false);
+
+    // v2 Day 4 unlocks real_special (custom orders) but still blocks real_vip
+    profile.day = 4;
     assert.equal(window.BaristaPace.questOk('real_special'), true);
     assert.equal(window.BaristaPace.questOk('real_vip'), false);
 
-    // v2 Day 5 unlocks real_vip as well
+    // v2 daily tab & daily_meta goal stay closed on Days 2-4 (when tickets === 0) and open on Day 5
+    profile.dailyMeta = dailyMeta.clean();
+    for (const d of [2, 3, 4]) {
+      profile.day = d;
+      assert.equal(window.BaristaPace.dailyOpen(), false, 'v2 day ' + d + ' hides daily');
+      assert.notEqual(window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).id, 'daily_meta', 'v2 day ' + d + ' skips daily_meta goal');
+    }
+    // Existing tickets > 0 keeps daily open even before Day 5
+    profile.day = 2;
+    profile.dailyMeta.tickets = 1;
+    assert.equal(window.BaristaPace.dailyOpen(), true, 'tickets > 0 keeps daily open');
+    assert.equal(window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).id, 'daily_meta', 'tickets > 0 allows daily_meta goal');
+    profile.dailyMeta.tickets = 0;
+
+    // v2 Day 5 unlocks real_vip and daily meta as well
     profile.day = 5;
     assert.equal(window.BaristaPace.questOk('real_vip'), true);
     assert.equal(window.BaristaPace.questOk('real_special'), true);
+    assert.equal(window.BaristaPace.dailyOpen(), true);
+    assert.equal(window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).id, 'daily_meta');
 
-    // Legacy save allows every quest even on Day 2
+    // Legacy save allows every quest and daily meta even on Day 2
     profile.tutorials.pace = 'legacy';
     profile.day = 2;
     assert.equal(window.BaristaPace.questOk('real_vip'), true);
     assert.equal(window.BaristaPace.questOk('real_special'), true);
+    assert.equal(window.BaristaPace.dailyOpen(), true);
+    assert.equal(window.BaristaGoals.getNextGoal(profile, window.BARISTA_DATA).id, 'daily_meta');
 
     // 2. Ice-only customized regular order counts for both real_special and serve_special
     profile.tutorials.pace = 'v2';
-    profile.day = 3;
+    profile.day = 4;
     gameMode = 'career';
     const today = '2026-12-31';
     const origToday = todayIsoDate;
@@ -266,7 +289,7 @@ test('game.js BaristaPace.questOk gates v2 Day 2 quests and counts ice-only cust
         ]
       });
       const shiftSpecial = { id: 'serve_special', progress: 0, target: 2, claimed: false };
-      dayState = { day: 3, quests: [shiftSpecial] };
+      dayState = { day: 4, quests: [shiftSpecial] };
 
       const base = makeSingleOrder(RECIPES[0], CUSTOMERS[0], false, false, 3, -1, { basic: true });
       const iceOnly = { ...base, ice: base.recipe.ice === 0 ? 3 : 0 };

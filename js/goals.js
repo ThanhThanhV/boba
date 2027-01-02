@@ -13,7 +13,9 @@ window.BaristaGoals = (() => {
     const pace = window.BaristaPace;
     const saleOk = (id) => !pace || pace.onSale(id);
     const openOk = (key) => !pace || pace.isOpen(key);
-    const dailyOk = () => !pace || !pace.dailyOpen || pace.dailyOpen();
+    const dailyOk = () => !pace || (pace.dailyOpen
+      ? pace.dailyOpen(profile.day)
+      : (!pace.day || (profile.day || 1) >= pace.day('daily')));
 
     // Daily Meta (Pending real-day check-in or completed daily quest)
     const dailyMetaMod = window.BaristaDailyMeta;

@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=barista63" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=barista63" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=barista63" />
-  <link rel="stylesheet" href="style.css?v=barista85" />
+  <link rel="stylesheet" href="style.css?v=barista86" />
 </head>
 <body>
 
@@ -767,10 +767,8 @@
     <div class="modal-box">
       <h2 data-i18n="settings.title"></h2>
       <div class="list-col settings-body">
-        <div class="save-status-box">
-          <div class="score-line"><span data-i18n="save.mode"></span><span id="saveModeText" data-i18n="save.storage"></span></div>
-          <div class="score-line"><span data-i18n="save.last"></span><span id="saveTimeText" data-i18n="save.now"></span></div>
-          <div class="score-line"><span data-i18n="save.version"></span><span id="saveSchemaText"></span></div>
+        <div class="save-status-box" id="saveStatusBox">
+          <div class="save-status-line" id="saveStatusText"></div>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
@@ -783,14 +781,18 @@
         <button class="btn-soft" id="btnToggleLang" data-i18n="settings.lang" style="margin-bottom:10px;padding:8px;font-size:12.5px;"></button>
         <button class="btn-soft" id="btnSettingsHelp" style="margin-bottom:10px;padding:8px;font-size:12.5px;" data-i18n="settings.help"></button>
 
-        <div style="text-align:left;font-size:11.5px;font-weight:800;margin-bottom:4px;color:#5a3214;" data-i18n="save.backup"></div>
-        <textarea class="save-textarea" id="saveCodeBox" data-i18n-placeholder="save.placeholder"></textarea>
-        <div class="save-msg" id="saveMsg"></div>
+        <details class="save-backup-details" id="saveBackupDetails">
+          <summary data-i18n="save.transfer"></summary>
+          <div class="save-backup-body">
+            <textarea class="save-textarea" id="saveCodeBox" data-i18n-placeholder="save.placeholder"></textarea>
+            <div class="save-msg" id="saveMsg"></div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-          <button class="btn-amber" id="btnExportSave" style="margin:0;padding:9px;font-size:12px;" data-i18n="save.export"></button>
-          <button class="btn-main" id="btnImportSave" style="margin:0;padding:9px;font-size:12px;" data-i18n="save.import"></button>
-        </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button class="btn-amber" id="btnExportSave" style="margin:0;padding:9px;font-size:12px;" data-i18n="save.export"></button>
+              <button class="btn-main" id="btnImportSave" style="margin:0;padding:9px;font-size:12px;" data-i18n="save.import"></button>
+            </div>
+          </div>
+        </details>
 
         <button class="btn-danger" id="btnResetSave" data-i18n="save.reset"></button>
       </div>
@@ -885,14 +887,14 @@
 
 <div id="rotatePrompt" role="status" data-i18n="hud.rotate"></div>
 <script src="js/sdk.js?v=barista79"></script>
-<script src="js/i18n.js?v=barista85"></script>
+<script src="js/i18n.js?v=barista86"></script>
 <script src="js/journal.js?v=barista63"></script>
 <script src="js/friendship.js?v=barista70"></script>
 <script src="js/barista-xp.js?v=barista63"></script>
 <script src="js/daily-meta.js?v=barista77"></script>
 <script src="js/decor-studio.js?v=barista63"></script>
 <script src="js/challenges.js?v=barista63"></script>
-<script src="js/goals.js?v=barista84"></script>
+<script src="js/goals.js?v=barista86"></script>
 <script src="js/journey.js?v=barista72"></script>
 <script src="js/journey-view.js?v=barista81"></script>
 <script src="js/workshop.js?v=barista81"></script>
@@ -901,12 +903,12 @@
 <script src="js/tales.js?v=barista63"></script>
 <script src="js/tales-view.js?v=barista63"></script>
 <script src="js/coach.js?v=barista82"></script>
-<script src="js/save-manager.js?v=barista80"></script>
+<script src="js/save-manager.js?v=barista86"></script>
 <script src="js/liquid-physics.js?v=barista63"></script>
 <script src="js/audio.js?v=barista80"></script>
 <script src="js/recipes.js?v=barista85"></script>
 <script src="js/dock-art.js?v=barista85"></script>
-<script src="js/journal-view.js?v=barista84"></script>
-<script src="js/game.js?v=barista85"></script>
+<script src="js/journal-view.js?v=barista86"></script>
+<script src="js/game.js?v=barista86"></script>
 </body>
 </html>

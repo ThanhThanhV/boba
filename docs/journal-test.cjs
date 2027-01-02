@@ -165,3 +165,28 @@ test('Wave A: bear likes matcha_latte with cream, invite rules, pity streak & te
   p.unlockedSignatures = ['sig_royal_matcha'];
   assert.equal(goals.getNextGoal(p, data).id, 'card');
 });
+
+test('JournalView stats telemetry only renders with ?debug=1', () => {
+  function renderStats(search) {
+    const content = { innerHTML: '', scrollTop: 0 };
+    const ctx = require('./vi-context.cjs')();
+    ctx.URLSearchParams = URLSearchParams;
+    ctx.window.location = { search };
+    ctx.document = {
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getElementById: (id) => id === 'journalContent' ? content : null
+    };
+    ctx.window.JourneyView = { stats: () => '' };
+    for (const file of ['journal', 'recipes', 'journal-view']) {
+      vm.runInNewContext(fs.readFileSync('js/' + file + '.js', 'utf8'), ctx);
+    }
+    const profile = { day: 7, tutorials: { pace: 'v2' }, journal: ctx.window.BaristaJournal.clean() };
+    ctx.window.JournalView.render('stats', profile, null, 7);
+    return content.innerHTML;
+  }
+  const normal = renderStats('?lang=vi');
+  assert.ok(!normal.includes('Mốc tiến độ') && !normal.includes('data-copy-metrics'));
+  const debug = renderStats('?lang=vi&debug=1');
+  assert.ok(debug.includes('Mốc tiến độ') && debug.includes('data-copy-metrics'));
+});
